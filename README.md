@@ -1,6 +1,66 @@
 # Chess Coach
 
-Coach d'échecs Android (Kotlin, Jetpack Compose) : parcours arcade, parties
-contre Stockfish adaptatif, erreurs transformées en révisions.
+Un coach d'échecs Android qui te guide pas à pas, sur l'échiquier, jusqu'au
+plus haut niveau : un **parcours arcade** (règles, tactiques, ouvertures,
+finales, stratégie…), de **vraies parties contre Stockfish** qui s'adapte à ton
+niveau et te tire toujours vers le haut, et tes **erreurs transformées en
+révisions**. À ton rythme, sans limite.
 
-En construction.
+Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
+
+## Ce qui marche aujourd'hui (étape 1 : la base)
+
+- Moteur de règles complet et testé : coups légaux, roque, prise en passant,
+  promotion, échec et mat, pat, répétition, 50 coups, matériel insuffisant,
+  FEN, notation algébrique **française** (C, F, T, D, R) et anglaise, PGN.
+  Validé par perft jusqu'à ~5 millions de positions par test.
+- Logique du coach : chances de gain, classement des coups (meilleur,
+  excellent, bon, imprécision, erreur, gaffe), précision, Elo, réglages de
+  Stockfish selon le niveau, lecture du protocole UCI.
+- L'app : design « Arcade nocturne », parcours de 10 mondes (108 étapes), échiquier
+  jouable au toucher ou en glissant (animations, promotion, flèches, pastilles),
+  échiquier libre, écrans Jouer, Révisions et Coach.
+
+## Installer l'app
+
+Chaque push sur `main` construit l'APK et le publie dans la release
+[**latest**](../../releases/tag/latest). Sur le téléphone : télécharger
+`chess-coach.apk`, l'ouvrir, autoriser l'installation. Les versions suivantes
+s'installent par-dessus (même clé de signature).
+
+Chaque branche a aussi son APK dans l'onglet **Actions** (artefact
+`chess-coach-apk`).
+
+## Développer
+
+Prérequis : JDK 17 et le SDK Android (Android Studio suffit).
+
+```sh
+./gradlew :core:test          # tests du moteur d'échecs
+./gradlew :app:assembleDebug  # APK dans app/build/outputs/apk/debug/
+```
+
+| Dossier | Contenu |
+| --- | --- |
+| `core/` | Kotlin pur, sans Android : règles, coach, parcours. Testé en local. |
+| `app/` | L'app Android (Compose). |
+| `tools/` | Pièces SVG et script qui génère `PieceVectors.kt`. |
+
+Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src/main/java/app/chesscoach/ui/board/PieceVectors.kt`.
+
+## Feuille de route
+
+1. **Base** : règles, échiquier, design, CI. ✅
+2. **Parties contre Stockfish** : moteur embarqué, adversaire adaptatif, le
+   coach commente chaque coup sur l'échiquier (flèches, meilleur coup, menace).
+3. **Revue de partie** et **révisions** : chaque erreur devient une carte à
+   rejouer (répétition espacée), sauvegarde sur le téléphone.
+4. **Leçons interactives** : le moteur de leçons et le contenu des mondes 1 à 3.
+5. **Tactiques** (base de problèmes Lichess), **finales**, **ouvertures**
+   (répertoire personnel).
+6. Import de tes parties chess.com / Lichess, plan du jour, jeu en ligne via
+   Lichess (coach désactivé pendant les parties contre des humains).
+
+## Crédits
+
+Voir [CREDITS.md](CREDITS.md).
