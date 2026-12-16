@@ -3,6 +3,7 @@ package app.chesscoach.ui.game
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -84,16 +86,7 @@ internal fun CoachPanel(feedback: Feedback, onRetry: () -> Unit, onContinue: () 
         }
         Text(explanationText(feedback.explanation), style = ArcadeType.Body, color = Arcade.TextSoft)
         if (feedback.pausing) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                ArcadeButton(
-                    "Rejouer le coup",
-                    onClick = onRetry,
-                    icon = AppIcons.Undo,
-                    modifier = Modifier.weight(1.3f),
-                    height = 46.dp,
-                )
-                QuietButton("Continuer", onClick = onContinue, modifier = Modifier.weight(1f), height = 46.dp)
-            }
+            ButtonPair("Rejouer le coup", AppIcons.Undo, onRetry, "Continuer", onContinue)
         }
     }
 }
@@ -153,8 +146,10 @@ internal fun EndPanel(
         else -> "Nulle" to Arcade.CobaltLight
     }
     Panel(Modifier.testTag("bilan"), accent = color) {
-        Text(title, style = ArcadeType.Headline, color = color)
-        Text(reasonText(summary), style = ArcadeType.BodySmall, color = Arcade.Muted)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = ArcadeType.Headline, color = color)
+            Text(reasonText(summary), style = ArcadeType.BodySmall, color = Arcade.Muted)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val elo = when {
                 eloChange == null || !eloChange.rated -> "—"
@@ -180,22 +175,12 @@ internal fun EndPanel(
         }
         if (!summary.rated) {
             Text(
-                "Partie non classée : tu as pris une aide (indice, coup rejoué ou annulé). Ton Elo ne bouge pas.",
+                "Non classée : tu as pris une aide, ton Elo ne bouge pas.",
                 style = ArcadeType.Caption,
                 color = Arcade.Muted,
             )
         }
-        if (toReview > 0) {
-            Text(
-                if (toReview == 1) "Ton erreur t'attend dans Révisions." else "Tes erreurs t'attendent dans Révisions.",
-                style = ArcadeType.Caption,
-                color = Arcade.TextSoft,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-            ArcadeButton("Nouvelle partie", onClick = onNewGame, icon = AppIcons.Restart, modifier = Modifier.weight(1.3f), height = 46.dp)
-            QuietButton("Retour", onClick = onBack, modifier = Modifier.weight(1f), height = 46.dp)
-        }
+        ButtonPair("Nouvelle partie", AppIcons.Restart, onNewGame, "Retour", onBack)
     }
 }
 
@@ -219,12 +204,45 @@ private fun StatTile(value: String, label: String, color: Color, modifier: Modif
         modifier
             .clip(RoundedCornerShape(14.dp))
             .background(Arcade.Surface2)
-            .padding(vertical = 10.dp, horizontal = 6.dp),
+            .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(value, style = ArcadeType.Title, color = color, maxLines = 1)
         Text(label, style = ArcadeType.Caption, color = Arcade.Muted, maxLines = 1, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Bouton principal et bouton secondaire côte à côte. Sur un écran étroit, l'icône
+ * du bouton principal disparaît pour que son texte tienne en entier.
+ */
+@Composable
+private fun ButtonPair(
+    primary: String,
+    icon: ImageVector,
+    onPrimary: () -> Unit,
+    secondary: String,
+    onSecondary: () -> Unit,
+    color: Color = Arcade.Coral,
+    shadow: Color = Arcade.CoralShadow,
+    contentColor: Color = Arcade.OnCoral,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 320.dp
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+            ArcadeButton(
+                primary,
+                onClick = onPrimary,
+                icon = if (narrow) null else icon,
+                color = color,
+                shadow = shadow,
+                contentColor = contentColor,
+                modifier = Modifier.weight(1.3f),
+                height = 46.dp,
+            )
+            QuietButton(secondary, onClick = onSecondary, modifier = Modifier.weight(1f), height = 46.dp)
+        }
     }
 }
 
@@ -234,19 +252,16 @@ internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
     Panel(accent = Arcade.Red) {
         Text("Abandonner la partie ?", style = ArcadeType.TitleSmall, color = Arcade.Text)
         Text("Elle comptera comme une défaite.", style = ArcadeType.BodySmall, color = Arcade.Muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-            ArcadeButton(
-                "Abandonner",
-                onClick = onResign,
-                icon = AppIcons.Flag,
-                color = Arcade.Red,
-                shadow = Color(0xFFA32636),
-                contentColor = Color.White,
-                modifier = Modifier.weight(1f),
-                height = 46.dp,
-            )
-            QuietButton("Continuer à jouer", onClick = onCancel, modifier = Modifier.weight(1.2f), height = 46.dp)
-        }
+        ButtonPair(
+            "Abandonner",
+            AppIcons.Flag,
+            onResign,
+            "Continuer",
+            onCancel,
+            color = Arcade.Red,
+            shadow = Color(0xFFA32636),
+            contentColor = Color.White,
+        )
     }
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,7 +50,7 @@ class GameFlowTest {
             compose.onNodeWithText("Jouer").performClick()
             compose.waitForIdle()
             shot("02-jouer")
-            button("Jouer").performClick()
+            press("Jouer")
 
             waitPhase("PLAYER_TURN:0")
             shot("03-partie")
@@ -68,16 +69,14 @@ class GameFlowTest {
             waitPhase("PLAYER_TURN:4")
             shot("06-suite")
 
-            button("Abandon").performClick()
-            compose.waitForIdle()
+            press("Abandon")
             shot("07-abandon")
-            button("Abandonner").performClick()
+            press("Abandonner")
             waitPhase("OVER")
             shot("08-bilan")
             assertTrue(exists("Défaite"))
 
-            button("Retour").performClick()
-            compose.waitForIdle()
+            press("Retour")
             compose.onNodeWithText("Révisions").performClick()
             compose.waitForIdle()
             shot("09-revisions")
@@ -87,7 +86,13 @@ class GameFlowTest {
         }
     }
 
-    private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction() and !isSelectable())
+    /** Touche un bouton, après l'avoir fait défiler à l'écran s'il est dans une zone qui défile. */
+    private fun press(text: String) {
+        val button = compose.onNode(hasText(text) and hasClickAction() and !isSelectable())
+        runCatching { button.performScrollTo() }
+        button.performClick()
+        compose.waitForIdle()
+    }
 
     private fun exists(text: String) = runCatching { compose.onNodeWithText(text).assertExists() }.isSuccess
 
@@ -112,8 +117,7 @@ class GameFlowTest {
 
     private fun continueAfterFeedback(phase: String) {
         if (phase.startsWith("FEEDBACK") && exists("Continuer")) {
-            button("Continuer").performClick()
-            compose.waitForIdle()
+            press("Continuer")
         }
     }
 

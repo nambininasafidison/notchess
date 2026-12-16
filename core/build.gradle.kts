@@ -28,7 +28,7 @@ tasks.test {
     val stockfishDir = rootProject.layout.projectDirectory.dir("build/stockfish-host")
     systemProperty("stockfish.dir", stockfishDir.asFile.absolutePath)
     testLogging {
-        events("failed")
+        events("skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }

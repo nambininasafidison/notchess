@@ -31,7 +31,7 @@ import kotlin.test.assertTrue
 
 /**
  * Tests avec le vrai Stockfish, compilé par `tools/build-stockfish.sh --host`.
- * Ignorés si le binaire et son réseau ne sont pas là.
+ * Ignorés si le binaire et son réseau ne sont pas là, sauf avec REQUIRE_STOCKFISH=1 (CI).
  */
 class StockfishIntegrationTest {
     private val dir = File(System.getProperty("stockfish.dir") ?: "build/stockfish-host")
@@ -39,8 +39,11 @@ class StockfishIntegrationTest {
 
     @BeforeTest
     fun requireStockfish() {
-        assumeTrue("Stockfish non compilé (tools/build-stockfish.sh --host)", binary.canExecute())
-        assumeTrue("réseau NNUE absent", dir.listFiles().orEmpty().any { it.name.endsWith(".nnue") })
+        val ready = binary.canExecute() && dir.listFiles().orEmpty().any { it.name.endsWith(".nnue") }
+        if (System.getenv("REQUIRE_STOCKFISH") == "1") {
+            assertTrue(ready, "Stockfish ou son réseau manque dans $dir")
+        }
+        assumeTrue("Stockfish non compilé (tools/build-stockfish.sh --host)", ready)
     }
 
     private val factory = EngineFactory {

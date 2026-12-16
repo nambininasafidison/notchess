@@ -42,7 +42,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -78,7 +80,9 @@ fun GameScreen(
             .background(Arcade.Background)
             .statusBarsPadding(),
     ) {
-        val boardSize = min(maxWidth - 32.dp - (if (coach) 18.dp else 0.dp), maxHeight * 0.47f)
+        // L'échiquier prend toute la largeur, sauf sur un écran bas : il reste toujours
+        // la place du panneau du coach (~200 dp) sous les barres et la liste des coups.
+        val boardSize = min(maxWidth - 32.dp - (if (coach) 18.dp else 0.dp), maxHeight - 470.dp).coerceAtLeast(200.dp)
         Column(
             Modifier
                 .fillMaxSize()
@@ -129,14 +133,19 @@ fun GameScreen(
                     else -> StatusPanel(state)
                 }
             }
-            ActionBar(
-                state = state,
-                hintActive = state.hint != null,
-                onHint = viewModel::hint,
-                onUndo = viewModel::undo,
-                onFlip = viewModel::flip,
-                onResign = viewModel::askResign,
-            )
+            if (state.phase == Phase.OVER) {
+                // Partie finie : les boutons du bilan suffisent, on lui laisse la place.
+                Spacer(Modifier.navigationBarsPadding())
+            } else {
+                ActionBar(
+                    state = state,
+                    hintActive = state.hint != null,
+                    onHint = viewModel::hint,
+                    onUndo = viewModel::undo,
+                    onFlip = viewModel::flip,
+                    onResign = viewModel::askResign,
+                )
+            }
         }
     }
 }
@@ -148,7 +157,7 @@ private fun TopBar(state: SessionState, playerElo: Int, onBack: () -> Unit, onTo
     val subtitle = when (state.phase) {
         Phase.STARTING -> "Se prépare…"
         Phase.OPPONENT_TURN -> "Réfléchit…"
-        else -> if (gap >= 0) "Adaptatif · +$gap sur toi" else "Adaptatif · ${-gap} sous toi"
+        else -> if (gap >= 0) "+$gap sur toi · adaptatif" else "${-gap} sous toi · adaptatif"
     }
     Row(
         Modifier
@@ -173,8 +182,8 @@ private fun TopBar(state: SessionState, playerElo: Int, onBack: () -> Unit, onTo
                 Icon(AppIcons.Engine, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Column {
-                Text("Stockfish · ${formatNumber(opponent)}", style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1)
-                Text(subtitle, style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1)
+                Text("Stockfish · ${formatNumber(opponent)}", style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         val on = state.coachEnabled
