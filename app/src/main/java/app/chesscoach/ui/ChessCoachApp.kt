@@ -1,0 +1,134 @@
+package app.chesscoach.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.chesscoach.ui.coach.CoachScreen
+import app.chesscoach.ui.components.AppIcons
+import app.chesscoach.ui.parcours.ParcoursScreen
+import app.chesscoach.ui.play.FreeBoardScreen
+import app.chesscoach.ui.play.PlayScreen
+import app.chesscoach.ui.revisions.RevisionsScreen
+import app.chesscoach.ui.theme.Arcade
+import app.chesscoach.ui.theme.ArcadeType
+
+enum class Tab(val label: String, val icon: ImageVector) {
+    PARCOURS("Parcours", AppIcons.Map),
+    JOUER("Jouer", AppIcons.Board),
+    REVISIONS("Révisions", AppIcons.Review),
+    COACH("Coach", AppIcons.Trend),
+}
+
+/** Racine de l'app : quatre onglets, et l'échiquier en plein écran par-dessus. */
+@Composable
+fun ChessCoachApp() {
+    var tab by rememberSaveable { mutableStateOf(Tab.PARCOURS) }
+    var boardOpen by rememberSaveable { mutableStateOf(false) }
+    val profile = remember { PlayerProfile() }
+
+    PlatformBackHandler(enabled = boardOpen) { boardOpen = false }
+    PlatformBackHandler(enabled = !boardOpen && tab != Tab.PARCOURS) { tab = Tab.PARCOURS }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Arcade.Background),
+    ) {
+        AnimatedContent(
+            targetState = boardOpen,
+            transitionSpec = {
+                if (targetState) {
+                    (slideInHorizontally { it / 3 } + fadeIn()) togetherWith fadeOut()
+                } else {
+                    fadeIn() togetherWith (slideOutHorizontally { it / 3 } + fadeOut())
+                }
+            },
+            label = "screen",
+        ) { open ->
+            if (open) {
+                FreeBoardScreen(onBack = { boardOpen = false })
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (tab) {
+                            Tab.PARCOURS -> ParcoursScreen(profile)
+                            Tab.JOUER -> PlayScreen(profile, onOpenFreeBoard = { boardOpen = true })
+                            Tab.REVISIONS -> RevisionsScreen(onPlay = { tab = Tab.JOUER })
+                            Tab.COACH -> CoachScreen(profile, onOpenParcours = { tab = Tab.PARCOURS })
+                        }
+                    }
+                    BottomNav(selected = tab, onSelect = { tab = it })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Arcade.NavBackground)
+            .navigationBarsPadding(),
+    ) {
+        HorizontalDivider(thickness = 1.dp, color = Arcade.NavLine)
+        Row(Modifier.fillMaxWidth().height(72.dp)) {
+            for (tab in Tab.entries) {
+                val active = tab == selected
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .semantics { this.selected = active }
+                        .clickable(role = Role.Tab) { onSelect(tab) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                ) {
+                    Icon(
+                        tab.icon,
+                        contentDescription = null,
+                        tint = if (active) Arcade.Coral else Arcade.Inactive,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        tab.label,
+                        style = ArcadeType.Label.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium),
+                        color = if (active) Arcade.Text else Arcade.Inactive,
+                    )
+                }
+            }
+        }
+    }
+}
