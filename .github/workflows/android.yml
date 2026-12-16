@@ -13,10 +13,18 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Ce que tools/build-stockfish.sh produit, mis en cache tant que le script ne change pas.
+  STOCKFISH_PATHS: |
+    app/src/main/jniLibs
+    app/src/main/assets/nnue
+    app/src/main/assets/licenses/stockfish-COPYING.txt
+    build/stockfish-host
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -27,17 +35,55 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Tests du moteur d'échecs
+      - name: Stockfish en cache
+        id: stockfish
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.STOCKFISH_PATHS }}
+          key: stockfish-${{ hashFiles('tools/build-stockfish.sh') }}
+
+      - name: Compiler Stockfish (Android et cet ordinateur)
+        if: steps.stockfish.outputs.cache-hit != 'true'
+        run: |
+          tools/build-stockfish.sh
+          tools/build-stockfish.sh --host
+
+      # Sauvé tout de suite : un test qui échoue plus loin ne fait pas tout recompiler.
+      - name: Mettre Stockfish en cache
+        if: steps.stockfish.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.STOCKFISH_PATHS }}
+          key: stockfish-${{ hashFiles('tools/build-stockfish.sh') }}
+
+      - name: Tests du moteur d'échecs et du coach (avec le vrai Stockfish)
         run: ./gradlew :core:test
 
       - name: Construire l'APK
         run: ./gradlew :app:assembleDebug
+
+      - name: Vérifier que Stockfish est dans l'APK
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$apk" > contents.txt
+          for f in lib/arm64-v8a/libstockfish.so lib/armeabi-v7a/libstockfish.so lib/x86_64/libstockfish.so \
+                   assets/nnue/nn-1a298aa575a0.nnue assets/licenses/stockfish-COPYING.txt; do
+            grep -q " $f\$" contents.txt || { echo "Manque dans l'APK : $f"; exit 1; }
+          done
+          ls -lh "$apk"
 
       - name: Joindre l'APK au run
         uses: actions/upload-artifact@v4
         with:
           name: chess-coach-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Joindre les rapports de tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-core
+          path: core/build/reports/tests
 
       - name: Publier l'APK de main en release « latest »
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -50,3 +96,51 @@ jobs:
             --title "Chess Coach · dernière version" \
             --notes "APK construit automatiquement depuis main (${GITHUB_SHA::7})." \
             --prerelease
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Stockfish en cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.STOCKFISH_PATHS }}
+          key: stockfish-${{ hashFiles('tools/build-stockfish.sh') }}
+          fail-on-cache-miss: true
+
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Partie sur émulateur (Android 14)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: tools/ci-emulator.sh
+
+      - name: Joindre les captures et les rapports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulateur
+          path: |
+            build/emulator
+            app/build/reports/androidTests

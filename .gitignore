@@ -11,3 +11,8 @@ captures/
 *.apk
 *.aab
 .DS_Store
+
+# Stockfish compilé par tools/build-stockfish.sh
+app/src/main/jniLibs/
+app/src/main/assets/nnue/
+app/src/main/assets/licenses/stockfish-COPYING.txt

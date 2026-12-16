@@ -51,4 +51,26 @@ object MoveJudge {
             scoreAfter = scoreAfter,
         )
     }
+
+    /**
+     * Juge un coup qui termine la partie (mat, pat, nulle) : il n'y a plus rien à analyser
+     * après lui. [playerScore] vaut 1 si le joueur gagne, 0,5 pour une nulle.
+     */
+    fun judgeFinal(
+        played: Move,
+        scoreBefore: Score,
+        bestMove: Move?,
+        playerScore: Double,
+    ): MoveJudgement {
+        val winBefore = scoreBefore.winPercent()
+        val winAfter = playerScore * 100.0
+        val isBest = (bestMove != null && bestMove == played) || playerScore == 1.0
+        val quality = MoveQuality.classify((winBefore - winAfter).coerceAtLeast(0.0), isBest)
+        val scoreAfter = when {
+            playerScore >= 1.0 -> Score.Mate(1)
+            playerScore <= 0.0 -> Score.Mate(-1)
+            else -> Score.Centipawns(0)
+        }
+        return MoveJudgement(played, quality, winBefore, winAfter, bestMove, null, scoreAfter)
+    }
 }
