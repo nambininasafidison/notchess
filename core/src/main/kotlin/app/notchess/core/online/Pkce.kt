@@ -30,7 +30,7 @@ object Pkce {
 /** What the browser sends back to the app at the end of a login. */
 data class OAuthRedirect(val code: String?, val state: String?, val error: String?) {
     companion object {
-        /** Reads `notchess://oauth?code=…&state=…` (or `?error=access_denied…`). */
+        /** Reads `io.github.nambininasafidison.notchess://oauth?code=…&state=…` (or `?error=access_denied…`). */
         fun parse(uri: String): OAuthRedirect {
             val query = uri.substringAfter('?', "").substringBefore('#')
             val params = query.split('&').filter { '=' in it }.associate {

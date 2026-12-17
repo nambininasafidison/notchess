@@ -28,7 +28,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="notchess" android:host="oauth" />
+                <!-- Same as LichessApi.REDIRECT_URI: Lichess wants a scheme with a dot. -->
+                <data android:scheme="io.github.nambininasafidison.notchess" android:host="oauth" />
             </intent-filter>
         </activity>
 

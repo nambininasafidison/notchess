@@ -32,18 +32,26 @@ class LichessApiTest {
     }
 
     @Test
+    fun redirectSchemeIsOneLichessAccepts() {
+        // Lichess refuses a custom scheme without a dot ("exotic redirect_uri scheme not allowed").
+        assertTrue('.' in LichessApi.REDIRECT_SCHEME)
+        assertTrue(LichessApi.REDIRECT_SCHEME.all { it.isLowerCase() || it.isDigit() || it in ".+-" })
+        assertEquals("${LichessApi.REDIRECT_SCHEME}://${LichessApi.REDIRECT_HOST}", LichessApi.REDIRECT_URI)
+    }
+
+    @Test
     fun buildsTheAuthorizeUrlAndReadsTheRedirect() {
         val url = LichessApi.authorizeUrl("E9Mel-ho_a2", "st4te")
         assertEquals(
-            "https://lichess.org/oauth?response_type=code&client_id=notchess&redirect_uri=notchess%3A%2F%2Foauth" +
+            "https://lichess.org/oauth?response_type=code&client_id=notchess&redirect_uri=io.github.nambininasafidison.notchess%3A%2F%2Foauth" +
                 "&code_challenge_method=S256&code_challenge=E9Mel-ho_a2&scope=board%3Aplay&state=st4te",
             url,
         )
-        val ok = OAuthRedirect.parse("notchess://oauth?code=liu_abc%2B1&state=st4te")
+        val ok = OAuthRedirect.parse("io.github.nambininasafidison.notchess://oauth?code=liu_abc%2B1&state=st4te")
         assertEquals("liu_abc+1", ok.code)
         assertEquals("st4te", ok.state)
         assertNull(ok.error)
-        val denied = OAuthRedirect.parse("notchess://oauth?error=access_denied&error_description=user+cancelled&state=st4te")
+        val denied = OAuthRedirect.parse("io.github.nambininasafidison.notchess://oauth?error=access_denied&error_description=user+cancelled&state=st4te")
         assertEquals("access_denied", denied.error)
         assertNull(denied.code)
         assertEquals(
@@ -51,7 +59,7 @@ class LichessApiTest {
                 "grant_type" to "authorization_code",
                 "code" to "c",
                 "code_verifier" to "v",
-                "redirect_uri" to "notchess://oauth",
+                "redirect_uri" to "io.github.nambininasafidison.notchess://oauth",
                 "client_id" to "notchess",
             ),
             LichessApi.tokenForm("c", "v"),

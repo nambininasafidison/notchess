@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import app.notchess.core.online.LichessApi
 import app.notchess.platform.AndroidReminders
 import app.notchess.platform.AndroidServices
 import app.notchess.ui.NotchessApp
@@ -49,10 +50,10 @@ class MainActivity : ComponentActivity() {
         handleLoginRedirect(intent)
     }
 
-    /** The browser comes back from the Lichess login on notchess://oauth?code=…&state=…. */
+    /** The browser comes back from the Lichess login on [LichessApi.REDIRECT_URI]?code=…&state=…. */
     private fun handleLoginRedirect(intent: Intent?) {
         val uri = intent?.data ?: return
-        if (uri.scheme != "notchess" || uri.host != "oauth") return
+        if (uri.scheme != LichessApi.REDIRECT_SCHEME || uri.host != LichessApi.REDIRECT_HOST) return
         // Reopened from the recent apps: this answer was already used.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         AndroidServices.get(applicationContext).lichessLogin.handleRedirect(uri.toString())

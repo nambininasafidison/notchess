@@ -10,7 +10,13 @@ import java.net.URLEncoder
 object LichessApi {
     const val BASE = "https://lichess.org"
     const val CLIENT_ID = "notchess"
-    const val REDIRECT_URI = "notchess://oauth"
+    /**
+     * Where the browser brings the login back. Lichess only accepts a custom scheme in reverse
+     * domain notation (with a dot), so it is the app's id.
+     */
+    const val REDIRECT_SCHEME = "io.github.nambininasafidison.notchess"
+    const val REDIRECT_HOST = "oauth"
+    const val REDIRECT_URI = "$REDIRECT_SCHEME://$REDIRECT_HOST"
     const val SCOPE = "board:play"
 
     const val TOKEN_URL = "$BASE/api/token"

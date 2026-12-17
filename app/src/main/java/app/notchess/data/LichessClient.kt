@@ -131,7 +131,7 @@ class LichessClient(private val http: HttpClient, private val accounts: Accounts
 
 /**
  * Links the Lichess account with OAuth2 PKCE: the login page opens in the browser, which
- * comes back to the app on `notchess://oauth`; the code is then exchanged for a token.
+ * comes back to the app on [LichessApi.REDIRECT_URI]; the code is then exchanged for a token.
  * Screens observe [step] and [error] (Compose state).
  */
 class LichessLogin(
@@ -169,7 +169,7 @@ class LichessLogin(
         accounts.clearPendingLogin()
     }
 
-    /** The browser came back with [uri] (`notchess://oauth?...`). */
+    /** The browser came back with [uri] (`io.github.nambininasafidison.notchess://oauth?...`). */
     fun handleRedirect(uri: String) {
         scope.launch { complete(uri) }
     }

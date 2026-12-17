@@ -99,7 +99,7 @@ class AndroidHttp(
         form.entries.joinToString("&") { (name, value) -> URLEncoder.encode(name, "UTF-8") + "=" + URLEncoder.encode(value, "UTF-8") }
 }
 
-/** Opens a page in the phone's browser, in its own task: the login comes back on `notchess://oauth`. */
+/** Opens a page in the phone's browser, in its own task: the login comes back on `LichessApi.REDIRECT_URI`. */
 class AndroidUrlOpener(private val context: Context) : UrlOpener {
     override fun open(url: String): Boolean = try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
