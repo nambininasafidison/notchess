@@ -23,8 +23,13 @@ enum class Language(
     fun formatNumber(value: Int): String {
         val digits = kotlin.math.abs(value).toString()
         // Regular no-break space in French: the Unbounded font has no thin space.
+        // English writes ratings as "1275": commas only from five digits on.
         val separator = if (this == FRENCH) "\u00A0" else ","
-        val grouped = digits.reversed().chunked(3).joinToString(separator).reversed()
+        val grouped = if (this == ENGLISH && digits.length <= 4) {
+            digits
+        } else {
+            digits.reversed().chunked(3).joinToString(separator).reversed()
+        }
         return if (value < 0) "−$grouped" else grouped
     }
 
