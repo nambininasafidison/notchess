@@ -247,10 +247,11 @@ internal val world4Lessons: List<Lesson> = listOf(
                 t("Black to play: White grabbed too much. Punish it.", "Aux Noirs : les Blancs ont trop pris. Punis-les."),
                 listOf("g2e4"),
                 t(
-                    "Qxe4+! If Be2, Nf3 is a smothered mate, so White must give the queen with Qe2. Lesson for White: after 3...Nd4, don't take on e5.",
-                    "Dxe4+ ! Si Fe2, Cf3 est un mat étouffé : les Blancs doivent donner la dame par De2. Leçon : après 3...Cd4, ne prends pas en e5.",
+                    "Qxe4+! If Be2, Nf3 is a smothered mate, so White must give the queen with Qe2. ...d5 also wins. Lesson for White: after 3...Nd4, don't take on e5.",
+                    "Dxe4+ ! Si Fe2, Cf3 est un mat étouffé : les Blancs doivent donner la dame par De2. ...d5 gagne aussi. Leçon : après 3...Cd4, ne prends pas en e5.",
                 ),
                 hint = t("Take a pawn with check.", "Prends un pion en faisant échec."),
+                alsoAccepted = listOf("d7d5"),
             ),
             FindMove(
                 "r1b1kbnr/pp3ppp/4p3/3pP3/3q4/3B4/PP3PPP/RNBQK2R w KQkq - 0 9",

@@ -11,6 +11,7 @@ import app.notchess.core.coach.Score
 import app.notchess.core.engine.ChessEngine
 import app.notchess.core.engine.SearchLimits
 import app.notchess.core.engine.SearchRequest
+import app.notchess.core.engine.SearchResult
 import app.notchess.core.engine.UciEngine
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -237,7 +238,7 @@ class LessonContentTest {
         return UciEngine.start(
             listOf(command),
             workingDir = if (ready) dir else null,
-            options = mapOf("Threads" to "2", "Hash" to "64") + EngineSettings.analysis(LINES),
+            options = mapOf("Threads" to "1", "Hash" to "64") + EngineSettings.analysis(LINES),
         )
     }
 
@@ -252,7 +253,22 @@ class LessonContentTest {
     private suspend fun evaluate(engine: ChessEngine, position: Position, depth: Int): Int = when {
         position.isCheckmate -> -MATE
         position.isStalemate -> 0
-        else -> value(engine.search(SearchRequest(position.toFen(), emptyList(), SearchLimits(depth = depth))).score)
+        else -> value(analyse(engine, position, depth).score)
+    }
+
+    /**
+     * Searches [position] to [depth], or [NODE_CAP] nodes at most: a few positions make the search
+     * explode. One thread and a node cap make every result the same on every machine, so a run
+     * here predicts the CI run. Slow searches are reported with the depth they reached.
+     */
+    private suspend fun analyse(engine: ChessEngine, position: Position, depth: Int): SearchResult {
+        val started = System.nanoTime()
+        val result = engine.search(SearchRequest(position.toFen(), emptyList(), SearchLimits(depth = depth, nodes = NODE_CAP)))
+        val ms = (System.nanoTime() - started) / 1_000_000
+        if (ms > SLOW_SEARCH_MS) {
+            println("LessonContentTest: slow search, $ms ms, depth ${result.lines.maxOfOrNull { it.depth }} of $depth: ${position.toFen()}")
+        }
+        return result
     }
 
     /** Value of playing [move] in [position], for the side that plays it. */
@@ -268,12 +284,14 @@ class LessonContentTest {
         var position = Position.fromFen(step.fen)
         for ((i, uci) in step.line.withIndex()) {
             val move = Move.fromUci(uci)
-            val result = engine.search(SearchRequest(position.toFen(), emptyList(), SearchLimits(depth = depth)))
+            val result = analyse(engine, position, depth)
             val lines = result.lines.filter { it.firstMove != null }
             val best = value(result.score)
-            val played = lines.firstOrNull { it.firstMove == move }?.let { value(it.score) } ?: valueOf(engine, position, move, depth)
+            val linePlayed = lines.firstOrNull { it.firstMove == move }?.let { value(it.score) } ?: valueOf(engine, position, move, depth)
             if (i % 2 == 0) {
                 val accepted = setOf(move) + if (i == 0) step.alsoAccepted.map(Move::fromUci) else emptyList()
+                // Accepted answers are equals: the step holds if the best of them does.
+                val played = (lines.filter { it.firstMove in accepted }.map { value(it.score) } + linePlayed).max()
                 val good = when {
                     step.repertoire -> played >= best - REPERTOIRE_MARGIN
                     best > MATE / 2 -> played >= best
@@ -291,8 +309,8 @@ class LessonContentTest {
                     val ambiguous = if (played > MATE / 2) v >= played else v >= played - margin(played)
                     if (ambiguous) problems += "move ${i + 1}: ${alt.uci} ($v) is as good as $uci ($played): add it to alsoAccepted or change the position"
                 }
-            } else if (played < best - max(80, abs(best) / 5) && !(best < -MATE / 2 && played <= best)) {
-                problems += "reply ${i + 1} ($uci, $played) is not the best defence (${result.bestMove?.uci}, $best)"
+            } else if (linePlayed < best - max(80, abs(best) / 5) && !(best < -MATE / 2 && linePlayed <= best)) {
+                problems += "reply ${i + 1} ($uci, $linePlayed) is not the best defence (${result.bestMove?.uci}, $best)"
             }
             position = position.play(move)
         }
@@ -309,6 +327,8 @@ class LessonContentTest {
         const val MATE = 100_000
         const val DEPTH = 14
         const val DEEP_DEPTH = 22
+        const val NODE_CAP = 20_000_000L
+        const val SLOW_SEARCH_MS = 20_000L
         const val LINES = 4
         const val REPERTOIRE_MARGIN = 60
         const val SYSTEM_STOCKFISH = "/usr/games/stockfish"

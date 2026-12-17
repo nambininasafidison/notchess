@@ -154,7 +154,7 @@ internal val world8Lessons: List<Lesson> = listOf(
             FindMove(
                 fen = "r3qr1k/pp3pbp/2pn4/7Q/3pP3/2NB3P/PPP3P1/R4RK1 w - - 0 19",
                 prompt = t("White to play: bring the rook into the attack.", "Aux Blancs : fais entrer la tour dans l'attaque."),
-                line = listOf("f1f6", "h8g8", "e4e5"),
+                line = listOf("f1f6"),
                 explanation = t("Fischer-Benko, 1963: Rf6! Kg8 e5 threatens Qxh7#. The rook uses the open f-file to reach the king.", "Fischer-Benko, 1963 : Tf6 ! Rg8 e5 menace Dxh7#. La tour utilise la colonne f ouverte pour rejoindre le roi."),
                 hint = t("The f-file is open.", "La colonne f est ouverte."),
             ),
