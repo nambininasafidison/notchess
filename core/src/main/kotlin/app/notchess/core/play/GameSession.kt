@@ -2,8 +2,9 @@ package app.notchess.core.play
 
 import app.notchess.core.Game
 import app.notchess.core.GameResult
+import app.notchess.core.Language
+import app.notchess.core.LocalizedText
 import app.notchess.core.Move
-import app.notchess.core.Notation
 import app.notchess.core.PlayedMove
 import app.notchess.core.Position
 import app.notchess.core.Side
@@ -74,23 +75,42 @@ enum class Phase {
     ENGINE_ERROR,
 }
 
-/** The coach's feedback on the player's last move. */
+/**
+ * The coach's feedback on the player's last move. It keeps the positions, not the
+ * texts: the screen writes them in the player's language when it shows them.
+ */
 data class Feedback(
     /** Index of the judged move in the move list. */
     val ply: Int,
     val judgement: MoveJudgement,
-    val san: String,
-    val bestSan: String?,
-    val refutationSan: String?,
+    /** Position before the judged move. */
+    val before: Position,
+    /** Position after the judged move (the opponent is to move). */
+    val after: Position,
     /** Evaluation before the move, from the player's point of view. */
     val scoreBefore: Score,
-    val explanation: List<TextPart>,
     /** True while the coach waits for the player to retry the move or continue. */
     val pausing: Boolean,
     /** True once the opponent has replied: the arrows no longer apply. */
     val stale: Boolean = false,
 ) {
     val quality: MoveQuality get() = judgement.quality
+
+    /** The engine's best move, if it is legal before the judged move. */
+    val bestMove: Move? = judgement.bestMove?.takeIf { before.isLegal(it) }
+
+    /** The opponent's best reply, if it is legal after the judged move. */
+    val refutation: Move? = judgement.refutation?.takeIf { after.isLegal(it) }
+
+    /** The judged move, written in [language]'s notation. */
+    fun san(language: Language): String = before.toSan(judgement.played, language.notation)
+
+    fun bestSan(language: Language): String? = bestMove?.let { before.toSan(it, language.notation) }
+
+    fun refutationSan(language: Language): String? = refutation?.let { after.toSan(it, language.notation) }
+
+    /** The coach's explanation, in [language]. */
+    fun explanation(language: Language): List<TextPart> = CoachText.explain(before, after, judgement, language)
 }
 
 /** Hint: first the piece to move, then the move. */
@@ -139,7 +159,8 @@ data class SessionState(
     val coachEnabled: Boolean,
     val result: GameResult?,
     val summary: GameSummary?,
-    val error: String?,
+    /** Why the engine failed, in every language (phase [Phase.ENGINE_ERROR]). */
+    val error: LocalizedText?,
 ) {
     val lastMove: Move? get() = moves.lastOrNull()?.move
     val isPlayerTurn: Boolean get() = phase == Phase.PLAYER_TURN
@@ -219,7 +240,7 @@ class GameSession(
     private var aids = 0
     private var coachEnabled = config.coachEnabled
     private var summary: GameSummary? = null
-    private var error: String? = null
+    private var error: LocalizedText? = null
 
     private val _state = MutableStateFlow(snapshotState())
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -425,11 +446,9 @@ class GameSession(
             Feedback(
                 ply = ply,
                 judgement = judgement,
-                san = before.toSan(move, Notation.FRENCH),
-                bestSan = best?.takeIf { before.isLegal(it) }?.let { before.toSan(it, Notation.FRENCH) },
-                refutationSan = judgement.refutation?.takeIf { after.isLegal(it) }?.let { after.toSan(it, Notation.FRENCH) },
+                before = before,
+                after = after,
                 scoreBefore = scoreBefore,
-                explanation = CoachText.explain(before, after, judgement),
                 pausing = pause,
             )
         } else {
@@ -589,7 +608,7 @@ class GameSession(
         } catch (e: EngineException) {
             cancelPreAnalysis()
             phase = Phase.ENGINE_ERROR
-            error = e.message ?: "Le moteur s'est arrêté."
+            error = e.text
             publish()
         }
     }

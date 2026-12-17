@@ -1,6 +1,8 @@
 package app.notchess.core.play
 
 import app.notchess.core.EndReason
+import app.notchess.core.Language
+import app.notchess.core.LocalizedText
 import app.notchess.core.Move
 import app.notchess.core.Side
 import app.notchess.core.coach.Emphasis
@@ -133,10 +135,15 @@ class GameSessionTest {
         val feedback = assertNotNull(state.feedback)
         assertEquals(MoveQuality.BLUNDER, feedback.quality)
         assertTrue(feedback.pausing)
-        assertEquals("Dxd5", feedback.san)
-        assertEquals("exd5", feedback.refutationSan)
-        assertTrue(feedback.explanation.any { it.emphasis == Emphasis.THREAT && it.text == "exd5" })
-        assertTrue(feedback.explanation.joinToString("") { it.text }.contains("prend ta dame"))
+        assertEquals("Dxd5", feedback.san(Language.FRENCH))
+        assertEquals("Qxd5", feedback.san(Language.ENGLISH))
+        assertEquals("exd5", feedback.refutationSan(Language.FRENCH))
+        assertEquals(Move.fromUci("e6d5"), feedback.refutation)
+        val french = feedback.explanation(Language.FRENCH)
+        assertTrue(french.any { it.emphasis == Emphasis.THREAT && it.text == "exd5" })
+        assertTrue(french.joinToString("") { it.text }.contains("prend ta dame"))
+        // The same feedback follows a change of language.
+        assertTrue(feedback.explanation(Language.ENGLISH).joinToString("") { it.text }.contains("takes your queen"))
         assertEquals(1, recorder.reviews.size)
         assertEquals(queenTrap, recorder.reviews.single().fen)
         assertEquals(Move.fromUci("d1d5"), recorder.reviews.single().played)
@@ -193,7 +200,8 @@ class GameSessionTest {
         val state = s.state.value
         assertEquals(Phase.OVER, state.phase)
         assertEquals(MoveQuality.BEST, state.judged[0]?.quality)
-        assertEquals("Échec et mat !", state.feedback?.explanation?.single()?.text)
+        assertEquals("Échec et mat !", state.feedback?.explanation(Language.FRENCH)?.single()?.text)
+        assertEquals("Checkmate!", state.feedback?.explanation(Language.ENGLISH)?.single()?.text)
         val summary = recorder.finished.single()
         assertEquals(1.0, summary.playerScore)
         assertTrue(summary.rated)
@@ -265,11 +273,13 @@ class GameSessionTest {
 
     @Test
     fun brokenEngineShowsAnError() = runTest {
-        val s = GameSession(EngineFactory { throw EngineException("Stockfish introuvable") }, GameConfig(Side.WHITE, 800), this)
+        val missing = LocalizedText("Stockfish not found", "Stockfish introuvable")
+        val s = GameSession(EngineFactory { throw EngineException(missing) }, GameConfig(Side.WHITE, 800), this)
         s.start()
         advanceUntilIdle()
         assertEquals(Phase.ENGINE_ERROR, s.state.value.phase)
-        assertEquals("Stockfish introuvable", s.state.value.error)
+        assertEquals("Stockfish introuvable", s.state.value.error?.get(Language.FRENCH))
+        assertEquals("Stockfish not found", s.state.value.error?.get(Language.ENGLISH))
     }
 
     @Test

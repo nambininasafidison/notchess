@@ -47,6 +47,12 @@ class PuzzleRepository(
         update(Rating(elo = gameElo))
     }
 
+    /** Sets the puzzle rating found by the placement test (before any rated puzzle). */
+    fun applyPlacement(puzzleRating: Int) {
+        if (rating.ratedGames > 0) return
+        update(Rating(elo = puzzleRating))
+    }
+
     /** The next puzzle: a notch above the player's level, not seen recently. */
     suspend fun next(theme: String? = null): Puzzle? {
         val pack = library() ?: return null

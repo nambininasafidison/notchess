@@ -42,10 +42,12 @@ import app.notchess.ui.game.GameScreen
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.journey.JourneyScreen
+import app.notchess.ui.onboarding.OnboardingScreen
 import app.notchess.ui.play.FreeBoardScreen
 import app.notchess.ui.play.PlayScreen
 import app.notchess.ui.puzzles.PuzzleScreen
 import app.notchess.ui.reviews.ReviewsScreen
+import app.notchess.ui.settings.AboutScreen
 import app.notchess.ui.settings.SettingsScreen
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -59,13 +61,25 @@ enum class Tab(val label: LocalizedText, val icon: ImageVector) {
 }
 
 /** Full-screen view shown on top of the tabs. */
-enum class Overlay { NONE, FREE_BOARD, GAME, SETTINGS }
+enum class Overlay { NONE, FREE_BOARD, GAME, SETTINGS, ABOUT }
 
 /** App root: four tabs, with the free board or the game full screen on top. */
 @Composable
 fun NotchessApp(services: AppServices) {
-    CompositionLocalProvider(LocalLanguage provides services.settings.language) {
-        AppContent(services)
+    val settings = services.settings
+    val profile = services.profiles.profile
+    // Players from before the welcome screen existed go straight to their journey.
+    val firstLaunch = !settings.onboarded && profile.gamesPlayed == 0 && profile.progress.completed.isEmpty()
+    CompositionLocalProvider(LocalLanguage provides settings.language) {
+        if (firstLaunch) {
+            OnboardingScreen(settings, services.puzzles) { placement ->
+                services.profiles.applyPlacement(placement.gameElo)
+                services.puzzles.applyPlacement(placement.puzzleRating)
+                settings.completeOnboarding()
+            }
+        } else {
+            AppContent(services)
+        }
     }
 }
 
@@ -76,7 +90,9 @@ private fun AppContent(services: AppServices) {
     val profiles = services.profiles
     val profile = profiles.profile
 
-    PlatformBackHandler(enabled = overlay != Overlay.NONE) { overlay = Overlay.NONE }
+    PlatformBackHandler(enabled = overlay != Overlay.NONE) {
+        overlay = if (overlay == Overlay.ABOUT) Overlay.SETTINGS else Overlay.NONE
+    }
     PlatformBackHandler(enabled = overlay == Overlay.NONE && tab != Tab.JOURNEY) { tab = Tab.JOURNEY }
 
     Box(
@@ -98,7 +114,13 @@ private fun AppContent(services: AppServices) {
             when (shown) {
                 Overlay.FREE_BOARD -> FreeBoardScreen(onBack = { overlay = Overlay.NONE })
                 Overlay.GAME -> GameScreen(services, onBack = { overlay = Overlay.NONE })
-                Overlay.SETTINGS -> SettingsScreen(services.settings, onBack = { overlay = Overlay.NONE })
+                Overlay.SETTINGS -> SettingsScreen(
+                    services.settings,
+                    services.reminders,
+                    onBack = { overlay = Overlay.NONE },
+                    onOpenAbout = { overlay = Overlay.ABOUT },
+                )
+                Overlay.ABOUT -> AboutScreen(services.version, onBack = { overlay = Overlay.SETTINGS })
                 Overlay.NONE -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {

@@ -1,0 +1,33 @@
+Notchess is a chess coach that always keeps you one notch above your level, and pulls you up at your own pace.
+
+Learn on the board, not in long texts. Every lesson, puzzle and game happens on the chessboard, with arrows, highlights and a coach that tells you what to fix.
+
+THE JOURNEY
+• 10 worlds, 108 stages: from how the pieces move to master-level endgames and strategy.
+• Short guided lessons, then exercises to solve alone.
+• Each world ends with a review of your own mistakes and a boss game against Stockfish.
+• Go as fast as you want: beat a boss to jump ahead.
+
+REAL GAMES AGAINST STOCKFISH 19
+• Built into the app, works offline.
+• Adaptive: the opponent plays just above your rating, from beginner to full strength.
+• After each move the coach shows the quality of your move, from brilliant to blunder, the best move and the opponent's threat.
+• It stops you on a mistake: replay the move or continue.
+
+TACTICS
+• Tens of thousands of puzzles from the Lichess database, picked a notch above your puzzle rating.
+• Train one theme: forks, pins, skewers, back-rank mates and more.
+
+YOUR MISTAKES BECOME YOUR LESSONS
+• Every mistake goes to your reviews, brought back at the right time (spaced repetition) until you master it.
+• Import your games from chess.com or Lichess: the coach finds your recurring mistakes.
+
+A PLAN FOR TODAY
+• Reviews, next lesson, puzzles and a game: five minutes is enough.
+• Optional daily reminder.
+
+PLAY ONLINE
+• Sign in with Lichess and play real people, then review the game with the coach.
+
+Free and open source (GPL v3). No account, no ads, no tracking: your data stays on your phone.
+Available in English and French.

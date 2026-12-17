@@ -43,6 +43,7 @@ import app.notchess.ui.components.Chip
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -154,7 +155,7 @@ private fun ThemeRow(selected: String?, onSelect: (String?) -> Unit) {
     ) {
         ThemeChip("Tous", selected == null) { onSelect(null) }
         for (theme in trainingThemes) {
-            val label = PuzzleThemes.label(theme) ?: continue
+            val label = PuzzleThemes.label(theme, LocalLanguage.current) ?: continue
             ThemeChip(label, selected == theme) { onSelect(theme) }
         }
     }
@@ -230,7 +231,8 @@ private fun BottomPanel(viewModel: PuzzleViewModel) {
                     style = ArcadeType.Body,
                     color = Arcade.TextSoft,
                 )
-                val labels = puzzle?.let { PuzzleThemes.labels(it.themes) }.orEmpty()
+                val language = LocalLanguage.current
+                val labels = puzzle?.let { PuzzleThemes.labels(it.themes, language) }.orEmpty()
                 if (labels.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         for (label in labels) Chip(label, color = Arcade.Surface2, contentColor = Arcade.Text)

@@ -1,5 +1,6 @@
 package app.notchess.core.engine
 
+import app.notchess.core.LocalizedText
 import app.notchess.core.Move
 import app.notchess.core.coach.Score
 
@@ -94,4 +95,8 @@ fun interface EngineFactory {
     suspend fun start(): ChessEngine
 }
 
-class EngineException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/**
+ * The engine could not start or stopped working. [text] tells the player why, in
+ * every language; the exception's message is the English text, for logs.
+ */
+class EngineException(val text: LocalizedText, cause: Throwable? = null) : Exception(text.english, cause)

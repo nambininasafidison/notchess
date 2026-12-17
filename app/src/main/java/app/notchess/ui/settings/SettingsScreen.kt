@@ -1,5 +1,7 @@
 package app.notchess.ui.settings
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,23 +12,29 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.notchess.core.Language
+import app.notchess.data.Reminders
 import app.notchess.data.SettingsRepository
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Panel
@@ -37,12 +45,18 @@ import app.notchess.ui.theme.ArcadeType
 
 /** The player's settings. */
 @Composable
-fun SettingsScreen(settings: SettingsRepository, onBack: () -> Unit) {
+fun SettingsScreen(
+    settings: SettingsRepository,
+    reminders: Reminders,
+    onBack: () -> Unit,
+    onOpenAbout: () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
             .background(Arcade.Background)
             .statusBarsPadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -69,6 +83,71 @@ fun SettingsScreen(settings: SettingsRepository, onBack: () -> Unit) {
                 style = ArcadeType.Caption,
                 color = Arcade.Muted,
             )
+        }
+
+        Panel {
+            Text(tr("Board", "Échiquier"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            ToggleRow(
+                title = tr("Sounds", "Sons"),
+                detail = tr("Moves, captures and the coach's answers.", "Coups, prises et réponses du coach."),
+                checked = settings.soundsEnabled,
+                onChange = settings::setSounds,
+            )
+            ToggleRow(
+                title = tr("Coordinates", "Coordonnées"),
+                detail = tr("Files and ranks along the board.", "Colonnes et rangées au bord de l'échiquier."),
+                checked = settings.showCoordinates,
+                onChange = settings::setCoordinates,
+            )
+        }
+
+        Panel {
+            Text(tr("Daily reminder", "Rappel quotidien"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            ToggleRow(
+                title = tr("Remind me to train", "Me rappeler de m'entraîner"),
+                detail = tr("One notification a day, never more.", "Une notification par jour, jamais plus."),
+                checked = settings.reminderEnabled,
+                onChange = { enabled ->
+                    if (!enabled) {
+                        settings.setReminder(false)
+                        reminders.schedule(false, settings.reminderHour)
+                    } else {
+                        reminders.requestPermission { granted ->
+                            settings.setReminder(granted)
+                            reminders.schedule(granted, settings.reminderHour)
+                        }
+                    }
+                },
+            )
+            if (settings.reminderEnabled) {
+                HourPicker(
+                    hour = settings.reminderHour,
+                    onChange = { hour ->
+                        settings.setReminder(true, hour)
+                        reminders.schedule(true, hour)
+                    },
+                )
+            }
+        }
+
+        Panel {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onOpenAbout)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("About Notchess", "À propos de Notchess"), style = ArcadeType.Strong, color = Arcade.Text)
+                    Text(
+                        tr("Credits, licenses and privacy", "Crédits, licences et confidentialité"),
+                        style = ArcadeType.Caption,
+                        color = Arcade.Muted,
+                    )
+                }
+                Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
@@ -98,5 +177,78 @@ private fun LanguageOption(language: Language, selected: Boolean, onSelect: () -
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
             if (selected) Icon(AppIcons.Check, contentDescription = null, tint = Arcade.GreenLight, modifier = Modifier.size(20.dp))
         }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val on = tr("On", "Activé")
+    val off = tr("Off", "Désactivé")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .semantics { stateDescription = if (checked) on else off }
+            .clickable(role = Role.Switch) { onChange(!checked) }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ArcadeType.Strong, color = Arcade.Text)
+            Text(detail, style = ArcadeType.Caption, color = Arcade.Muted)
+        }
+        Switch(checked)
+    }
+}
+
+/** A pill switch in the arcade colors. */
+@Composable
+private fun Switch(checked: Boolean) {
+    val track by animateColorAsState(if (checked) Arcade.Coral else Arcade.Surface2, label = "track")
+    val knob by animateDpAsState(if (checked) 22.dp else 2.dp, label = "knob")
+    Box(
+        Modifier
+            .width(48.dp)
+            .height(28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(track)
+            .border(1.dp, if (checked) Arcade.Coral else Arcade.Line, RoundedCornerShape(14.dp)),
+    ) {
+        Box(
+            Modifier
+                .padding(start = knob, top = 2.dp)
+                .size(24.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Arcade.Text),
+        )
+    }
+}
+
+@Composable
+private fun HourPicker(hour: Int, onChange: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(tr("Every day at", "Chaque jour à"), style = ArcadeType.Body, color = Arcade.TextSoft, modifier = Modifier.weight(1f))
+        StepButton("−", tr("Earlier", "Plus tôt")) { onChange((hour + 23) % 24) }
+        Text("${hour.toString().padStart(2, '0')}:00", style = ArcadeType.Title, color = Arcade.Text)
+        StepButton("+", tr("Later", "Plus tard")) { onChange((hour + 1) % 24) }
+    }
+}
+
+@Composable
+private fun StepButton(symbol: String, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Arcade.Surface2)
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(symbol, style = ArcadeType.Title, color = Arcade.Text)
     }
 }

@@ -89,13 +89,16 @@ class UciEngineTest {
         val error = assertFailsWith<EngineException> {
             engine.search(SearchRequest(null, listOf("a2a3", "a7a6", "a3a4"), SearchLimits(depth = 3)))
         }
-        assertTrue("arrêté" in error.message!!, error.message)
+        assertTrue("arrêté" in error.text.french, error.text.french)
+        assertTrue("stopped" in error.text.english, error.text.english)
+        assertEquals(error.text.english, error.message)
         assertFailsWith<EngineException> { engine.search(SearchRequest(null, emptyList(), SearchLimits(depth = 1))) }
     }
 
     @Test
     fun missingBinaryIsReported() = runBlocking<Unit> {
         val error = assertFailsWith<EngineException> { UciEngine.start(listOf("/does/not/exist/stockfish")) }
-        assertTrue("lancer" in error.message!!)
+        assertTrue("lancer" in error.text.french, error.text.french)
+        assertTrue("launch" in error.text.english, error.text.english)
     }
 }

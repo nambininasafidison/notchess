@@ -40,6 +40,7 @@ import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -63,6 +64,7 @@ private val Threat = Color(0xFFFF9F66)
 @Composable
 internal fun CoachPanel(feedback: Feedback, onRetry: () -> Unit, onContinue: () -> Unit) {
     val style = QualityStyle.of(feedback.quality)
+    val language = LocalLanguage.current
     Panel(Modifier.testTag("coach"), accent = style.color) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
@@ -75,17 +77,18 @@ internal fun CoachPanel(feedback: Feedback, onRetry: () -> Unit, onContinue: () 
                 Text(feedback.quality.symbol, style = ArcadeType.Number, color = style.ink)
             }
             Column(Modifier.weight(1f)) {
-                Text(feedback.quality.label, style = ArcadeType.TitleSmall, color = style.text)
-                val caption = if (feedback.stale) "Ton coup précédent : ${feedback.san}" else "Ton coup : ${feedback.san}"
+                Text(feedback.quality.label(language), style = ArcadeType.TitleSmall, color = style.text)
+                val san = feedback.san(language)
+                val caption = if (feedback.stale) "Ton coup précédent : $san" else "Ton coup : $san"
                 Text(caption, style = ArcadeType.Caption, color = Arcade.Muted)
             }
             Text(
-                "${feedback.scoreBefore.display()} → ${feedback.judgement.scoreAfter.display()}",
+                "${feedback.scoreBefore.display(language)} → ${feedback.judgement.scoreAfter.display(language)}",
                 style = ArcadeType.Label,
                 color = Arcade.TextSoft,
             )
         }
-        Text(explanationText(feedback.explanation), style = ArcadeType.Body, color = Arcade.TextSoft)
+        Text(explanationText(feedback.explanation(language)), style = ArcadeType.Body, color = Arcade.TextSoft)
         if (feedback.pausing) {
             ButtonPair("Rejouer le coup", AppIcons.Undo, onRetry, "Continuer", onContinue)
         }

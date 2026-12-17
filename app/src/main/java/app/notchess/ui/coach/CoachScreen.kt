@@ -23,6 +23,7 @@ import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -88,7 +89,7 @@ fun CoachScreen(profile: PlayerProfile, onOpenJourney: () -> Unit, onOpenSetting
             ProgressBar(done.toFloat() / total)
             if (next != null) {
                 Text("Prochaine étape", style = ArcadeType.Caption, color = Arcade.Muted)
-                Text(next.title, style = ArcadeType.TitleSmall, color = Arcade.Text)
+                Text(next.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = Arcade.Text)
             }
             ArcadeButton("Voir le parcours", onOpenJourney, icon = AppIcons.Map, modifier = Modifier.fillMaxWidth())
         }

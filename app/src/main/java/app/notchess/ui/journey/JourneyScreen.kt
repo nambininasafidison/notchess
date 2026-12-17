@@ -74,6 +74,7 @@ import app.notchess.ui.components.Chip
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.semanticsLabel
+import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 import kotlin.math.sin
@@ -174,13 +175,14 @@ private fun Header(profile: PlayerProfile) {
 
 @Composable
 private fun NextStepCard(stage: Stage, world: World, onStart: () -> Unit) {
+    val title = stage.title(LocalLanguage.current)
     ArcadeSurface(
         onClick = onStart,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
         color = Arcade.Cobalt,
         shadow = Arcade.CobaltShadow,
         shape = RoundedCornerShape(22.dp),
-        contentDescription = "Prochaine étape : ${stage.title}",
+        contentDescription = "Prochaine étape : $title",
     ) {
         Row(
             Modifier
@@ -191,7 +193,7 @@ private fun NextStepCard(stage: Stage, world: World, onStart: () -> Unit) {
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Ton coach · prochaine étape", style = ArcadeType.Label, color = Arcade.CobaltTint)
-                Text(stage.title, style = ArcadeType.Title, color = Arcade.Text)
+                Text(title, style = ArcadeType.Title, color = Arcade.Text)
                 Text(
                     coachReason(stage, world),
                     style = ArcadeType.BodySmall,
@@ -219,7 +221,7 @@ private fun coachReason(stage: Stage, world: World): String = when {
     stage.kind == StageKind.BOSS -> "Bats Stockfish ${formatNumber(world.bossElo)} pour ouvrir le monde suivant."
     stage.kind == StageKind.REVIEW -> "Tes erreurs du monde ${world.number}, à rejouer jusqu'à les maîtriser."
     stage.kind == StageKind.PRACTICE -> "À toi de trouver : ${stage.steps} positions."
-    else -> "Monde ${world.number} · ${world.title}"
+    else -> "Monde ${world.number} · ${world.title(LocalLanguage.current)}"
 }
 
 private val NodeSpacing = 92.dp
@@ -243,7 +245,7 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean)
         ) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                 Text("Monde ${world.number}", style = ArcadeType.Label, color = Arcade.CobaltLight)
-                Text(world.title, style = ArcadeType.TitleSmall.copy(fontSize = ArcadeType.Title.fontSize * 0.95f), color = Arcade.Text, maxLines = 1)
+                Text(world.title(LocalLanguage.current), style = ArcadeType.TitleSmall.copy(fontSize = ArcadeType.Title.fontSize * 0.95f), color = Arcade.Text, maxLines = 1)
             }
             Text("$done / ${world.stages.size}", style = ArcadeType.Caption, color = Arcade.Muted)
         }
@@ -382,7 +384,7 @@ private fun StageNode(stage: Stage, state: StageState, index: Int, modifier: Mod
     } else {
         -1f
     }
-    val label = "${kindLabel(stage.kind)} ${index + 1} : ${stage.title}, " + when (state) {
+    val label = "${kindLabel(stage.kind)} ${index + 1} : ${stage.title(LocalLanguage.current)}, " + when (state) {
         StageState.DONE -> "terminée"
         StageState.CURRENT -> "à faire maintenant"
         StageState.LOCKED -> "verrouillée"
@@ -445,7 +447,7 @@ private fun CurrentBubble(stage: Stage, index: Int, modifier: Modifier, pointerO
         ) {
             val detail = if (stage.kind == StageKind.BOSS) "Partie contre Stockfish" else "${stage.steps} étapes"
             Text("${kindLabel(stage.kind)} ${index + 1} · $detail", style = ArcadeType.Label, color = Arcade.CoralShadow)
-            Text(stage.title, style = ArcadeType.TitleSmall, color = Arcade.Ink)
+            Text(stage.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = Arcade.Ink)
         }
     }
 }
@@ -523,7 +525,7 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                             style = ArcadeType.Label,
                             color = Arcade.CobaltLight,
                         )
-                        Text(s.title, style = ArcadeType.Title, color = Arcade.Text)
+                        Text(s.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.Text)
                     }
                 }
                 Text(
@@ -550,7 +552,7 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                         ) {
                             Icon(AppIcons.Lock, contentDescription = null, tint = Arcade.Faint, modifier = Modifier.size(20.dp))
                             Text(
-                                if (next != null) "S'ouvre après « ${next.title} »." else "Verrouillée",
+                                if (next != null) "S'ouvre après « ${next.title(LocalLanguage.current)} »." else "Verrouillée",
                                 style = ArcadeType.BodySmall,
                                 color = Arcade.Muted,
                             )

@@ -96,6 +96,29 @@ jobs:
           done
           ls -lh "$apk"
 
+      - name: Build the Play Store bundle (AAB)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NOTCHESS_KEYSTORE_BASE64 }}
+          NOTCHESS_KEYSTORE_PASSWORD: ${{ secrets.NOTCHESS_KEYSTORE_PASSWORD }}
+          NOTCHESS_KEY_ALIAS: ${{ secrets.NOTCHESS_KEY_ALIAS }}
+          NOTCHESS_KEY_PASSWORD: ${{ secrets.NOTCHESS_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            export NOTCHESS_KEYSTORE="$RUNNER_TEMP/upload.jks"
+            echo "Signed with the upload key."
+          else
+            echo "No upload key in the secrets: bundle signed with the debug key (not for the Play Store)."
+          fi
+          ./gradlew :app:bundleRelease
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Attach the bundle to the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: notchess-aab
+          path: app/build/outputs/bundle/release/app-release.aab
+
       - name: Attach the APK to the run
         uses: actions/upload-artifact@v4
         with:

@@ -1,5 +1,6 @@
 package app.notchess.core.coach
 
+import app.notchess.core.Language
 import app.notchess.core.Move
 import kotlin.random.Random
 import kotlin.test.Test
@@ -19,11 +20,27 @@ class CoachTest {
 
     @Test
     fun scoreDisplay() {
-        assertEquals("+1,3", Score.Centipawns(125).display())
-        assertEquals("−0,6", Score.Centipawns(-60).display())
-        assertEquals("0,0", Score.Centipawns(0).display())
-        assertEquals("M3", Score.Mate(3).display())
-        assertEquals("−M2", Score.Mate(-2).display())
+        assertEquals("+1,3", Score.Centipawns(125).display(Language.FRENCH))
+        assertEquals("−0,6", Score.Centipawns(-60).display(Language.FRENCH))
+        assertEquals("0,0", Score.Centipawns(0).display(Language.FRENCH))
+        assertEquals("M3", Score.Mate(3).display(Language.FRENCH))
+        assertEquals("−M2", Score.Mate(-2).display(Language.FRENCH))
+        assertEquals("+1.3", Score.Centipawns(125).display(Language.ENGLISH))
+        assertEquals("−0.6", Score.Centipawns(-60).display(Language.ENGLISH))
+        assertEquals("0.0", Score.Centipawns(0).display(Language.ENGLISH))
+        assertEquals("M3", Score.Mate(3).display(Language.ENGLISH))
+        assertEquals("−M2", Score.Mate(-2).display(Language.ENGLISH))
+    }
+
+    @Test
+    fun qualityLabels() {
+        assertEquals("Gaffe", MoveQuality.BLUNDER.label(Language.FRENCH))
+        assertEquals("Blunder", MoveQuality.BLUNDER.label(Language.ENGLISH))
+        assertEquals("Coup brillant", MoveQuality.BRILLIANT.label(Language.FRENCH))
+        assertEquals("Brilliant move", MoveQuality.BRILLIANT.label(Language.ENGLISH))
+        for (quality in MoveQuality.entries) {
+            for (language in Language.entries) assertTrue(quality.label(language).isNotBlank(), "$quality in $language")
+        }
     }
 
     @Test

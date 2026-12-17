@@ -20,11 +20,15 @@ object AndroidServices {
         instance ?: run {
             val app = context.applicationContext
             val store = PreferencesStore(app.getSharedPreferences("notchess", Context.MODE_PRIVATE))
+            val settings = SettingsRepository(store)
             AppServices(
                 engines = AndroidStockfish(app),
                 profiles = ProfileRepository(store),
                 puzzles = PuzzleRepository(store, loadPack = { loadPuzzles(app) }),
-                settings = SettingsRepository(store),
+                settings = settings,
+                sounds = AndroidSounds(settings),
+                reminders = AndroidReminders(app),
+                version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?",
             )
         }.also { instance = it }
     }

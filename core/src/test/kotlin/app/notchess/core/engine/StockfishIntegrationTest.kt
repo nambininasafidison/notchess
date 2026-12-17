@@ -1,5 +1,6 @@
 package app.notchess.core.engine
 
+import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Position
 import app.notchess.core.Side
@@ -92,7 +93,8 @@ class StockfishIntegrationTest {
         binary.copyTo(copy)
         copy.setExecutable(true)
         val error = assertFailsWith<EngineException> { UciEngine.start(listOf(copy.path), workingDir = lonely) }
-        assertTrue("réseau" in error.message!!, error.message)
+        assertTrue("réseau" in error.text.french, error.text.french)
+        assertTrue("neural network" in error.text.english, error.text.english)
         lonely.deleteRecursively()
     }
 
@@ -117,12 +119,13 @@ class StockfishIntegrationTest {
                     session.state.first { it.phase in setOf(Phase.PLAYER_TURN, Phase.FEEDBACK, Phase.OVER, Phase.ENGINE_ERROR) }
                 }
                 when (state.phase) {
-                    Phase.ENGINE_ERROR -> error("engine failure: ${state.error}")
+                    Phase.ENGINE_ERROR -> error("engine failure: ${state.error?.english}")
                     Phase.OVER -> break
                     Phase.FEEDBACK -> {
                         val feedback = assertNotNull(state.feedback)
                         assertTrue(feedback.quality.isError)
-                        assertTrue(feedback.explanation.isNotEmpty())
+                        assertTrue(feedback.explanation(Language.ENGLISH).isNotEmpty())
+                        assertTrue(feedback.explanation(Language.FRENCH).isNotEmpty())
                         withContext(single) { session.continueGame() }
                         withTimeout(60_000) { session.state.first { it.phase != Phase.FEEDBACK } }
                     }

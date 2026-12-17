@@ -84,6 +84,12 @@ class ProfileRepository(
         return EloChange(p.elo, rating.elo, summary.rated)
     }
 
+    /** Starting Elo from the placement test; only before the first rated game. */
+    fun applyPlacement(elo: Int) {
+        if (profile.ratedGames > 0) return
+        update(profile.copy(elo = elo.coerceIn(Elo.MIN, Elo.MAX)))
+    }
+
     fun completeStage(stage: Stage) {
         update(profile.copy(progress = profile.progress.complete(stage)))
     }

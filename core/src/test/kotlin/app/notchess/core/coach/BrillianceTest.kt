@@ -1,5 +1,6 @@
 package app.notchess.core.coach
 
+import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Position
 import kotlin.test.Test
@@ -71,7 +72,10 @@ class BrillianceTest {
 
     @Test
     fun coachSaysIt() {
-        val text = CoachText.explain(legal, legal.play(legalSacrifice), judgement(legalSacrifice).copy(quality = MoveQuality.BRILLIANT))
-        assertTrue(text.joinToString("") { it.text }.contains("brillant"))
+        val brilliant = judgement(legalSacrifice).copy(quality = MoveQuality.BRILLIANT)
+        val french = CoachText.explain(legal, legal.play(legalSacrifice), brilliant, Language.FRENCH)
+        assertTrue(french.joinToString("") { it.text }.contains("brillant"))
+        val english = CoachText.explain(legal, legal.play(legalSacrifice), brilliant, Language.ENGLISH)
+        assertTrue(english.joinToString("") { it.text }.contains("Brilliant sacrifice"))
     }
 }

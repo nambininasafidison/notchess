@@ -36,6 +36,7 @@ import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Panel
 import app.notchess.ui.game.QualityStyle
+import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -104,7 +105,7 @@ private fun ReviewCard(review: StoredReview) {
                 modifier = Modifier.width(112.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(review.quality.label, style = ArcadeType.TitleSmall, color = style.text)
+                Text(review.quality.label(LocalLanguage.current), style = ArcadeType.TitleSmall, color = style.text)
                 Text(
                     buildAnnotatedString {
                         append("Tu as joué ")

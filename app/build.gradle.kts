@@ -14,11 +14,16 @@ android {
         applicationId = "io.github.nambininasafidison.notchess"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.2.0"
+        // Each CI build gets a higher version code, as the Play Store requires.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 1
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    // Upload key for the Play Store, given by CI from the repository's secrets
+    // (see docs/PLAY_STORE.md). Without it, release builds use the debug key.
+    val uploadKeystore = System.getenv("NOTCHESS_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
 
     signingConfigs {
         // Debug key kept in the repository: each APK built by CI installs
@@ -28,6 +33,14 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+        if (uploadKeystore != null) {
+            create("upload") {
+                storeFile = uploadKeystore
+                storePassword = System.getenv("NOTCHESS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NOTCHESS_KEY_ALIAS")
+                keyPassword = System.getenv("NOTCHESS_KEY_PASSWORD")
+            }
         }
     }
 
@@ -39,7 +52,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (uploadKeystore != null) "upload" else "debug")
         }
     }
 

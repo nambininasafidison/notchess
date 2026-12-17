@@ -62,6 +62,8 @@ import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.i18n.LocalLanguage
+import app.notchess.ui.i18n.localized
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -130,7 +132,7 @@ fun GameScreen(
                     state.phase == Phase.OVER -> state.summary?.let { summary ->
                         EndPanel(summary, viewModel.eloChange, viewModel.reviewsThisGame, onNewGame = viewModel::newGame, onBack = onBack)
                     }
-                    state.phase == Phase.ENGINE_ERROR -> EngineErrorPanel(state.error, onRetry = viewModel::retryEngine)
+                    state.phase == Phase.ENGINE_ERROR -> EngineErrorPanel(state.error?.localized(), onRetry = viewModel::retryEngine)
                     feedback != null && coach -> CoachPanel(feedback, onRetry = viewModel::retry, onContinue = viewModel::continueGame)
                     else -> StatusPanel(state)
                 }
@@ -222,11 +224,12 @@ private fun EvalBar(state: SessionState, orientation: Side, modifier: Modifier) 
     val playerWin = state.evaluation?.winPercent() ?: 50.0
     val whiteWin = if (state.config.playerSide == Side.WHITE) playerWin else 100.0 - playerWin
     val fraction by animateFloatAsState((whiteWin / 100.0).toFloat().coerceIn(0.03f, 0.97f), tween(450), label = "eval")
+    val language = LocalLanguage.current
     Column(
         modifier
             .clip(RoundedCornerShape(6.dp))
             .background(Arcade.Line)
-            .semantics { contentDescription = "Évaluation ${state.evaluation?.display() ?: "inconnue"}" },
+            .semantics { contentDescription = "Évaluation ${state.evaluation?.display(language) ?: "inconnue"}" },
     ) {
         if (orientation == Side.WHITE) {
             Spacer(Modifier.weight(1f - fraction).fillMaxWidth())
@@ -263,7 +266,7 @@ private fun PlayerRow(state: SessionState, playerElo: Int) {
         Text("Toi · ${formatNumber(playerElo)}", style = ArcadeType.Strong, color = Arcade.Text, modifier = Modifier.weight(1f))
         val evaluation = state.evaluation
         if (state.coachEnabled && evaluation != null && state.phase != Phase.OVER) {
-            Text(evaluation.display(), style = ArcadeType.Number, color = Arcade.Muted)
+            Text(evaluation.display(LocalLanguage.current), style = ArcadeType.Number, color = Arcade.Muted)
         }
     }
 }
@@ -373,8 +376,8 @@ private fun arrowsFor(state: SessionState): List<BoardArrow> {
     val feedback = state.feedback
     if (state.coachEnabled && feedback != null && !feedback.stale && state.phase != Phase.OVER) {
         val j = feedback.judgement
-        j.bestMove?.takeIf { it != j.played && feedback.bestSan != null }?.let { arrows += BoardArrow(it.from, it.to, Arcade.Green) }
-        if (j.quality.isError) j.refutation?.takeIf { feedback.refutationSan != null }?.let { arrows += BoardArrow(it.from, it.to, Arcade.Orange) }
+        feedback.bestMove?.takeIf { it != j.played }?.let { arrows += BoardArrow(it.from, it.to, Arcade.Green) }
+        if (j.quality.isError) feedback.refutation?.let { arrows += BoardArrow(it.from, it.to, Arcade.Orange) }
     }
     state.hint?.move?.let { arrows += BoardArrow(it.from, it.to, Arcade.Blue) }
     return arrows

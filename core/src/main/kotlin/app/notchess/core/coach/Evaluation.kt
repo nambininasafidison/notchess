@@ -1,5 +1,6 @@
 package app.notchess.core.coach
 
+import app.notchess.core.Language
 import kotlin.math.exp
 
 /**
@@ -25,12 +26,13 @@ sealed interface Score {
         is Mate -> if (moves > 0) 100.0 else 0.0
     }
 
-    /** Short text: "+1,3", "−0,6", "M3". */
-    fun display(): String = when (this) {
+    /** Short text: "+1.3", "−0.6", "M3" in English; "+1,3", "−0,6", "M3" in French. */
+    fun display(language: Language): String = when (this) {
         is Centipawns -> {
             val pawns = value / 100.0
             val sign = if (value > 0) "+" else if (value < 0) "−" else ""
-            sign + String.format(java.util.Locale.FRANCE, "%.1f", kotlin.math.abs(pawns))
+            val digits = String.format(java.util.Locale.ROOT, "%.1f", kotlin.math.abs(pawns))
+            sign + if (language == Language.FRENCH) digits.replace('.', ',') else digits
         }
         is Mate -> if (moves >= 0) "M${moves}" else "−M${-moves}"
     }
@@ -46,16 +48,22 @@ object WinChances {
     }
 }
 
-/** Quality of a move, from best to worst. */
-enum class MoveQuality(val label: String, val symbol: String) {
+/**
+ * Quality of a move, from best to worst. The entry names are saved (games, reviews):
+ * never rename them.
+ */
+enum class MoveQuality(private val english: String, private val french: String, val symbol: String) {
     /** Sacrifice approved by Stockfish (see [Brilliance]). */
-    BRILLIANT("Coup brillant", "!!"),
-    BEST("Meilleur coup", "★"),
-    EXCELLENT("Excellent", "!"),
-    GOOD("Bon coup", "✓"),
-    INACCURACY("Imprécision", "?!"),
-    MISTAKE("Erreur", "?"),
-    BLUNDER("Gaffe", "??");
+    BRILLIANT("Brilliant move", "Coup brillant", "!!"),
+    BEST("Best move", "Meilleur coup", "★"),
+    EXCELLENT("Excellent", "Excellent", "!"),
+    GOOD("Good move", "Bon coup", "✓"),
+    INACCURACY("Inaccuracy", "Imprécision", "?!"),
+    MISTAKE("Mistake", "Erreur", "?"),
+    BLUNDER("Blunder", "Gaffe", "??");
+
+    /** Name shown to the player. */
+    fun label(language: Language): String = language.pick(english, french)
 
     val isError: Boolean get() = this == INACCURACY || this == MISTAKE || this == BLUNDER
 

@@ -1,5 +1,6 @@
 package app.notchess.core.puzzle
 
+import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Side
 import kotlin.random.Random
@@ -104,8 +105,29 @@ class PuzzleTest {
 
     @Test
     fun themeLabels() {
-        assertEquals("Fourchette", PuzzleThemes.label("fork"))
-        assertNull(PuzzleThemes.label("short"))
-        assertEquals(listOf("Mat en 1", "Mat du couloir", "Finale"), PuzzleThemes.labels(backRank.themes))
+        assertEquals("Fourchette", PuzzleThemes.label("fork", Language.FRENCH))
+        assertEquals("Fork", PuzzleThemes.label("fork", Language.ENGLISH))
+        for (language in Language.entries) assertNull(PuzzleThemes.label("short", language))
+        assertEquals(listOf("Mat en 1", "Mat du couloir", "Finale"), PuzzleThemes.labels(backRank.themes, Language.FRENCH))
+        assertEquals(listOf("Mate in 1", "Back-rank mate", "Endgame"), PuzzleThemes.labels(backRank.themes, Language.ENGLISH))
+    }
+
+    @Test
+    fun everyThemeHasBothNames() {
+        val all = PuzzleThemes.motifs + PuzzleThemes.phases
+        for (theme in all.keys) {
+            for (language in Language.entries) {
+                assertTrue(PuzzleThemes.label(theme, language).orEmpty().isNotBlank(), "$theme in $language")
+            }
+        }
+        // Each language names every theme differently, so the filters never look alike.
+        for (language in Language.entries) {
+            val names = all.keys.map { PuzzleThemes.label(it, language) }
+            assertEquals(names.size, names.toSet().size, "duplicate names in $language")
+        }
+        assertEquals("Clouage", PuzzleThemes.label("pin", Language.FRENCH))
+        assertEquals("Pin", PuzzleThemes.label("pin", Language.ENGLISH))
+        assertEquals("Skewer", PuzzleThemes.label("skewer", Language.ENGLISH))
+        assertEquals("Rook endgame", PuzzleThemes.label("rookEndgame", Language.ENGLISH))
     }
 }

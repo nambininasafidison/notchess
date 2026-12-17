@@ -1,5 +1,6 @@
 package app.notchess.core.engine
 
+import app.notchess.core.LocalizedText
 import app.notchess.core.uci.Uci
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -96,11 +97,15 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
         sync()
         // A tiny search checks that the evaluation (NNUE network) is loaded.
         val probe = searchLocked(SearchRequest(null, emptyList(), SearchLimits(depth = 1)), null)
-        if (probe.bestMove == null) throw EngineException("Le moteur ne trouve aucun coup dans la position initiale")
+        if (probe.bestMove == null) {
+            throw EngineException(
+                LocalizedText("The engine found no move in the starting position", "Le moteur ne trouve aucun coup dans la position initiale"),
+            )
+        }
     }
 
     private suspend fun searchLocked(request: SearchRequest, stop: StopSignal?): SearchResult {
-        if (broken) throw EngineException("Le moteur est arrêté")
+        if (broken) throw EngineException(LocalizedText("The engine is no longer running", "Le moteur est arrêté"))
         applyOptions(request.options)
         send(Uci.positionCommand(request.startFen, request.moves))
         val lines = sortedMapOf<Int, PvLine>()
@@ -126,7 +131,7 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
                     }
                 }
             } catch (e: TimeoutCancellationException) {
-                throw EngineException("Le moteur ne répond plus", e)
+                throw EngineException(LocalizedText("The engine stopped responding", "Le moteur ne répond plus"), e)
             }
             finished = true
         } finally {
@@ -175,7 +180,13 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
         val line = output.receiveCatching().getOrNull()
         if (line == null) {
             broken = true
-            throw EngineException("Le moteur s'est arrêté (${lastOutput().ifEmpty { "sans message" }})")
+            val last = lastOutput()
+            throw EngineException(
+                LocalizedText(
+                    "The engine has stopped (${last.ifEmpty { "no message" }})",
+                    "Le moteur s'est arrêté (${last.ifEmpty { "sans message" }})",
+                ),
+            )
         }
         synchronized(recent) {
             recent.addLast(line)
@@ -193,7 +204,7 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
             }
         } catch (e: IOException) {
             broken = true
-            throw EngineException("Le moteur ne reçoit plus les commandes", e)
+            throw EngineException(LocalizedText("The engine no longer accepts commands", "Le moteur ne reçoit plus les commandes"), e)
         }
     }
 
@@ -222,7 +233,7 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
             val process = try {
                 ProcessBuilder(command).directory(workingDir).redirectErrorStream(true).start()
             } catch (e: IOException) {
-                throw EngineException("Impossible de lancer le moteur : ${e.message}", e)
+                throw EngineException(LocalizedText("Can't launch the engine: ${e.message}", "Impossible de lancer le moteur : ${e.message}"), e)
             }
             val engine = UciEngine(process)
             try {
@@ -230,19 +241,26 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
                 engine
             } catch (e: TimeoutCancellationException) {
                 engine.close()
-                throw EngineException("Le moteur ne répond pas (${engine.lastOutput()})", e)
+                val last = engine.lastOutput()
+                throw EngineException(LocalizedText("The engine is not responding ($last)", "Le moteur ne répond pas ($last)"), e)
             } catch (e: CancellationException) {
                 engine.close()
                 throw e
             } catch (e: EngineException) {
                 engine.close()
                 if ("Network evaluation" in engine.lastOutput() || "network file" in engine.lastOutput()) {
-                    throw EngineException("Le réseau de neurones de Stockfish (fichier .nnue) est introuvable", e)
+                    throw EngineException(
+                        LocalizedText(
+                            "Stockfish's neural network (.nnue file) can't be found",
+                            "Le réseau de neurones de Stockfish (fichier .nnue) est introuvable",
+                        ),
+                        e,
+                    )
                 }
                 throw e
             } catch (e: Exception) {
                 engine.close()
-                throw EngineException("Le moteur n'a pas démarré : ${e.message}", e)
+                throw EngineException(LocalizedText("The engine didn't start: ${e.message}", "Le moteur n'a pas démarré : ${e.message}"), e)
             }
         }
     }

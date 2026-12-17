@@ -1,0 +1,33 @@
+Notchess est un coach d'échecs qui te garde toujours un cran au-dessus de ton niveau, et te tire vers le haut à ton rythme.
+
+On apprend sur l'échiquier, pas dans de longs textes. Chaque leçon, chaque puzzle et chaque partie se joue sur l'échiquier, avec des flèches, des cases en couleur et un coach qui te dit quoi corriger.
+
+LE PARCOURS
+• 10 mondes, 108 étapes : de la marche des pièces aux finales et à la stratégie des maîtres.
+• Des leçons guidées courtes, puis des exercices à résoudre seul.
+• Chaque monde se termine par une révision de tes propres erreurs et un boss : une partie contre Stockfish.
+• Va aussi vite que tu veux : bats un boss pour sauter en avant.
+
+DE VRAIES PARTIES CONTRE STOCKFISH 19
+• Intégré à l'app, fonctionne hors ligne.
+• Adaptatif : l'adversaire joue juste au-dessus de ton classement, de débutant à pleine puissance.
+• Après chaque coup, le coach montre la qualité de ton coup, du coup brillant à la gaffe, le meilleur coup et la menace adverse.
+• Il t'arrête sur une erreur : rejoue le coup ou continue.
+
+TACTIQUES
+• Des dizaines de milliers de puzzles de la base Lichess, choisis un cran au-dessus de ton classement de puzzles.
+• Entraîne un thème : fourchettes, clouages, enfilades, mats du couloir et plus.
+
+TES ERREURS DEVIENNENT TES LEÇONS
+• Chaque erreur part dans tes révisions et revient au bon moment (répétition espacée) jusqu'à ce que tu la maîtrises.
+• Importe tes parties depuis chess.com ou Lichess : le coach trouve tes erreurs récurrentes.
+
+UN PLAN POUR AUJOURD'HUI
+• Révisions, prochaine leçon, puzzles et une partie : cinq minutes suffisent.
+• Rappel quotidien en option.
+
+JOUER EN LIGNE
+• Connecte-toi avec Lichess et joue contre de vraies personnes, puis analyse la partie avec le coach.
+
+Gratuit et libre (GPL v3). Pas de compte, pas de pub, pas de pistage : tes données restent sur ton téléphone.
+Disponible en anglais et en français.

@@ -8,4 +8,8 @@ class AppServices(
     val profiles: ProfileRepository,
     val puzzles: PuzzleRepository,
     val settings: SettingsRepository,
+    val sounds: SoundPlayer = SoundPlayer.SILENT,
+    val reminders: Reminders = Reminders.NONE,
+    /** Version shown in "About". */
+    val version: String = "dev",
 )
