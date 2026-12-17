@@ -25,6 +25,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.notchess.core.Side
 import app.notchess.core.Squares
 import app.notchess.core.puzzle.PuzzleLibrary
+import app.notchess.platform.AndroidServices
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -48,6 +49,7 @@ class GameFlowTest {
     @Test
     fun playAGameWithTheCoach() {
         context.getSharedPreferences("notchess", Context.MODE_PRIVATE).edit().clear().commit()
+        AndroidServices.resetForTests()
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
             shot("00-welcome")
@@ -98,6 +100,7 @@ class GameFlowTest {
         // A returning French player.
         context.getSharedPreferences("notchess", Context.MODE_PRIVATE).edit().clear()
             .putString("onboarded", "yes").putString("language", "fr").commit()
+        AndroidServices.resetForTests()
         val pack = context.assets.open("puzzles/puzzles.csv").bufferedReader().useLines { PuzzleLibrary.parse(it) }
         assertTrue("the puzzle pack is in the APK", pack.size > 10_000)
         ActivityScenario.launch(MainActivity::class.java).use {

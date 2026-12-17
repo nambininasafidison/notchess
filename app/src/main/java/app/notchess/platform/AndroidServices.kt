@@ -32,6 +32,11 @@ object AndroidServices {
             )
         }.also { instance = it }
     }
+
+    /** Tests only: forget the services, so the next [get] reads the stored data again. */
+    internal fun resetForTests() {
+        instance = null
+    }
 }
 
 /** Reads the puzzle pack from the assets; null if this build has none. */
