@@ -42,6 +42,9 @@ object Arcade {
     val Yellow = Color(0xFFF2C230)
     val OnYellow = Color(0xFF1B1400)
     val Orange = Color(0xFFFF8A3D)
+
+    /** What the opponent threatens, in the coach's words. */
+    val Threat = Color(0xFFFF9F66)
     val Red = Color(0xFFFF4D5E)
     val RedLight = Color(0xFFFF7A85)
     val Cyan = Color(0xFF19B5D8)

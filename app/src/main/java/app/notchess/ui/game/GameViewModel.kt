@@ -14,21 +14,23 @@ import app.notchess.core.play.GameConfig
 import app.notchess.core.play.GameSession
 import app.notchess.core.play.GameSummary
 import app.notchess.core.play.Phase
-import app.notchess.core.play.ReviewItem
 import app.notchess.core.play.SessionListener
 import app.notchess.core.play.SessionSnapshot
 import app.notchess.core.play.SessionState
+import app.notchess.core.review.GameRecord
 import app.notchess.data.EloChange
 import app.notchess.data.GameHistoryRepository
 import app.notchess.data.ProfileRepository
+import app.notchess.data.ReportAnalysis
 import app.notchess.data.SoundPlayer
-import app.notchess.ui.report.GameRecorder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * A game against Stockfish: connects the coach's [GameSession] to the screen and the
- * profile (game saving, reviews, Elo). Resumes the game in progress if there is one.
+ * A game against Stockfish: connects the [GameSession] to the screen and the profile
+ * (game saving, Elo). Resumes the game in progress if there is one. Once the game is
+ * over it goes to the history and the coach analyses it as a whole ([ReportAnalysis]):
+ * the accuracy and the mistakes to review come from that analysis.
  * Every move of either side makes its board sound; a win plays the success chime.
  * With a [boss], the game is that boss's challenge: its strength, White for the player,
  * nothing saved to resume; a win completes the boss stage.
@@ -39,6 +41,8 @@ class GameViewModel(
     private val sounds: SoundPlayer = SoundPlayer.SILENT,
     /** Where finished games are saved for their report; null to keep none. */
     private val history: GameHistoryRepository? = null,
+    /** Analyses the finished game for its report; null to leave it unanalysed. */
+    private val reports: ReportAnalysis? = null,
     boss: BossChallenge? = null,
 ) : ViewModel() {
     /** The boss being challenged, null for a normal game. */
@@ -68,27 +72,24 @@ class GameViewModel(
     var orientation by mutableStateOf(Side.WHITE)
         private set
 
-    /** Mistakes of this game sent to reviews, retried moves included. */
-    var reviewsThisGame by mutableStateOf(0)
-        private set
-    private val reviewed = HashSet<String>()
-
     /** Id of the finished game in the history, for its report. */
     var reportId by mutableStateOf<Long?>(null)
         private set
-    private val recorder = GameRecorder()
+
+    /** The finished game as the history keeps it: analysed once [analysisProgress] is done. */
+    val report: GameRecord? get() = reportId?.let { history?.get(it) }
+
+    /** How far the analysis of the finished game is (0 to 1), null when it is not running. */
+    val analysisProgress: Float? get() = reportId?.let { reports?.progress?.get(it) }
+
+    /** The analysis of the finished game stopped on an engine failure. */
+    val analysisFailed: Boolean get() = reportId?.let { reports?.failed?.contains(it) } == true
 
     /** The resign prompt is waiting for confirmation. */
     var confirmingResign by mutableStateOf(false)
         private set
 
     private val listener = object : SessionListener {
-        override fun onReview(item: ReviewItem) {
-            if (reviewed.add("${item.fen}|${item.played.uci}")) reviewsThisGame++
-            profiles.addReview(item)
-            recorder.onReview(item)
-        }
-
         override fun onProgress(snapshot: SessionSnapshot) {
             if (boss == null) profiles.saveGame(snapshot)
         }
@@ -128,10 +129,6 @@ class GameViewModel(
 
     fun play(move: Move) = session?.play(move)
 
-    fun continueGame() = session?.continueGame()
-
-    fun retry() = session?.retry()
-
     fun undo() {
         confirmingResign = false
         session?.undo()
@@ -159,37 +156,33 @@ class GameViewModel(
         session?.resign()
     }
 
-    fun setCoachEnabled(enabled: Boolean) {
-        profiles.coachEnabled = enabled
-        session?.setCoachEnabled(enabled)
-    }
-
     fun retryEngine() = session?.retryEngine()
+
+    /** Tries the analysis of the finished game again. */
+    fun retryAnalysis() {
+        reportId?.let { reports?.analyse(it) }
+    }
 
     private fun open() {
         val challenge = boss
         // A boss game is never resumed nor saved: the game in progress, if any, waits.
         val saved = if (challenge == null) profiles.savedGame else null
-        val config = challenge?.let { GameConfig(playerSide = Side.WHITE, opponentElo = it.elo, coachEnabled = profiles.coachEnabled) }
+        val config = challenge?.let { GameConfig(playerSide = Side.WHITE, opponentElo = it.elo) }
             ?: saved?.config
             ?: GameConfig(
                 playerSide = profiles.nextSide(),
                 opponentElo = profiles.profile.rating.nextOpponent,
-                coachEnabled = profiles.coachEnabled,
             )
         bossBeaten = false
         playerElo = profiles.profile.elo
         eloChange = null
         reportId = null
-        reviewsThisGame = 0
-        reviewed.clear()
         confirmingResign = false
         orientation = config.playerSide
         val s = GameSession(engines, config, viewModelScope, listener, restore = saved)
         if (saved == null && challenge == null) profiles.saveGame(s.snapshot())
         session = s
         state = s.state.value
-        recorder.reset(s.state.value)
         // A restored game starts silent: only the moves played from now on are heard.
         heardMoves = s.state.value.moves.size
         collector?.cancel()
@@ -204,18 +197,29 @@ class GameViewModel(
             sounds.play(Sound.forMove(last.before, last.move))
         }
         heardMoves = moves.size
-        recorder.observe(next)
         state = next
     }
 
-    /** The finished game goes to the history, with what the coach knew of each move. */
+    /** The finished game goes to the history, then the coach analyses it as a whole. */
     private fun saveToHistory(summary: GameSummary) {
         val h = history ?: return
         val final = session?.state?.value ?: return
         // A game resigned before any move has nothing to report.
         if (final.moves.isEmpty()) return
-        recorder.observe(final)
-        reportId = h.add(recorder.record(final, summary, profiles.now(), profiles.profile.reviews)).id
+        val record = GameRecord(
+            finishedAt = profiles.now(),
+            playerSide = final.config.playerSide,
+            opponentElo = final.config.opponentElo,
+            result = summary.result,
+            moves = final.moves.map { it.move },
+            startFen = final.config.startFen,
+            accuracy = null,
+            rated = summary.rated,
+            analysed = false,
+        )
+        val id = h.add(record).id
+        reportId = id
+        reports?.analyse(id)
     }
 
     override fun onCleared() {

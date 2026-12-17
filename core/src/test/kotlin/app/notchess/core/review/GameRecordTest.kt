@@ -2,11 +2,15 @@ package app.notchess.core.review
 
 import app.notchess.core.EndReason
 import app.notchess.core.GameResult
+import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Outcome
 import app.notchess.core.Side
+import app.notchess.core.coach.MoveJudgement
 import app.notchess.core.coach.MoveQuality
 import app.notchess.core.coach.Score
+import app.notchess.core.online.AnalysedMove
+import app.notchess.core.online.GameAnalysis
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -42,9 +46,78 @@ class GameRecordTest {
         assertEquals(record, decoded)
         val custom = record.copy(startFen = "4k3/8/4p3/3p4/8/8/8/3QK3 w - - 0 1", moves = listOf(Move.fromUci("d1d5")), notes = emptyMap(), accuracy = null, rated = false)
         assertEquals(custom, GameRecord.decode(custom.encode()))
-        val blunder = custom.copy(notes = mapOf(0 to MoveNote(MoveQuality.BLUNDER, 12.5, Score.Mate(-3), Move.fromUci("d1h5"))))
+        val blunder = custom.copy(notes = mapOf(0 to MoveNote(MoveQuality.BLUNDER, 12.5, Score.Mate(-3), Move.fromUci("d1h5"), Move.fromUci("e6d5"))))
         assertEquals(blunder, GameRecord.decode(blunder.encode()))
+        val waiting = custom.copy(analysed = false)
+        assertEquals(waiting, GameRecord.decode(waiting.encode()))
     }
+
+    @Test
+    fun aGameSavedBeforeTheChangeCountsAsAnalysed() {
+        val old = "game-v1\nat=5\nside=w\nelo=900\nresult=WHITE_WINS:RESIGNATION\nmoves=e2e4\nrated=1\nnotes=0:BEST:100.00:c30:"
+        val decoded = GameRecord.decode(old)!!
+        assertTrue(decoded.analysed)
+        assertEquals(MoveNote(MoveQuality.BEST, 100.0, Score.Centipawns(30)), decoded.notes[0])
+    }
+
+    @Test
+    fun theAnalysisFillsTheNotes() {
+        val fresh = record.copy(notes = emptyMap(), accuracy = null, analysed = false)
+        val hung = Move.fromUci("c3d5")
+        val analysis = GameAnalysis(
+            fresh.toAnalysable(),
+            moves = listOf(
+                AnalysedMove(0, moves[0], Score.Centipawns(30), Move.fromUci("e2e4"), judgement(moves[0], MoveQuality.BEST, Score.Centipawns(30))),
+                AnalysedMove(1, moves[1], Score.Centipawns(25), Move.fromUci("c7c5")),
+                AnalysedMove(2, moves[2], Score.Centipawns(-200), Move.fromUci("d2d4"), judgement(moves[2], MoveQuality.MISTAKE, Score.Centipawns(-200), refutation = hung)),
+            ),
+            reviews = emptyList(),
+        )
+        val done = fresh.withAnalysis(analysis)
+        assertTrue(done.analysed)
+        assertEquals(analysis.accuracy, done.accuracy)
+        assertEquals(MoveNote(MoveQuality.BEST, 100.0, Score.Centipawns(30)), done.notes[0], "no best move kept when the best was played")
+        assertEquals(MoveNote(eval = Score.Centipawns(25)), done.notes[1], "Stockfish's moves keep their evaluation only")
+        val mistake = done.notes.getValue(2)
+        assertEquals(Move.fromUci("d2d4"), mistake.best)
+        assertEquals(hung, mistake.refutation)
+        assertEquals(listOf(0, 1, 2), GameReport.winCurve(done).map { it.first })
+    }
+
+    @Test
+    fun theCoachExplainsAJudgedMoveFromTheReport() {
+        // 1.e4 d5 2.Qg4?? Bxg4: the queen hangs.
+        val game = GameRecord(
+            finishedAt = 1L,
+            playerSide = Side.WHITE,
+            opponentElo = 900,
+            result = GameResult(Outcome.BLACK_WINS, EndReason.RESIGNATION),
+            moves = "e2e4 d7d5 d1g4 c8g4".split(' ').map(Move::fromUci),
+            notes = mapOf(
+                0 to MoveNote(MoveQuality.BEST, 100.0, Score.Centipawns(30)),
+                1 to MoveNote(eval = Score.Centipawns(40)),
+                2 to MoveNote(MoveQuality.BLUNDER, 5.0, Score.Centipawns(-900), best = Move.fromUci("e4d5"), refutation = Move.fromUci("c8g4")),
+                3 to MoveNote(eval = Score.Centipawns(-900)),
+            ),
+        )
+        val positions = game.positions()
+        val english = GameReport.explanation(game, positions, 2, Language.ENGLISH)!!.joinToString("") { it.text }
+        assertTrue("exd5" in english && "Bxg4" in english, english)
+        val french = GameReport.explanation(game, positions, 2, Language.FRENCH)!!.joinToString("") { it.text }
+        assertTrue("Fxg4" in french, french)
+        assertNull(GameReport.explanation(game, positions, 3, Language.ENGLISH), "Stockfish's moves are not explained")
+        assertEquals("That's Stockfish's move.", GameReport.explanation(game, positions, 0, Language.ENGLISH)!!.joinToString("") { it.text })
+    }
+
+    private fun judgement(move: Move, quality: MoveQuality, after: Score, refutation: Move? = null) = MoveJudgement(
+        played = move,
+        quality = quality,
+        winBefore = if (quality == MoveQuality.BEST) after.winPercent() else 55.0,
+        winAfter = after.winPercent(),
+        bestMove = null,
+        refutation = refutation,
+        scoreAfter = after,
+    )
 
     @Test
     fun unreadableSavesAreIgnored() {

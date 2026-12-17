@@ -29,6 +29,13 @@ class GameHistoryRepository(private val store: KeyValueStore) {
         return saved
     }
 
+    /** Replaces a saved game by a newer version of it (its analysis done); ignored if it is no longer kept. */
+    fun update(record: GameRecord) {
+        if (games.none { it.id == record.id }) return
+        store.put(gameKey(record.id), record.encode())
+        games = games.map { if (it.id == record.id) record else it }
+    }
+
     private fun load(): List<GameRecord> =
         store.get(KEY_INDEX).orEmpty().split(',')
             .mapNotNull { it.trim().toLongOrNull() }

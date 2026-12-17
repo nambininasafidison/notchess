@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.notchess.core.Move
+import app.notchess.core.PlayedMove
 import app.notchess.core.Position
 import app.notchess.core.audio.Sound
 import app.notchess.core.coach.MoveQuality
@@ -54,6 +55,10 @@ class PuzzleViewModel(
     var position by mutableStateOf(Position.START)
         private set
     var lastMove by mutableStateOf<Move?>(null)
+        private set
+
+    /** The moves on the board so far, from the opponent's setup move: the player can look back at them. */
+    var moves by mutableStateOf<List<PlayedMove>>(emptyList())
         private set
 
     /** The wrong move just played, shown in red. */
@@ -127,10 +132,12 @@ class PuzzleViewModel(
         // The opponent's setup move is shown being played.
         position = picked.setup
         lastMove = null
+        moves = emptyList()
         stage = PuzzleStage.REPLYING
         delay(SETUP_DELAY_MS)
         position = s.position
         lastMove = s.lastMove
+        moves = listOf(played(picked.setup, picked.setupMove))
         sounds.play(Sound.forMove(picked.setup, picked.setupMove))
         stage = PuzzleStage.SOLVING
     }
@@ -157,6 +164,7 @@ class PuzzleViewModel(
                 found++
                 position = s.position
                 lastMove = move
+                moves = moves + played(before, move)
                 // Solved by the player: the success chime replaces the move sound.
                 sounds.play(if (solutionShown) Sound.forMove(before, move) else Sound.SUCCESS)
                 finish()
@@ -185,6 +193,7 @@ class PuzzleViewModel(
             is PuzzleAnswer.Solved -> {
                 position = s.position
                 lastMove = expected
+                moves = moves + played(before, expected)
                 sounds.play(Sound.forMove(before, expected))
                 finish()
             }
@@ -197,16 +206,20 @@ class PuzzleViewModel(
         val afterMove = before.play(move)
         position = afterMove
         lastMove = move
+        moves = moves + played(before, move)
         sounds.play(Sound.forMove(before, move))
         stage = PuzzleStage.REPLYING
         job = viewModelScope.launch {
             delay(REPLY_DELAY_MS)
             position = s.position
             lastMove = reply
+            moves = moves + played(afterMove, reply)
             sounds.play(Sound.forMove(afterMove, reply))
             stage = PuzzleStage.SOLVING
         }
     }
+
+    private fun played(before: Position, move: Move) = PlayedMove(move, before.toSan(move), before, before.play(move))
 
     /** Back to the move to find after a wrong move. */
     fun retry() {

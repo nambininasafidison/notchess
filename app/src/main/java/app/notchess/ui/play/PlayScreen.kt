@@ -134,13 +134,13 @@ private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, n
                 if (savedGame != null) {
                     val move = savedGame.moves.size / 2 + 1
                     tr(
-                        "Your game is waiting, at move $move. The coach picks up where you left off.",
-                        "Ta partie t'attend, au coup $move. Le coach reprend là où tu t'es arrêté.",
+                        "Your game is waiting, at move $move. Stockfish picks up where you left off.",
+                        "Ta partie t'attend, au coup $move. Stockfish reprend là où tu t'es arrêté.",
                     )
                 } else {
                     tr(
-                        "After each move, the coach shows you on the board what was better. Your mistakes become reviews.",
-                        "Après chaque coup, le coach te montre sur l'échiquier ce qui était mieux. Tes erreurs deviennent des révisions.",
+                        "Play freely: once the game is over, the coach goes through it and shows you what was better. Your mistakes become reviews.",
+                        "Joue librement : la partie finie, le coach la passe en revue et te montre ce qui était mieux. Tes erreurs deviennent des révisions.",
                     )
                 },
                 style = ArcadeType.BodySmall,

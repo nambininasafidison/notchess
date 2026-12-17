@@ -39,11 +39,6 @@ class ProfileRepository(
     var savedGame by mutableStateOf(SessionSnapshot.decode(store.get(KEY_GAME)))
         private set
 
-    /** Coach enabled for new games. */
-    var coachEnabled: Boolean
-        get() = store.get(KEY_COACH) != "0"
-        set(value) = store.put(KEY_COACH, if (value) "1" else "0")
-
     /** The player's color for the next game: it alternates, starting with White. */
     fun nextSide(): Side = if (store.get(KEY_LAST_SIDE) == "w") Side.BLACK else Side.WHITE
 
@@ -101,11 +96,10 @@ class ProfileRepository(
         update(profile.copy(reviews = profile.reviews.filterNot { it.key == review.key }))
     }
 
-    /** End of game: result, accuracy and, if rated, the new Elo. */
+    /** End of game: result and, if rated, the new Elo. The accuracy comes later, from the analysis. */
     fun recordGame(summary: GameSummary): EloChange {
         val p = profile
         val rating = if (summary.rated) p.rating.after(summary.opponentElo, summary.playerScore) else p.rating
-        val accuracy = summary.accuracy
         update(
             p.copy(
                 elo = rating.elo,
@@ -116,10 +110,14 @@ class ProfileRepository(
                 wins = p.wins + if (summary.playerScore == 1.0) 1 else 0,
                 draws = p.draws + if (summary.playerScore == 0.5) 1 else 0,
                 losses = p.losses + if (summary.playerScore == 0.0) 1 else 0,
-                recentAccuracy = if (accuracy == null) p.recentAccuracy else (p.recentAccuracy + accuracy).takeLast(PlayerProfile.RECENT_GAMES),
             ),
         )
         return EloChange(p.elo, rating.elo, summary.rated)
+    }
+
+    /** The accuracy of a game, once its analysis is done. */
+    fun recordAccuracy(accuracy: Double) {
+        update(profile.copy(recentAccuracy = (profile.recentAccuracy + accuracy).takeLast(PlayerProfile.RECENT_GAMES)))
     }
 
     /** Starting Elo from the placement test; only before the first rated game. */
@@ -232,7 +230,6 @@ class ProfileRepository(
         private const val KEY_REVIEWS = "reviews"
         private const val KEY_REVIEW_ANSWERS = "review_answers"
         private const val KEY_GAME = "game"
-        private const val KEY_COACH = "coach"
         private const val KEY_LAST_SIDE = "last_side"
     }
 }

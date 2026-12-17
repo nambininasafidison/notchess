@@ -30,4 +30,6 @@ class AppServices(
     val lichess: LichessClient = LichessClient(http, accounts),
     val lichessLogin: LichessLogin = LichessLogin(lichess, accounts, browser, MainScope()),
     val imports: ImportService = ImportService(http, accounts, profiles, engines, userAgent = "Notchess/$version (Android chess coach)"),
+    /** The analysis of each finished game, for its report. */
+    val reports: ReportAnalysis = ReportAnalysis(engines, history, profiles),
 )

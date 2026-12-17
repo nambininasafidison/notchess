@@ -3,7 +3,6 @@ package app.notchess.ui.online
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,12 +53,15 @@ import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
-import app.notchess.ui.components.MoveListHint
+import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.components.moveAt
+import app.notchess.ui.components.positionAfter
+import app.notchess.ui.components.rememberMoveBrowsing
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.i18n.tr
@@ -72,6 +74,7 @@ import java.util.Locale
 fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenReviews: () -> Unit) {
     val game = viewModel.game ?: return
     val position = viewModel.position ?: return
+    val browsing = rememberMoveBrowsing(game.moves.size)
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -99,17 +102,23 @@ fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenRevie
                 val top = viewModel.orientation.opposite
                 PlayerRow(game, top, viewModel.nowMs, Modifier.padding(top = 8.dp, bottom = 8.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val shown = browsing.shown
                     ChessBoard(
-                        position = position,
+                        position = game.moves.positionAfter(shown) ?: position,
                         orientation = viewModel.orientation,
-                        lastMove = viewModel.lastMove,
-                        movableSide = if (viewModel.canMove) game.me else null,
+                        lastMove = if (shown == null) viewModel.lastMove else game.moves.moveAt(shown),
+                        movableSide = if (shown == null && viewModel.canMove) game.me else null,
                         onMove = viewModel::play,
                         modifier = Modifier.size(boardSize),
                     )
                 }
                 PlayerRow(game, top.opposite, viewModel.nowMs, Modifier.padding(top = 8.dp))
-                OnlineMoveList(game)
+                BrowsableMoveList(
+                    moves = game.moves,
+                    browsing = browsing,
+                    emptyHint = if (game.me == Side.WHITE) tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.") else tr("You have Black.", "Tu as les Noirs."),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -265,50 +274,6 @@ fun formatClock(ms: Long, language: Language): String {
             String.format(Locale.ROOT, "%d:%02d", minutes, seconds) + (if (language == Language.FRENCH) "," else ".") + tenths
         }
         else -> String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
-    }
-}
-
-@Composable
-private fun OnlineMoveList(game: OnlineGame) {
-    if (game.moves.isEmpty()) {
-        MoveListHint(
-            if (game.me == Side.WHITE) tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.") else tr("You have Black.", "Tu as les Noirs."),
-            minHeight = 40.dp,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        return
-    }
-    val scroll = rememberScrollState()
-    val notation = LocalLanguage.current.notation
-    LaunchedEffect(game.moves.size) { scroll.animateScrollTo(scroll.maxValue) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .padding(horizontal = 16.dp)
-            .horizontalScroll(scroll),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        game.moves.forEachIndexed { i, pm ->
-            if (pm.side == Side.WHITE || i == 0) {
-                Text(if (pm.side == Side.WHITE) "${pm.moveNumber}." else "${pm.moveNumber}…", style = ArcadeType.BodySmall, color = Arcade.Faint)
-            }
-            val text = pm.san(notation)
-            if (i == game.moves.lastIndex) {
-                Text(
-                    text,
-                    style = ArcadeType.BodySmall.copy(fontWeight = FontWeight.Bold),
-                    color = Arcade.Text,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Arcade.Cobalt)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            } else {
-                Text(text, style = ArcadeType.BodySmall, color = Arcade.TextSoft)
-            }
-        }
     }
 }
 

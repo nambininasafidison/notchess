@@ -19,22 +19,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.notchess.core.EndReason
 import app.notchess.core.Language
-import app.notchess.core.coach.Emphasis
 import app.notchess.core.coach.MoveQuality
-import app.notchess.core.coach.TextPart
-import app.notchess.core.play.Feedback
 import app.notchess.core.play.GameSummary
 import app.notchess.core.play.Phase
 import app.notchess.core.play.SessionState
+import app.notchess.core.review.GameRecord
+import app.notchess.core.review.GameReport
 import app.notchess.data.EloChange
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
@@ -43,6 +38,8 @@ import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
+import app.notchess.ui.report.AnalysisBar
+import app.notchess.ui.report.AnalysisFailed
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -60,75 +57,26 @@ data class QualityStyle(val color: Color, val ink: Color, val text: Color) {
     }
 }
 
-private val Threat = Color(0xFFFF9F66)
-
-/** The coach's feedback on the player's last move (game screen mockup). */
-@Composable
-internal fun CoachPanel(feedback: Feedback, onRetry: () -> Unit, onContinue: () -> Unit) {
-    val style = QualityStyle.of(feedback.quality)
-    val language = LocalLanguage.current
-    Panel(Modifier.testTag("coach"), accent = style.color) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(style.color),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(feedback.quality.symbol, style = ArcadeType.Number, color = style.ink)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(feedback.quality.label(language), style = ArcadeType.TitleSmall, color = style.text)
-                val san = feedback.san(language)
-                val caption = if (feedback.stale) tr("Your previous move: $san", "Ton coup précédent : $san") else tr("Your move: $san", "Ton coup : $san")
-                Text(caption, style = ArcadeType.Caption, color = Arcade.Muted)
-            }
-            Text(
-                "${feedback.scoreBefore.display(language)} → ${feedback.judgement.scoreAfter.display(language)}",
-                style = ArcadeType.Label,
-                color = Arcade.TextSoft,
-            )
-        }
-        Text(explanationText(feedback.explanation(language)), style = ArcadeType.Body, color = Arcade.TextSoft)
-        if (feedback.pausing) {
-            ButtonPair(tr("Retry move", "Rejouer le coup"), AppIcons.Undo, onRetry, tr("Continue", "Continuer"), onContinue)
-        }
-    }
-}
-
-private fun explanationText(parts: List<TextPart>): AnnotatedString = buildAnnotatedString {
-    for (part in parts) {
-        when (part.emphasis) {
-            Emphasis.PLAIN -> append(part.text)
-            Emphasis.GOOD -> withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(part.text) }
-            Emphasis.THREAT -> withStyle(SpanStyle(color = Threat, fontWeight = FontWeight.Bold)) { append(part.text) }
-        }
-    }
-}
-
-/** What is going on when the coach has nothing to say. */
+/** What is going on during the game. */
 @Composable
 internal fun StatusPanel(state: SessionState) {
     // While the engine starts, the game screen shows the loading emblem instead.
     val (title, body) = when (state.phase) {
-        Phase.JUDGING -> tr("The coach is checking your move", "Le coach regarde ton coup") to
-            tr("Stockfish is working out what your move changes.", "Stockfish vérifie ce que ton coup change.")
         Phase.OPPONENT_TURN -> tr("Stockfish is thinking", "Stockfish réfléchit") to
             tr("Meanwhile, look for what its last move threatens.", "Pendant ce temps, cherche ce que menace son dernier coup.")
         else -> {
             val hint = state.hint
             when {
+                state.hintPending -> tr("Hint", "Indice") to tr("The coach is looking for the best move…", "Le coach cherche le meilleur coup…")
                 hint?.move != null -> tr("Hint", "Indice") to tr("The blue arrow shows the move to play.", "La flèche bleue montre le coup à jouer.")
                 hint != null -> tr("Hint", "Indice") to tr(
                     "The blue piece has the right move. Tap “Hint” again to see which one.",
                     "La pièce en bleu a le bon coup. Touche encore « Indice » pour voir lequel.",
                 )
-                state.isPlayerTurn -> tr("Your move", "À toi de jouer") to if (state.coachEnabled) {
-                    tr("The coach will judge your move as soon as you play it.", "Le coach jugera ton coup dès que tu l'auras joué.")
-                } else {
-                    tr("Coach paused: you play on your own, Stockfish keeps score.", "Coach en pause : tu joues seul, Stockfish garde le score.")
-                }
+                state.isPlayerTurn -> tr("Your move", "À toi de jouer") to tr(
+                    "Play freely: the coach reviews the whole game once it's over.",
+                    "Joue librement : le coach analyse toute la partie à la fin.",
+                )
                 else -> "" to ""
             }
         }
@@ -140,19 +88,28 @@ internal fun StatusPanel(state: SessionState) {
     }
 }
 
-/** End-of-game summary. */
+/**
+ * End-of-game summary: the result and the Elo at once, then, once the coach has analysed
+ * the whole game ([report]), the accuracy and the mistakes sent to the reviews.
+ */
 @Composable
 internal fun EndPanel(
     summary: GameSummary,
     eloChange: EloChange?,
-    newReviews: Int,
+    /** The game as the history keeps it; null if it is not kept. */
+    report: GameRecord?,
+    /** How far the analysis is (0 to 1), null when it is not running. */
+    analysisProgress: Float?,
+    analysisFailed: Boolean,
+    onRetryAnalysis: () -> Unit,
     onNewGame: () -> Unit,
     onBack: () -> Unit,
     /** Opens the game's report; null hides the button. */
     onReport: (() -> Unit)? = null,
 ) {
-    // A retried blunder is no longer in the game, but it still needs review.
-    val toReview = maxOf(summary.errors, newReviews)
+    val analysed = report?.takeIf { it.analysed }
+    val counts = analysed?.let { GameReport.counts(it) }
+    val waiting = report != null && analysed == null && !analysisFailed
     val language = LocalLanguage.current
     val (title, color) = when (summary.playerScore) {
         1.0 -> tr("Victory", "Victoire") to Arcade.GreenLight
@@ -178,20 +135,25 @@ internal fun EndPanel(
                 else -> Arcade.Text
             }
             StatTile(elo, eloChange?.let { "Elo · ${formatNumber(it.after)}" } ?: "Elo", eloColor, Modifier.weight(1f))
-            // "87%" in English, "87 %" (no-break space) in French.
-            val accuracy = summary.accuracy?.let {
+            // "87%" in English, "87 %" (no-break space) in French; "…" while the coach analyses.
+            val accuracy = analysed?.accuracy?.let {
                 val percent = kotlin.math.round(it).toInt()
                 language.pick("$percent%", "$percent\u00A0%")
-            } ?: "—"
+            } ?: if (waiting) "…" else "—"
             StatTile(accuracy, tr("Accuracy", "Précision"), Arcade.Text, Modifier.weight(1f))
+            val toReview = counts?.let { (it[MoveQuality.MISTAKE] ?: 0) + (it[MoveQuality.BLUNDER] ?: 0) }
             StatTile(
-                toReview.toString(),
+                toReview?.toString() ?: if (waiting) "…" else "—",
                 tr("to review", "à réviser"),
-                if (toReview > 0) Arcade.Orange else Arcade.Text,
+                if ((toReview ?: 0) > 0) Arcade.Orange else Arcade.Text,
                 Modifier.weight(1f),
             )
         }
-        val brilliant = summary.count(MoveQuality.BRILLIANT)
+        when {
+            analysisProgress != null || waiting -> AnalysisBar(analysisProgress ?: 0f)
+            analysisFailed -> AnalysisFailed(onRetryAnalysis)
+        }
+        val brilliant = counts?.get(MoveQuality.BRILLIANT) ?: 0
         if (brilliant > 0) {
             Text(
                 if (brilliant == 1) {

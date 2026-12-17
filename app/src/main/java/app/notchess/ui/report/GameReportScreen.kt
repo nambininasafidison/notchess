@@ -1,5 +1,7 @@
 package app.notchess.ui.report
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -70,20 +73,35 @@ import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** Time on each move when the game replays on its own. */
+private const val AUTOPLAY_MS = 1_100L
+
 /**
- * Post-game report, from what the coach judged during the game (no engine): accuracy,
- * moves by quality, the evaluation along the game, the key moments and the moves.
- * Tapping a move shows the board at that point; an error shows the best move as an arrow.
+ * Post-game report, from the analysis of the whole game made once it was over (started
+ * here with [onAnalyse] if it is not done yet): accuracy, moves by quality, the
+ * evaluation along the game, the key moments and the moves. The game replays move by
+ * move, by hand or on its own, and jumps from one key moment to the next; an error
+ * shows the best move as an arrow and the coach says why.
  */
 @Composable
-fun GameReportScreen(record: GameRecord?, onBack: () -> Unit) {
+fun GameReportScreen(
+    record: GameRecord?,
+    onBack: () -> Unit,
+    /** How far the analysis is (0 to 1), null when it is not running. */
+    analysisProgress: Float? = null,
+    analysisFailed: Boolean = false,
+    /** Starts the analysis of the game (nothing if it is done or running). */
+    onAnalyse: () -> Unit = {},
+) {
     if (record == null) {
         LaunchedEffect(Unit) { onBack() }
         return
     }
+    LaunchedEffect(record.id, record.analysed) { if (!record.analysed) onAnalyse() }
     val language = LocalLanguage.current
     val positions = remember(record) { record.positions() }
     // Moves that can be replayed (all of them, unless the save is damaged).
@@ -92,9 +110,46 @@ fun GameReportScreen(record: GameRecord?, onBack: () -> Unit) {
     val counts = remember(record) { GameReport.counts(record) }
     val curve = remember(record) { GameReport.winCurve(record) }
     val moments = remember(record) { GameReport.keyMoments(record) }
+    // Every turning point, for the "key moment" buttons (the panel shows the heaviest).
+    val keyPlies = remember(record, playable) { GameReport.keyMoments(record, max = Int.MAX_VALUE).map { it.ply }.filter { it < playable } }
     // The ply shown on the board; -1 is the starting position.
     var selected by rememberSaveable(record.id) { mutableStateOf(playable - 1) }
-    val select = { ply: Int -> selected = ply.coerceIn(-1, playable - 1) }
+    var playing by rememberSaveable(record.id) { mutableStateOf(false) }
+    // Any move chosen by hand stops the replay.
+    val select = { ply: Int ->
+        playing = false
+        selected = ply.coerceIn(-1, playable - 1)
+    }
+    LaunchedEffect(playing, selected) {
+        if (!playing) return@LaunchedEffect
+        if (selected >= playable - 1) {
+            playing = false
+            return@LaunchedEffect
+        }
+        delay(AUTOPLAY_MS)
+        selected += 1
+    }
+    val controls = ReplayControls(
+        canBack = selected > -1,
+        canForward = selected < playable - 1,
+        playing = playing,
+        previousMoment = keyPlies.lastOrNull { it < selected },
+        nextMoment = keyPlies.firstOrNull { it > selected },
+        onFirst = { select(-1) },
+        onPrevious = { select(selected - 1) },
+        onPlay = {
+            if (playing) {
+                playing = false
+            } else {
+                // From the end, the replay starts again from the beginning.
+                if (selected >= playable - 1) selected = -1
+                playing = true
+            }
+        },
+        onNext = { select(selected + 1) },
+        onLast = { select(playable - 1) },
+        onMoment = { select(it) },
+    )
 
     BoxWithConstraints(
         Modifier
@@ -102,18 +157,23 @@ fun GameReportScreen(record: GameRecord?, onBack: () -> Unit) {
             .background(Arcade.Background)
             .statusBarsPadding(),
     ) {
-        val boardSize = min(maxWidth - 32.dp, maxHeight * 0.44f).coerceAtLeast(180.dp)
+        val boardSize = min(maxWidth - 32.dp - 18.dp, maxHeight * 0.42f).coerceAtLeast(180.dp)
         Column(
             Modifier
                 .fillMaxSize()
                 .testTag("report")
-                .semantics { stateDescription = "ply=$selected/$playable" },
+                .semantics { stateDescription = "ply=$selected/$playable" + if (playing) " playing" else "" },
         ) {
             Header(record, onBack)
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            ) {
+                ReportEvalBar(record, selected, Modifier.width(12.dp).height(boardSize))
                 ReportBoard(record, positions, selected, Modifier.size(boardSize))
             }
-            MoveNavigator(record, positions, sans, selected, playable, select)
+            MoveCaption(record, positions, sans, selected)
+            ReplayBar(controls)
             Column(
                 Modifier
                     .weight(1f)
@@ -123,9 +183,25 @@ fun GameReportScreen(record: GameRecord?, onBack: () -> Unit) {
                     .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SummaryPanel(record, counts)
-                EvalPanel(record, curve, moments, selected, select)
-                MomentsPanel(record, positions, sans, moments, select)
+                if (record.analysed) {
+                    CoachNote(record, positions, selected)
+                    SummaryPanel(record, counts)
+                    EvalPanel(record, curve, moments, selected, select)
+                    MomentsPanel(record, positions, sans, moments, select)
+                } else {
+                    Panel {
+                        if (analysisFailed && analysisProgress == null) {
+                            AnalysisFailed(onAnalyse)
+                        } else {
+                            AnalysisBar(analysisProgress ?: 0f)
+                            Text(
+                                tr("Meanwhile, you can already replay the moves.", "En attendant, tu peux déjà rejouer les coups."),
+                                style = ArcadeType.Caption,
+                                color = Arcade.Muted,
+                            )
+                        }
+                    }
+                }
                 MovesPanel(record, positions, sans, selected, select)
                 Spacer(Modifier.height(8.dp))
             }
@@ -199,49 +275,189 @@ private fun ReportBoard(record: GameRecord, positions: List<Position>, selected:
     }
 }
 
+/** The player's winning chances after the move shown, on White's side of the board. */
 @Composable
-private fun MoveNavigator(
-    record: GameRecord,
-    positions: List<Position>,
-    sans: List<String>,
-    selected: Int,
-    playable: Int,
-    select: (Int) -> Unit,
-) {
+private fun ReportEvalBar(record: GameRecord, selected: Int, modifier: Modifier) {
+    val playerWin = record.notes[selected]?.eval?.winPercent() ?: 50.0
+    val whiteWin = if (record.playerSide == Side.WHITE) playerWin else 100.0 - playerWin
+    val fraction by animateFloatAsState((whiteWin / 100.0).toFloat().coerceIn(0.03f, 0.97f), tween(350), label = "eval")
+    val score = record.notes[selected]?.eval?.display(LocalLanguage.current)
+    val description = if (score != null) tr("Evaluation $score", "Évaluation $score") else tr("Evaluation unknown", "Évaluation inconnue")
+    Column(
+        modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Arcade.Line)
+            .semantics { contentDescription = description },
+    ) {
+        if (record.playerSide == Side.WHITE) {
+            Spacer(Modifier.weight(1f - fraction).fillMaxWidth())
+            Box(Modifier.weight(fraction).fillMaxWidth().background(Arcade.Text))
+        } else {
+            Box(Modifier.weight(fraction).fillMaxWidth().background(Arcade.Text))
+            Spacer(Modifier.weight(1f - fraction).fillMaxWidth())
+        }
+    }
+}
+
+/** The move shown: its number, its quality and, for an error, the move to play instead. */
+@Composable
+private fun MoveCaption(record: GameRecord, positions: List<Position>, sans: List<String>, selected: Int) {
     val language = LocalLanguage.current
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        RoundIconButton(AppIcons.Back, tr("Previous move", "Coup précédent"), { select(selected - 1) })
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (selected < 0) {
-                Text(tr("Start", "Départ"), style = ArcadeType.Strong, color = Arcade.Text)
-                Text(tr("Tap a move to see it", "Touche un coup pour le voir"), style = ArcadeType.Caption, color = Arcade.Muted)
-            } else {
-                val quality = record.notes[selected]?.quality?.takeIf { record.isPlayerMove(selected) }
-                Text(
-                    moveLabel(positions[selected], sans[selected]) + quality?.symbol.orEmpty(),
-                    style = ArcadeType.Strong,
-                    color = quality?.let { QualityStyle.of(it).text } ?: Arcade.Text,
-                    maxLines = 1,
+        if (selected < 0) {
+            Text(tr("Start", "Départ"), style = ArcadeType.Strong, color = Arcade.Text)
+            Text(tr("Tap a move to see it", "Touche un coup pour le voir"), style = ArcadeType.Caption, color = Arcade.Muted)
+            return@Column
+        }
+        val quality = record.notes[selected]?.quality?.takeIf { record.isPlayerMove(selected) }
+        Text(
+            moveLabel(positions[selected], sans[selected]) + quality?.symbol.orEmpty(),
+            style = ArcadeType.Strong,
+            color = quality?.let { QualityStyle.of(it).text } ?: Arcade.Text,
+            maxLines = 1,
+        )
+        val best = record.notes[selected]?.best?.takeIf { quality?.isError == true }
+        val caption = when {
+            quality == null -> if (record.isPlayerMove(selected)) tr("Your move", "Ton coup") else "Stockfish"
+            best != null -> {
+                val bestSan = runCatching { positions[selected].toSan(best, language.notation) }.getOrDefault(best.uci)
+                quality.label(language) + tr(" · best was $bestSan", " · il fallait $bestSan")
+            }
+            else -> quality.label(language)
+        }
+        Text(caption, style = ArcadeType.Caption, color = Arcade.Muted, textAlign = TextAlign.Center)
+    }
+}
+
+/** What the replay buttons can do, and what they do. */
+private class ReplayControls(
+    val canBack: Boolean,
+    val canForward: Boolean,
+    val playing: Boolean,
+    /** The key moments before and after the move shown, if any. */
+    val previousMoment: Int?,
+    val nextMoment: Int?,
+    val onFirst: () -> Unit,
+    val onPrevious: () -> Unit,
+    val onPlay: () -> Unit,
+    val onNext: () -> Unit,
+    val onLast: () -> Unit,
+    val onMoment: (Int) -> Unit,
+)
+
+/** Replay: start, previous, play or pause, next, end; then the previous and next key moments. */
+@Composable
+private fun ReplayBar(c: ReplayControls) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReplayButton(AppIcons.First, tr("First move", "Premier coup"), c.canBack, c.onFirst, Modifier.weight(1f))
+            ReplayButton(AppIcons.Back, tr("Previous move", "Coup précédent"), c.canBack, c.onPrevious, Modifier.weight(1f))
+            val playLabel = if (c.playing) tr("Pause", "Pause") else tr("Play the game", "Rejouer la partie")
+            Box(
+                Modifier
+                    .weight(1.4f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(if (c.playing) Arcade.CobaltDeep else Arcade.Coral)
+                    .clickable(role = Role.Button, onClick = c.onPlay)
+                    .semantics { contentDescription = playLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (c.playing) AppIcons.Pause else AppIcons.Play,
+                    contentDescription = null,
+                    tint = if (c.playing) Color.White else Arcade.OnCoral,
+                    modifier = Modifier.size(22.dp),
                 )
-                val best = record.notes[selected]?.best?.takeIf { quality?.isError == true }
-                val caption = when {
-                    quality == null -> if (record.isPlayerMove(selected)) tr("Your move", "Ton coup") else "Stockfish"
-                    best != null -> {
-                        val bestSan = runCatching { positions[selected].toSan(best, language.notation) }.getOrDefault(best.uci)
-                        quality.label(language) + tr(" · best was $bestSan", " · il fallait $bestSan")
-                    }
-                    else -> quality.label(language)
-                }
-                Text(caption, style = ArcadeType.Caption, color = Arcade.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            ReplayButton(AppIcons.ChevronRight, tr("Next move", "Coup suivant"), c.canForward, c.onNext, Modifier.weight(1f))
+            ReplayButton(AppIcons.Last, tr("Last move", "Dernier coup"), c.canForward, c.onLast, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MomentButton(
+                tr("Key moment", "Moment fort"),
+                tr("Previous key moment", "Moment fort précédent"),
+                c.previousMoment,
+                forward = false,
+                onMoment = c.onMoment,
+                modifier = Modifier.weight(1f),
+            )
+            MomentButton(
+                tr("Key moment", "Moment fort"),
+                tr("Next key moment", "Moment fort suivant"),
+                c.nextMoment,
+                forward = true,
+                onMoment = c.onMoment,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReplayButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Box(
+        modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Arcade.Surface)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = if (enabled) Arcade.TextSoft else Arcade.Faint.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Jumps to the previous or next key moment ([target]); dimmed when there is none that way. */
+@Composable
+private fun MomentButton(label: String, description: String, target: Int?, forward: Boolean, onMoment: (Int) -> Unit, modifier: Modifier) {
+    val enabled = target != null
+    val color = if (enabled) Arcade.Yellow else Arcade.Faint.copy(alpha = 0.6f)
+    Row(
+        modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(19.dp))
+            .background(Arcade.Surface)
+            .clickable(enabled = enabled, role = Role.Button) { target?.let(onMoment) }
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        if (!forward) Icon(AppIcons.Back, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Icon(AppIcons.Star, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Text(label, style = ArcadeType.Label, color = if (enabled) Arcade.TextSoft else Arcade.Faint, maxLines = 1)
+        if (forward) Icon(AppIcons.ChevronRight, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** The coach's words on the player's move shown, from the analysis. */
+@Composable
+private fun CoachNote(record: GameRecord, positions: List<Position>, selected: Int) {
+    val language = LocalLanguage.current
+    val quality = record.notes[selected]?.quality?.takeIf { record.isPlayerMove(selected) } ?: return
+    val parts = remember(record, selected, language) { GameReport.explanation(record, positions, selected, language) } ?: return
+    val style = QualityStyle.of(quality)
+    Panel(Modifier.testTag("coach-note"), accent = style.color) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QualityDot(quality, Modifier.size(30.dp))
+            Text(quality.label(language), style = ArcadeType.TitleSmall, color = style.text, modifier = Modifier.weight(1f))
+            record.notes[selected]?.eval?.let {
+                Text(it.display(language), style = ArcadeType.Label, color = Arcade.TextSoft)
             }
         }
-        RoundIconButton(AppIcons.ChevronRight, tr("Next move", "Coup suivant"), { select((selected + 1).coerceAtMost(playable - 1)) })
+        Text(coachText(parts), style = ArcadeType.Body, color = Arcade.TextSoft)
     }
 }
 

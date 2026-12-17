@@ -52,12 +52,16 @@ import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.Chip
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.components.moveAt
+import app.notchess.ui.components.positionAfter
+import app.notchess.ui.components.rememberMoveBrowsing
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
@@ -86,7 +90,7 @@ fun PuzzleScreen(
             .statusBarsPadding(),
     ) {
         var themesOpen by rememberSaveable { mutableStateOf(false) }
-        val boardSize = min(maxWidth - 32.dp, maxHeight - 330.dp).coerceAtLeast(200.dp)
+        val boardSize = min(maxWidth - 32.dp, maxHeight - 380.dp).coerceAtLeast(200.dp)
         Column(
             Modifier
                 .fillMaxSize()
@@ -106,20 +110,30 @@ fun PuzzleScreen(
                 }
                 else -> {
                     Prompt(viewModel)
+                    val browsing = rememberMoveBrowsing(viewModel.moves.size)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center) {
                         val puzzle = viewModel.puzzle
+                        // Looking back at an earlier position: nothing to play there, no mark drawn.
+                        val shown = browsing.shown
                         ChessBoard(
-                            position = viewModel.position,
+                            position = viewModel.moves.positionAfter(shown) ?: viewModel.position,
                             orientation = puzzle?.playerSide ?: Side.WHITE,
-                            lastMove = viewModel.lastMove,
-                            arrows = arrows(viewModel),
-                            badges = badges(viewModel),
-                            tints = viewModel.hintSquare?.let { listOf(SquareTint(it, Arcade.Yellow, 0.55f)) }.orEmpty(),
-                            movableSide = if (viewModel.stage == PuzzleStage.SOLVING || viewModel.stage == PuzzleStage.WRONG) puzzle?.playerSide else null,
+                            lastMove = if (shown == null) viewModel.lastMove else viewModel.moves.moveAt(shown),
+                            arrows = if (shown == null) arrows(viewModel) else emptyList(),
+                            badges = if (shown == null) badges(viewModel) else emptyList(),
+                            tints = viewModel.hintSquare?.takeIf { shown == null }?.let { listOf(SquareTint(it, Arcade.Yellow, 0.55f)) }.orEmpty(),
+                            movableSide = if (shown == null && (viewModel.stage == PuzzleStage.SOLVING || viewModel.stage == PuzzleStage.WRONG)) puzzle?.playerSide else null,
                             onMove = viewModel::play,
                             modifier = Modifier.size(boardSize),
                         )
                     }
+                    BrowsableMoveList(
+                        moves = viewModel.moves,
+                        browsing = browsing,
+                        emptyHint = "",
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                        liveLabel = tr("Back to the puzzle", "Revenir au puzzle"),
+                    )
                     Column(
                         Modifier
                             .weight(1f)
@@ -128,7 +142,7 @@ fun PuzzleScreen(
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        BottomPanel(viewModel)
+                        BottomPanel(viewModel, onLive = browsing::live)
                     }
                 }
             }
@@ -320,8 +334,9 @@ private fun badges(viewModel: PuzzleViewModel): List<BoardBadge> {
     }
 }
 
+/** What to do now; [onLive] brings the board back from an earlier position before acting. */
 @Composable
-private fun BottomPanel(viewModel: PuzzleViewModel) {
+private fun BottomPanel(viewModel: PuzzleViewModel, onLive: () -> Unit) {
     val puzzle = viewModel.puzzle
     when (viewModel.stage) {
         PuzzleStage.SOLVED -> {
@@ -358,7 +373,15 @@ private fun BottomPanel(viewModel: PuzzleViewModel) {
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.weight(1f))
+                ArcadeButton(
+                    tr("Try again", "Réessayer"),
+                    onClick = {
+                        onLive()
+                        viewModel.retry()
+                    },
+                    icon = AppIcons.Undo,
+                    modifier = Modifier.weight(1f),
+                )
                 QuietButton(tr("Solution", "Solution"), onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
             }
         }
@@ -366,7 +389,15 @@ private fun BottomPanel(viewModel: PuzzleViewModel) {
         PuzzleStage.UNAVAILABLE -> Unit
         else -> {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuietButton(tr("Hint", "Indice"), onClick = viewModel::hint, icon = AppIcons.Bulb, modifier = Modifier.weight(1f))
+                QuietButton(
+                    tr("Hint", "Indice"),
+                    onClick = {
+                        onLive()
+                        viewModel.hint()
+                    },
+                    icon = AppIcons.Bulb,
+                    modifier = Modifier.weight(1f),
+                )
                 QuietButton(tr("Solution", "Solution"), onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
             }
             if (viewModel.hintSquare != null) {

@@ -1,12 +1,17 @@
 package app.notchess.core.engine
 
+import app.notchess.core.Game
 import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Position
 import app.notchess.core.Side
+import app.notchess.core.coach.CoachText
 import app.notchess.core.coach.EngineSettings
 import app.notchess.core.coach.MoveQuality
 import app.notchess.core.coach.Score
+import app.notchess.core.online.AnalysableGame
+import app.notchess.core.online.AnalysisSettings
+import app.notchess.core.online.GameAnalyzer
 import app.notchess.core.play.GameConfig
 import app.notchess.core.play.GameSession
 import app.notchess.core.play.Phase
@@ -98,9 +103,9 @@ class StockfishIntegrationTest {
         lonely.deleteRecursively()
     }
 
-    /** A real game: a player who plays at random against the adaptive opponent. */
+    /** A real game: a player who plays at random against the adaptive opponent, then the analysis of the whole game. */
     @Test
-    fun aCoachedGameAgainstStockfish() = runBlocking<Unit> {
+    fun aGameAgainstStockfishThenItsAnalysis() = runBlocking<Unit> {
         val single = Dispatchers.Default.limitedParallelism(1)
         val scope = CoroutineScope(SupervisorJob() + single)
         val random = Random(7)
@@ -109,26 +114,18 @@ class StockfishIntegrationTest {
             GameConfig(Side.WHITE, opponentElo = 1000),
             scope,
             random = Random(3),
-            timing = SessionTiming(preDepth = 10, preTimeMs = 400, minDepth = 8, afterDepth = 10, afterTimeMs = 300, verifyDepth = 12, verifyTimeMs = 600, minReplyMs = 0),
+            timing = SessionTiming(minReplyMs = 0),
         )
         try {
             withContext(single) { session.start() }
             var playerMoves = 0
             while (playerMoves < 12) {
                 val state = withTimeout(60_000) {
-                    session.state.first { it.phase in setOf(Phase.PLAYER_TURN, Phase.FEEDBACK, Phase.OVER, Phase.ENGINE_ERROR) }
+                    session.state.first { it.phase in setOf(Phase.PLAYER_TURN, Phase.OVER, Phase.ENGINE_ERROR) }
                 }
                 when (state.phase) {
                     Phase.ENGINE_ERROR -> error("engine failure: ${state.error?.english}")
                     Phase.OVER -> break
-                    Phase.FEEDBACK -> {
-                        val feedback = assertNotNull(state.feedback)
-                        assertTrue(feedback.quality.isError)
-                        assertTrue(feedback.explanation(Language.ENGLISH).isNotEmpty())
-                        assertTrue(feedback.explanation(Language.FRENCH).isNotEmpty())
-                        withContext(single) { session.continueGame() }
-                        withTimeout(60_000) { session.state.first { it.phase != Phase.FEEDBACK } }
-                    }
                     else -> {
                         val legal = state.position.legalMoves
                         val move = legal[random.nextInt(legal.size)]
@@ -139,9 +136,21 @@ class StockfishIntegrationTest {
                 }
             }
             val state = session.state.value
-            assertTrue(state.judged.isNotEmpty())
-            assertTrue(state.judged.values.any { it.quality >= MoveQuality.INACCURACY }, "playing at random makes mistakes")
-            assertTrue(state.evaluation != null)
+            assertTrue(state.moves.size >= 2 * playerMoves - 1, "Stockfish answered every move: ${state.moves.size}")
+            // Then the whole game is analysed at once.
+            val game = AnalysableGame("it", null, state.moves.map { it.move }, Side.WHITE)
+            val analysis = GameAnalyzer(factory, AnalysisSettings(depth = 8, moveTimeMs = 300, verifyDepth = 10, verifyTimeMs = 600, thorough = true))
+                .analyse(listOf(game)).single()
+            assertEquals(state.moves.size, analysis.moves.size)
+            assertTrue(analysis.moves.all { it.evalAfter != null }, "an evaluation after every move")
+            assertEquals(playerMoves, analysis.judgements.size)
+            assertTrue(analysis.judgements.any { it.quality >= MoveQuality.INACCURACY }, "playing at random makes mistakes")
+            for (m in analysis.moves.filter { it.judgement?.quality?.isError == true }) {
+                val before = Game(Position.START).apply { state.moves.take(m.ply).forEach { play(it.move) } }.position
+                val judgement = m.judgement!!
+                assertTrue(CoachText.explain(before, before.play(m.move), judgement, Language.ENGLISH).isNotEmpty())
+                assertTrue(CoachText.explain(before, before.play(m.move), judgement, Language.FRENCH).isNotEmpty())
+            }
         } finally {
             withContext(single) { session.close() }
             scope.cancel()

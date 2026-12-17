@@ -2,12 +2,18 @@ package app.notchess.core.review
 
 import app.notchess.core.EndReason
 import app.notchess.core.GameResult
+import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Outcome
 import app.notchess.core.Position
 import app.notchess.core.Side
+import app.notchess.core.coach.CoachText
+import app.notchess.core.coach.MoveJudgement
 import app.notchess.core.coach.MoveQuality
 import app.notchess.core.coach.Score
+import app.notchess.core.coach.TextPart
+import app.notchess.core.online.AnalysableGame
+import app.notchess.core.online.GameAnalysis
 import java.util.Locale
 
 /** What the coach knew about one move of a finished game. */
@@ -19,6 +25,8 @@ data class MoveNote(
     val eval: Score? = null,
     /** The best move in the position before, when known (mostly for errors). */
     val best: Move? = null,
+    /** After an error: the opponent's best reply, what the move allowed. */
+    val refutation: Move? = null,
 )
 
 /** A finished game against Stockfish, kept in the history for its report. */
@@ -37,8 +45,29 @@ data class GameRecord(
     val rated: Boolean = true,
     /** What is known of each move, by ply (index in [moves]). */
     val notes: Map<Int, MoveNote> = emptyMap(),
+    /** The coach has analysed the game (it does so once the game is over). */
+    val analysed: Boolean = true,
 ) {
     val id: Long get() = finishedAt
+
+    /** The game as the analyser takes it. */
+    fun toAnalysable(): AnalysableGame = AnalysableGame("notchess:$id", startFen, moves, playerSide, playedAt = finishedAt)
+
+    /** The game with what the analysis found: every move's evaluation, the player's moves judged. */
+    fun withAnalysis(analysis: GameAnalysis): GameRecord {
+        val found = HashMap<Int, MoveNote>()
+        for (m in analysis.moves) {
+            val judgement = m.judgement
+            found[m.ply] = MoveNote(
+                quality = judgement?.quality,
+                accuracy = judgement?.accuracy,
+                eval = m.evalAfter,
+                best = m.best?.takeIf { judgement != null && it != m.move },
+                refutation = judgement?.refutation?.takeIf { judgement.quality.isError },
+            )
+        }
+        return copy(notes = found, accuracy = analysis.accuracy, analysed = true)
+    }
 
     /** 1 win, 0.5 draw, 0 loss. */
     val playerScore: Double get() = result.scoreFor(playerSide)
@@ -78,6 +107,7 @@ data class GameRecord(
         appendLine("moves=${moves.joinToString(" ") { it.uci }}")
         accuracy?.let { appendLine("accuracy=${format(it)}") }
         appendLine("rated=${if (rated) 1 else 0}")
+        if (!analysed) appendLine("analysed=0")
         appendLine(
             "notes=" + notes.entries.sortedBy { it.key }.joinToString(",") { (ply, n) ->
                 listOf(
@@ -86,6 +116,7 @@ data class GameRecord(
                     n.accuracy?.let(::format).orEmpty(),
                     n.eval?.let(::encodeScore).orEmpty(),
                     n.best?.uci.orEmpty(),
+                    n.refutation?.uci.orEmpty(),
                 ).joinToString(":")
             },
         )
@@ -112,6 +143,8 @@ data class GameRecord(
                     accuracy = values["accuracy"]?.toDoubleOrNull(),
                     rated = values["rated"] != "0",
                     notes = values["notes"].orEmpty().split(',').filter { it.isNotBlank() }.mapNotNull(::decodeNote).toMap(),
+                    // Games saved before the analysis moved to the end of the game were judged move by move.
+                    analysed = values["analysed"] != "0",
                 )
             }.getOrNull()
         }
@@ -125,6 +158,7 @@ data class GameRecord(
                 accuracy = parts[2].toDoubleOrNull(),
                 eval = decodeScore(parts[3]),
                 best = parts[4].takeIf { it.isNotEmpty() }?.let { runCatching { Move.fromUci(it) }.getOrNull() },
+                refutation = parts.getOrNull(5)?.takeIf { it.isNotEmpty() }?.let { runCatching { Move.fromUci(it) }.getOrNull() },
             )
         }
 
@@ -194,6 +228,30 @@ object GameReport {
             .sortedWith(compareBy<KeyMoment>({ weight[it.quality] ?: 3 }, { -(it.swing?.let(Math::abs) ?: 0.0) }, { it.ply }))
             .take(max)
             .sortedBy { it.ply }
+    }
+
+    /**
+     * The coach's words on the player's move [ply], rebuilt from the stored analysis
+     * ([positions] as [GameRecord.positions] gives them); null if the move was not judged.
+     */
+    fun explanation(record: GameRecord, positions: List<Position>, ply: Int, language: Language): List<TextPart>? {
+        if (ply !in record.moves.indices || ply + 1 >= positions.size || !record.isPlayerMove(ply)) return null
+        val note = record.notes[ply] ?: return null
+        val quality = note.quality ?: return null
+        val played = record.moves[ply]
+        val scoreAfter = note.eval ?: Score.Centipawns(0)
+        // The evaluation before the move is the one after the opponent's previous move.
+        val scoreBefore = record.notes[ply - 1]?.eval ?: scoreAfter
+        val judgement = MoveJudgement(
+            played = played,
+            quality = quality,
+            winBefore = scoreBefore.winPercent(),
+            winAfter = scoreAfter.winPercent(),
+            bestMove = note.best ?: played.takeIf { quality == MoveQuality.BEST || quality == MoveQuality.BRILLIANT },
+            refutation = note.refutation,
+            scoreAfter = scoreAfter,
+        )
+        return CoachText.explain(positions[ply], positions[ply + 1], judgement, language)
     }
 
     /** Winning chances after [ply] minus those after the previous known ply. */

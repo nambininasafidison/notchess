@@ -11,8 +11,8 @@ LE PARCOURS
 DE VRAIES PARTIES CONTRE STOCKFISH 19
 • Intégré à l'app, fonctionne hors ligne.
 • Adaptatif : l'adversaire joue juste au-dessus de ton classement, de débutant à pleine puissance.
-• Après chaque coup, le coach montre la qualité de ton coup, du coup brillant à la gaffe, le meilleur coup et la menace adverse.
-• Il t'arrête sur une erreur : rejoue le coup ou continue.
+• Joue librement : pendant la partie, seul Stockfish réfléchit, à son propre coup. Revois les coups déjà joués quand tu veux.
+• La partie finie, le coach l'analyse d'un coup : chaque coup noté, du coup brillant à la gaffe, avec le meilleur coup. Rejoue-la en lecture automatique, coup par coup ou d'un moment fort à l'autre.
 
 TACTIQUES
 • Des dizaines de milliers de puzzles de la base Lichess, choisis un cran au-dessus de ton classement de puzzles.

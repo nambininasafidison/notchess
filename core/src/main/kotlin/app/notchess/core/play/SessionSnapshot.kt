@@ -1,7 +1,6 @@
 package app.notchess.core.play
 
 import app.notchess.core.Side
-import app.notchess.core.coach.MoveQuality
 
 /**
  * A game in progress, as plain text that is easy to save, so it can be resumed
@@ -11,27 +10,20 @@ data class SessionSnapshot(
     val config: GameConfig,
     val moves: List<String>,
     val aids: Int,
-    val judged: Map<Int, JudgedMove>,
 ) {
     fun encode(): String = buildString {
         appendLine(VERSION)
         appendLine("side=${if (config.playerSide == Side.WHITE) "w" else "b"}")
         appendLine("elo=${config.opponentElo}")
-        appendLine("coach=${if (config.coachEnabled) 1 else 0}")
         config.startFen?.let { appendLine("fen=$it") }
         appendLine("moves=${moves.joinToString(" ")}")
         appendLine("aids=$aids")
-        appendLine(
-            "judged=" + judged.entries.sortedBy { it.key }.joinToString(",") { (ply, j) ->
-                "$ply:${j.quality.name}:${"%.2f".format(java.util.Locale.ROOT, j.accuracy)}"
-            },
-        )
     }
 
     companion object {
         private const val VERSION = "partie-v1"
 
-        /** Reads a save back; null if it is unreadable. */
+        /** Reads a save back; null if it is unreadable. Lines of older saves (coach, judged moves) are ignored. */
         fun decode(text: String?): SessionSnapshot? {
             if (text.isNullOrBlank()) return null
             val lines = text.lines()
@@ -41,15 +33,10 @@ data class SessionSnapshot(
                 val config = GameConfig(
                     playerSide = if (values.getValue("side") == "w") Side.WHITE else Side.BLACK,
                     opponentElo = values.getValue("elo").toInt(),
-                    coachEnabled = values["coach"] != "0",
                     startFen = values["fen"]?.takeIf { it.isNotBlank() },
                 )
                 val moves = values["moves"].orEmpty().split(' ').filter { it.isNotBlank() }
-                val judged = values["judged"].orEmpty().split(',').filter { it.isNotBlank() }.associate { entry ->
-                    val (ply, quality, accuracy) = entry.split(':')
-                    ply.toInt() to JudgedMove(MoveQuality.valueOf(quality), accuracy.toDouble())
-                }
-                SessionSnapshot(config, moves, values["aids"]?.toInt() ?: 0, judged)
+                SessionSnapshot(config, moves, values["aids"]?.toInt() ?: 0)
             }.getOrNull()
         }
     }

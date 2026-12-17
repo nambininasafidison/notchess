@@ -50,6 +50,9 @@ object AppIcons {
     }
 
     val Play by lazy { filled("play", "M8 5l12 7-12 7z") }
+    val Pause by lazy { filled("pause", rect(6f, 5f, 4f, 14f, 1f) + rect(14f, 5f, 4f, 14f, 1f)) }
+    val First by lazy { stroke("first", "M7 6v12", "M17 6l-6 6 6 6", width = 2.4f) }
+    val Last by lazy { stroke("last", "M17 6v12", "M7 6l6 6-6 6", width = 2.4f) }
     val Star by lazy {
         filled("star", "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z")
     }

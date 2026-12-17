@@ -34,8 +34,9 @@ import java.io.File
 
 /**
  * First launch in English (the default): the welcome, a level picked, then a real game
- * against Stockfish played by touch: move, engine reply, coach feedback, resignation,
- * summary, then the review. Then, in French, puzzles from the real pack: a wrong move,
+ * against Stockfish played by touch: move, engine reply, a look back at the moves played,
+ * resignation, the whole game analysed once it is over, then its report and the reviews.
+ * Then, in French, puzzles from the real pack: a look back at the setup move, a wrong move,
  * the solution found, the next puzzle. Screenshots go to the app's external folder
  * (CI collects them).
  */
@@ -66,17 +67,20 @@ class GameFlowTest {
             waitPhase("PLAYER_TURN:0")
             shot("03-game")
 
-            // 1.e4, then Stockfish replies.
+            // 1.e4, then Stockfish replies at once: nobody judges the move during the game.
             tap("e2"); tap("e4")
-            continueAfterFeedback(waitPhase("PLAYER_TURN:2", "FEEDBACK:1"))
             waitPhase("PLAYER_TURN:2")
             shot("04-reply")
 
-            // 2.Ke2: a dubious move, the coach must react.
+            // A look back at the start, then forward again: never past the last move.
+            step("Previous move"); step("Previous move")
+            waitMoves("shown=-1/2")
+            shot("05-looking-back")
+            step("Next move"); step("Next move")
+            waitMoves("shown=live/2")
+
+            // 2.Ke2: a dubious move; the coach says so after the game.
             tap("e1"); tap("e2")
-            val after = waitPhase("FEEDBACK:3", "PLAYER_TURN:4")
-            shot("05-coach")
-            continueAfterFeedback(after)
             waitPhase("PLAYER_TURN:4")
             shot("06-next")
 
@@ -87,11 +91,34 @@ class GameFlowTest {
             shot("08-summary")
             assertTrue(exists("Defeat"))
 
-            press("Back")
+            // The whole game is analysed once, after the end.
+            try {
+                compose.waitUntil(180_000) {
+                    // The report button comes with the saved game; "…" stays in the tiles until the analysis is in.
+                    exists("Game report") && !exists("…") && !exists("The coach is analysing the game", substring = true)
+                }
+            } catch (e: Throwable) {
+                shot("failure-analysis")
+                throw AssertionError("the game analysis did not finish", e)
+            }
+            assertTrue("the analysis worked", !exists("Analyse again"))
+            shot("09-summary-analysed")
+
+            press("Game report")
+            waitReport("ply=3/4")
+            shot("10-report")
+            step("Previous move")
+            waitReport("ply=2/4")
+            step("Play the game")
+            waitReport("ply=3/4")
+            shot("11-report-replay")
+
+            compose.onNode(hasContentDescription("Back") and hasClickAction()).performClick()
+            compose.waitForIdle()
             tab("Reviews")
-            shot("09-reviews")
+            shot("12-reviews")
             tab("Coach")
-            shot("10-coach")
+            shot("13-coach")
         }
     }
 
@@ -113,7 +140,15 @@ class GameFlowTest {
                 val id = waitStage("SOLVING").substringAfter(':')
                 val puzzle = pack.puzzles.first { it.id == id }
                 val black = puzzle.playerSide == Side.BLACK
-                if (attempt == 0) shot("11-tactics")
+                if (attempt == 0) {
+                    shot("21-tactics")
+                    // The setup move can be looked back at, not the solution.
+                    step("Coup précédent")
+                    waitMoves("shown=-1/1")
+                    shot("22-tactics-looking-back")
+                    step("Coup suivant")
+                    waitMoves("shown=live/1")
+                }
                 if (puzzle.solution.any { it.promotion != null }) {
                     // Promotions go through a piece picker: let the app play this one.
                     while (waitStage("SOLVING", "SOLVED").startsWith("SOLVING")) press("Solution")
@@ -124,7 +159,7 @@ class GameFlowTest {
                     if (!wrongShown && wrong != null) {
                         tap(Squares.name(wrong.from), black); tap(Squares.name(wrong.to), black)
                         waitStage("WRONG")
-                        shot("12-tactics-wrong")
+                        shot("23-tactics-wrong")
                         press("Réessayer")
                         wrongShown = true
                     }
@@ -135,7 +170,7 @@ class GameFlowTest {
                     }
                     waitStage("SOLVED")
                     solved++
-                    shot("13-tactics-solved-$solved")
+                    shot("24-tactics-solved-$solved")
                 }
                 press("Puzzle suivant")
             }
@@ -176,7 +211,33 @@ class GameFlowTest {
         compose.waitForIdle()
     }
 
-    private fun exists(text: String) = runCatching { compose.onNodeWithText(text).assertExists() }.isSuccess
+    private fun exists(text: String, substring: Boolean = false) =
+        runCatching { compose.onNodeWithText(text, substring = substring).assertExists() }.isSuccess
+
+    /** Taps a button known by its description (an icon button). */
+    private fun step(description: String) {
+        compose.onNode(hasContentDescription(description) and hasClickAction()).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun stateOf(tag: String): String = runCatching {
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+    }.getOrNull() ?: "?"
+
+    /** Waits for the move list to show [expected] ("shown=live/2", "shown=-1/2"…). */
+    private fun waitMoves(expected: String) = waitState("moves", expected)
+
+    /** Waits for the report to show [expected] ("ply=3/4"…). */
+    private fun waitReport(expected: String) = waitState("report", expected)
+
+    private fun waitState(tag: String, expected: String, timeoutMs: Long = 20_000) {
+        try {
+            compose.waitUntil(timeoutMs) { stateOf(tag).startsWith(expected) }
+        } catch (e: Throwable) {
+            shot("failure-$tag")
+            throw AssertionError("expected $tag $expected, seen: ${stateOf(tag)}", e)
+        }
+    }
 
     private fun phase(): String = runCatching {
         compose.onNodeWithTag("game").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
@@ -195,12 +256,6 @@ class GameFlowTest {
             throw AssertionError("expected phase ${expected.joinToString(" or ")}, seen: $seen", e)
         }
         return seen
-    }
-
-    private fun continueAfterFeedback(phase: String) {
-        if (phase.startsWith("FEEDBACK") && exists("Continue")) {
-            press("Continue")
-        }
     }
 
     /** Taps a square (White at the bottom, unless [flipped]). */

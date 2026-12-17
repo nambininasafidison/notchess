@@ -4,6 +4,7 @@ import app.notchess.core.Game
 import app.notchess.core.Move
 import app.notchess.core.Side
 import app.notchess.core.coach.MoveQuality
+import app.notchess.core.coach.Score
 import app.notchess.core.engine.ChessEngine
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.engine.MaterialChessEngine
@@ -52,6 +53,57 @@ class GameAnalyzerTest {
         assertTrue(engines.single().closed)
         assertEquals(1f, progress.last().fraction)
         assertTrue(progress.zipWithNext().all { (a, b) -> b.fraction >= a.fraction })
+    }
+
+    @Test
+    fun everyMoveGetsItsEvaluationFromThePlayersSide() = runBlocking {
+        val analysis = GameAnalyzer(EngineFactory { MaterialChessEngine() })
+            .analyse(listOf(game("chesscom:4", hangingQueen, Side.WHITE))).single()
+        assertEquals(6, analysis.moves.size)
+        assertTrue(analysis.moves.all { it.evalAfter != null }, "${analysis.moves}")
+        assertEquals((0..5).toList(), analysis.moves.map { it.ply })
+        // Once the queen is gone, White is lost, whichever side is to move.
+        assertTrue(analysis.moves[4].evalAfter!!.winPercent() < 10.0)
+        assertTrue(analysis.moves[5].evalAfter!!.winPercent() < 10.0)
+        // Only the player's moves are judged.
+        assertEquals(listOf(0, 2, 4), analysis.moves.filter { it.judgement != null }.map { it.ply })
+        val blunder = analysis.moves[4]
+        assertEquals(MoveQuality.BLUNDER, blunder.judgement!!.quality)
+        assertTrue(blunder.best != null && blunder.best != blunder.move)
+        assertEquals(Move.fromUci("c6e5"), blunder.judgement!!.refutation)
+    }
+
+    @Test
+    fun theMateIsTheLastEvaluation() = runBlocking {
+        val analysis = GameAnalyzer(EngineFactory { MaterialChessEngine() })
+            .analyse(listOf(game("lichess:5", "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#", Side.BLACK))).single()
+        assertEquals(Score.Mate(-1), analysis.moves.last().evalAfter, "Black was mated")
+        assertEquals(3, analysis.judgements.size)
+    }
+
+    @Test
+    fun theReportLooksAtTwoLinesAndRechecksEveryError() = runBlocking {
+        val requests = mutableListOf<SearchRequest>()
+        val recording = object : ChessEngine {
+            val inner = MaterialChessEngine()
+            override val name = "recording"
+            override suspend fun search(request: SearchRequest, stop: StopSignal?): SearchResult {
+                requests += request
+                return inner.search(request, stop)
+            }
+            override suspend fun newGame() {}
+            override fun close() {}
+        }
+        val progress = mutableListOf<Float>()
+        GameAnalyzer(EngineFactory { recording }, AnalysisSettings.REPORT)
+            .analyse(listOf(game("app:1", hangingQueen, Side.WHITE)), onProgress = { progress += it.fraction })
+        val first = requests.filter { it.limits.depth == AnalysisSettings.REPORT.depth }
+        // Before each of White's moves: two lines; after them (and after Black's last move): one.
+        assertEquals(listOf("2", "1", "2", "1", "2", "1", "1"), first.map { it.options["MultiPV"] })
+        val deep = requests.filter { it.limits.depth == AnalysisSettings.REPORT.verifyDepth }
+        assertEquals(listOf(4, 5), deep.map { it.moves.size }, "the blunder is checked again, before and after")
+        assertTrue(progress.zipWithNext().all { (a, b) -> b >= a }, "$progress")
+        assertEquals(1f, progress.last())
     }
 
     @Test

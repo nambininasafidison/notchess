@@ -173,7 +173,16 @@ private fun AppContent(services: AppServices) {
             when (shown) {
                 Overlay.FREE_BOARD -> FreeBoardScreen(onBack = { overlay = Overlay.NONE }, sounds = services.sounds)
                 Overlay.GAME -> GameScreen(services, onBack = { overlay = Overlay.NONE }, onOpenReport = openReport)
-                Overlay.REPORT -> GameReportScreen(reportId?.let(services.history::get), onBack = { overlay = Overlay.NONE })
+                Overlay.REPORT -> {
+                    val id = reportId
+                    GameReportScreen(
+                        id?.let(services.history::get),
+                        onBack = { overlay = Overlay.NONE },
+                        analysisProgress = id?.let { services.reports.progress[it] },
+                        analysisFailed = id != null && id in services.reports.failed,
+                        onAnalyse = { id?.let(services.reports::analyse) },
+                    )
+                }
                 Overlay.SETTINGS -> SettingsScreen(
                     services.settings,
                     services.reminders,
