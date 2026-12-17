@@ -1,5 +1,6 @@
 package app.notchess.core.course
 
+import app.notchess.core.frenchSpacing
 import app.notchess.core.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,7 +46,7 @@ class CurriculumTest {
         val third = Curriculum.worlds[2]
         assertEquals("Tes erreurs du monde 3", third.stages[third.stages.size - 2].title(Language.FRENCH))
         assertEquals("Your mistakes in World 3", third.stages[third.stages.size - 2].title(Language.ENGLISH))
-        assertEquals("Boss : Stockfish 900", third.stages.last().title(Language.FRENCH))
+        assertEquals(frenchSpacing("Boss : Stockfish 900"), third.stages.last().title(Language.FRENCH))
         assertEquals("Boss: Stockfish 900", third.stages.last().title(Language.ENGLISH))
     }
 

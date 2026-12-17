@@ -17,7 +17,7 @@ enum class Language(
     ;
 
     /** The text for this language. */
-    fun pick(english: String, french: String): String = if (this == FRENCH) french else english
+    fun pick(english: String, french: String): String = if (this == FRENCH) frenchSpacing(french) else english
 
     /** Groups thousands: "1,559" in English, "1 559" (no-break space) in French. */
     fun formatNumber(value: Int): String {
@@ -44,4 +44,20 @@ enum class Language(
 /** A text written in every supported language. */
 data class LocalizedText(val english: String, val french: String) {
     fun get(language: Language): String = language.pick(english, french)
+}
+
+/**
+ * French puts a space before : ; ! ? and » and after «. It is made a no-break space
+ * here, so a line never starts with the sign.
+ */
+fun frenchSpacing(text: String): String {
+    if (' ' !in text) return text
+    val out = StringBuilder(text.length)
+    for (i in text.indices) {
+        val c = text[i]
+        val beforeSign = c == ' ' && i + 1 < text.length && text[i + 1] in ":;!?»"
+        val afterQuote = c == ' ' && i > 0 && text[i - 1] == '«'
+        out.append(if (beforeSign || afterQuote) '\u00A0' else c)
+    }
+    return out.toString()
 }

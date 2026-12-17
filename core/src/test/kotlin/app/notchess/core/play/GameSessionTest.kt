@@ -1,5 +1,6 @@
 package app.notchess.core.play
 
+import app.notchess.core.frenchSpacing
 import app.notchess.core.EndReason
 import app.notchess.core.Language
 import app.notchess.core.LocalizedText
@@ -200,7 +201,7 @@ class GameSessionTest {
         val state = s.state.value
         assertEquals(Phase.OVER, state.phase)
         assertEquals(MoveQuality.BEST, state.judged[0]?.quality)
-        assertEquals("Échec et mat !", state.feedback?.explanation(Language.FRENCH)?.single()?.text)
+        assertEquals(frenchSpacing("Échec et mat !"), state.feedback?.explanation(Language.FRENCH)?.single()?.text)
         assertEquals("Checkmate!", state.feedback?.explanation(Language.ENGLISH)?.single()?.text)
         val summary = recorder.finished.single()
         assertEquals(1.0, summary.playerScore)

@@ -1,5 +1,6 @@
 package app.notchess.core.coach
 
+import app.notchess.core.frenchSpacing
 import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Position
@@ -54,7 +55,7 @@ class CoachTextTest {
         val missed = judgement("g1f1", MoveQuality.BLUNDER, best = "a1a8")
         val (english, french) = both("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", missed)
         assertEquals("You had mate: Ra8#.", english)
-        assertEquals("Il y avait mat : Ta8#.", french)
+        assertEquals(frenchSpacing("Il y avait mat : Ta8#."), french)
 
         val threat = judgement("b1c3", MoveQuality.BLUNDER, best = "h2h3", refutation = "e8e1", scoreAfter = Score.Mate(-1), winAfter = 0.0)
         val (englishThreat, frenchThreat) = both("4r1k1/8/8/8/8/8/5PPP/1N4K1 w - - 0 1", threat)
@@ -84,13 +85,13 @@ class CoachTextTest {
         val excellent = judgement("d2d4", MoveQuality.EXCELLENT, best = "e2e4", winAfter = 49.8)
         assertEquals("As strong as e4, Stockfish's choice." to "Aussi fort que e4, le choix de Stockfish.", both(start, excellent))
         val almost = excellent.copy(winAfter = 49.0)
-        assertEquals("Almost perfect: e4 was only slightly stronger." to "Presque parfait : e4 était à peine plus fort.", both(start, almost))
+        assertEquals("Almost perfect: e4 was only slightly stronger." to frenchSpacing("Presque parfait : e4 était à peine plus fort."), both(start, almost))
     }
 
     @Test
     fun checkmateAndNothingToSay() {
         val mate = judgement("f7g7", MoveQuality.BEST, best = "f7g7", winAfter = 100.0)
-        assertEquals("Checkmate!" to "Échec et mat !", both("7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", mate))
+        assertEquals("Checkmate!" to frenchSpacing("Échec et mat !"), both("7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", mate))
         val vague = judgement("f2f3", MoveQuality.MISTAKE, best = null)
         assertEquals("This move hurts your position." to "Ce coup abîme ta position.", both(Position.START_FEN, vague))
     }
