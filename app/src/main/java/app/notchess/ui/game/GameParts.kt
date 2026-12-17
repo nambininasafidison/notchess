@@ -148,6 +148,8 @@ internal fun EndPanel(
     newReviews: Int,
     onNewGame: () -> Unit,
     onBack: () -> Unit,
+    /** Opens the game's report; null hides the button. */
+    onReport: (() -> Unit)? = null,
 ) {
     // A retried blunder is no longer in the game, but it still needs review.
     val toReview = maxOf(summary.errors, newReviews)
@@ -209,6 +211,9 @@ internal fun EndPanel(
             )
         }
         ButtonPair(tr("New game", "Nouvelle partie"), AppIcons.Restart, onNewGame, tr("Back", "Retour"), onBack)
+        if (onReport != null) {
+            QuietButton(tr("Game report", "Bilan de la partie"), onClick = onReport, icon = AppIcons.Trend, modifier = Modifier.fillMaxWidth(), height = 46.dp)
+        }
     }
 }
 

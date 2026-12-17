@@ -9,7 +9,6 @@ import app.notchess.core.Move
 import app.notchess.core.Position
 import app.notchess.core.audio.Sound
 import app.notchess.core.coach.MoveQuality
-import app.notchess.core.play.ReviewItem
 import app.notchess.core.puzzle.Puzzle
 import app.notchess.core.puzzle.PuzzleAnswer
 import app.notchess.core.puzzle.PuzzleSession
@@ -83,6 +82,9 @@ class PuzzleViewModel(
 
     private var session: PuzzleSession? = null
     private var recorded = false
+
+    /** Positions of this puzzle already sent to the reviews. */
+    private val reviewed = HashSet<String>()
     private var job: Job? = null
 
     init {
@@ -115,6 +117,7 @@ class PuzzleViewModel(
         session = s
         puzzle = picked
         recorded = false
+        reviewed.clear()
         failed = false
         solutionShown = false
         found = 0
@@ -173,7 +176,7 @@ class PuzzleViewModel(
         if (stage != PuzzleStage.SOLVING && stage != PuzzleStage.WRONG) return
         val before = s.position
         val expected = s.expected ?: return
-        if (!recorded) fail(before, null, expected)
+        fail(before, null, expected)
         solutionShown = true
         wrongMove = null
         hintSquare = null
@@ -220,9 +223,11 @@ class PuzzleViewModel(
             recorded = true
             if (session?.hinted != true) ratingChange = puzzles.record(current, 0.0)
         }
-        if (played != null) {
-            profiles.addReview(ReviewItem(before.toFen(), played, expected, MoveQuality.MISTAKE))
-        }
+        // Every missed position goes to the reviews, also when the solution is asked
+        // for without a try (no wrong move to show then).
+        val fen = before.toFen()
+        if (played != null || fen !in reviewed) profiles.addReview(fen, played, expected, MoveQuality.MISTAKE)
+        reviewed += fen
     }
 
     private fun finish() {
