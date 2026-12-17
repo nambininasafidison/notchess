@@ -21,7 +21,7 @@ defensiveMove zugzwang exposedKing kingsideAttack queensideAttack attackingF2F7 
 promotion underPromotion enPassant castling mateIn1 mateIn2 mateIn3 mateIn4 mateIn5
 backRankMate smotheredMate anastasiaMate arabianMate bodenMate doubleBishopMate dovetailMate
 hookMate opening middlegame endgame pawnEndgame rookEndgame bishopEndgame knightEndgame
-queenEndgame queenRookEndgame
+queenEndgame queenRookEndgame master masterVsMaster
 """.split()
 KEEP_THEMES = set(THEMES) | {"short", "long", "veryLong", "oneMove", "crushing", "advantage", "equality", "mate"}
 

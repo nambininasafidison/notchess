@@ -76,9 +76,13 @@ fun GameScreen(
     onBack: () -> Unit,
     /** Opens the report of the finished game (its id in the history). */
     onOpenReport: ((Long) -> Unit)? = null,
-    viewModel: GameViewModel = viewModel { GameViewModel(services.engines, services.profiles, services.sounds, history = services.history) },
+    /** A world's boss to challenge instead of the adaptive opponent. */
+    boss: BossChallenge? = null,
+    viewModel: GameViewModel = viewModel {
+        GameViewModel(services.engines, services.profiles, services.sounds, history = services.history, boss = boss)
+    },
 ) {
-    LaunchedEffect(Unit) { viewModel.ensureGame() }
+    LaunchedEffect(boss) { viewModel.ensureGame(boss) }
     val state = viewModel.state ?: return
     val coach = state.coachEnabled
 
@@ -97,7 +101,7 @@ fun GameScreen(
                 .testTag("game")
                 .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" },
         ) {
-            TopBar(state, viewModel.playerElo, onBack, onToggleCoach = { viewModel.setCoachEnabled(!coach) })
+            TopBar(state, viewModel.playerElo, viewModel.boss, onBack, onToggleCoach = { viewModel.setCoachEnabled(!coach) })
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -147,6 +151,7 @@ fun GameScreen(
                             ResignPanel(onResign = viewModel::resign, onCancel = viewModel::cancelResign)
                         state.phase == Phase.OVER -> state.summary?.let { summary ->
                             val reportId = viewModel.reportId
+                            viewModel.boss?.let { BossResult(it, viewModel.bossBeaten) }
                             EndPanel(
                                 summary, viewModel.eloChange, viewModel.reviewsThisGame, onNewGame = viewModel::newGame, onBack = onBack,
                                 onReport = if (onOpenReport != null && reportId != null) ({ onOpenReport(reportId) }) else null,
@@ -176,13 +181,14 @@ fun GameScreen(
 }
 
 @Composable
-private fun TopBar(state: SessionState, playerElo: Int, onBack: () -> Unit, onToggleCoach: () -> Unit) {
+private fun TopBar(state: SessionState, playerElo: Int, boss: BossChallenge?, onBack: () -> Unit, onToggleCoach: () -> Unit) {
     val opponent = state.config.opponentElo
     val gap = opponent - playerElo
     val subtitle = when (state.phase) {
         Phase.STARTING -> tr("Warming up…", "Se prépare…")
         Phase.OPPONENT_TURN -> tr("Thinking…", "Réfléchit…")
         else -> when {
+            boss != null -> tr("Boss of world ${boss.world}", "Boss du monde ${boss.world}")
             EngineSettings.isFullStrength(opponent) -> tr("Full strength, no limits", "Pleine puissance, sans limite")
             gap >= 0 -> tr("+$gap above you · adaptive", "+$gap sur toi · adaptatif")
             else -> tr("${-gap} below you · adaptive", "${-gap} sous toi · adaptatif")

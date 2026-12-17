@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.notchess.core.coach.Rating
+import app.notchess.core.course.PracticeSet
+import app.notchess.core.course.PracticeSets
 import app.notchess.core.puzzle.Puzzle
 import app.notchess.core.puzzle.PuzzleLibrary
 import kotlinx.coroutines.sync.Mutex
@@ -57,6 +59,15 @@ class PuzzleRepository(
     suspend fun next(theme: String? = null): Puzzle? {
         val pack = library() ?: return null
         return pack.pick(rating.nextOpponent, exclude = seen.toHashSet(), theme = theme, random = random)
+    }
+
+    /**
+     * A puzzle for a practice or review set: [set]'s themes, around the player's next
+     * level kept in the set's band, not seen recently nor in [exclude].
+     */
+    suspend fun nextFor(set: PracticeSet, exclude: Set<String> = emptySet()): Puzzle? {
+        val pack = library() ?: return null
+        return PracticeSets.pick(pack, set, set.target(rating.nextOpponent), exclude + seen, random)
     }
 
     /** Records a rated result (1 solved, 0 failed) and returns the rating change. */

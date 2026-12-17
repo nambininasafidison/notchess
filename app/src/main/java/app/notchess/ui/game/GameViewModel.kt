@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import app.notchess.core.Move
 import app.notchess.core.Side
 import app.notchess.core.audio.Sound
+import app.notchess.core.course.Curriculum
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.play.GameConfig
 import app.notchess.core.play.GameSession
@@ -29,6 +30,8 @@ import kotlinx.coroutines.launch
  * A game against Stockfish: connects the coach's [GameSession] to the screen and the
  * profile (game saving, reviews, Elo). Resumes the game in progress if there is one.
  * Every move of either side makes its board sound; a win plays the success chime.
+ * With a [boss], the game is that boss's challenge: its strength, White for the player,
+ * nothing saved to resume; a win completes the boss stage.
  */
 class GameViewModel(
     private val engines: EngineFactory,
@@ -36,7 +39,16 @@ class GameViewModel(
     private val sounds: SoundPlayer = SoundPlayer.SILENT,
     /** Where finished games are saved for their report; null to keep none. */
     private val history: GameHistoryRepository? = null,
+    boss: BossChallenge? = null,
 ) : ViewModel() {
+    /** The boss being challenged, null for a normal game. */
+    var boss by mutableStateOf(boss)
+        private set
+
+    /** The boss was beaten in this game. */
+    var bossBeaten by mutableStateOf(false)
+        private set
+
     private var session: GameSession? = null
     private var collector: Job? = null
 
@@ -77,11 +89,19 @@ class GameViewModel(
             recorder.onReview(item)
         }
 
-        override fun onProgress(snapshot: SessionSnapshot) = profiles.saveGame(snapshot)
+        override fun onProgress(snapshot: SessionSnapshot) {
+            if (boss == null) profiles.saveGame(snapshot)
+        }
 
         override fun onFinished(summary: GameSummary) {
             eloChange = profiles.recordGame(summary)
-            profiles.saveGame(null)
+            val challenge = boss
+            if (challenge == null) {
+                profiles.saveGame(null)
+            } else if (summary.playerScore == 1.0) {
+                Curriculum.stage(challenge.stageId)?.let(profiles::completeStage)
+                bossBeaten = true
+            }
             if (summary.playerScore == 1.0) sounds.play(Sound.SUCCESS)
             saveToHistory(summary)
         }
@@ -91,9 +111,14 @@ class GameViewModel(
         open()
     }
 
-    /** When the screen opens: a new game if the previous one is over. */
-    fun ensureGame() {
-        if (state?.phase == Phase.OVER) newGame()
+    /** When the screen opens: a new game if the previous one is over, or another boss (or none) is asked for. */
+    fun ensureGame(boss: BossChallenge? = null) {
+        if (boss != this.boss) {
+            this.boss = boss
+            newGame()
+        } else if (state?.phase == Phase.OVER) {
+            newGame()
+        }
     }
 
     fun newGame() {
@@ -142,12 +167,17 @@ class GameViewModel(
     fun retryEngine() = session?.retryEngine()
 
     private fun open() {
-        val saved = profiles.savedGame
-        val config = saved?.config ?: GameConfig(
-            playerSide = profiles.nextSide(),
-            opponentElo = profiles.profile.rating.nextOpponent,
-            coachEnabled = profiles.coachEnabled,
-        )
+        val challenge = boss
+        // A boss game is never resumed nor saved: the game in progress, if any, waits.
+        val saved = if (challenge == null) profiles.savedGame else null
+        val config = challenge?.let { GameConfig(playerSide = Side.WHITE, opponentElo = it.elo, coachEnabled = profiles.coachEnabled) }
+            ?: saved?.config
+            ?: GameConfig(
+                playerSide = profiles.nextSide(),
+                opponentElo = profiles.profile.rating.nextOpponent,
+                coachEnabled = profiles.coachEnabled,
+            )
+        bossBeaten = false
         playerElo = profiles.profile.elo
         eloChange = null
         reportId = null
@@ -156,7 +186,7 @@ class GameViewModel(
         confirmingResign = false
         orientation = config.playerSide
         val s = GameSession(engines, config, viewModelScope, listener, restore = saved)
-        if (saved == null) profiles.saveGame(s.snapshot())
+        if (saved == null && challenge == null) profiles.saveGame(s.snapshot())
         session = s
         state = s.state.value
         recorder.reset(s.state.value)

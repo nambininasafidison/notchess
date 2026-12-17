@@ -57,22 +57,30 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.notchess.core.Language
+import app.notchess.core.coach.DailyPlan
+import app.notchess.core.coach.DailyTask
+import app.notchess.core.coach.TaskKind
 import app.notchess.core.course.CourseProgress
 import app.notchess.core.course.Curriculum
 import app.notchess.core.course.Stage
 import app.notchess.core.course.StageKind
 import app.notchess.core.course.StageState
 import app.notchess.core.course.World
+import app.notchess.core.course.boss
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ArcadeSurface
 import app.notchess.ui.components.Chip
 import app.notchess.ui.components.ProgressBar
+import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.semanticsLabel
 import app.notchess.ui.i18n.LocalLanguage
@@ -81,31 +89,49 @@ import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 import kotlin.math.sin
 
-/** The main screen: the arcade journey, world after world. */
+/**
+ * The main screen: today's plan, the next stage, and the arcade journey, world after
+ * world. [onStartStage] opens a stage (a boss game for a boss, also one challenged early).
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun JourneyScreen(profile: PlayerProfile) {
+fun JourneyScreen(
+    profile: PlayerProfile,
+    plan: DailyPlan? = null,
+    onStartStage: (Stage) -> Unit = {},
+    onTask: (TaskKind) -> Unit = {},
+) {
     val progress = profile.progress
     val current = progress.currentStage
     var openStage by remember { mutableStateOf<Stage?>(null) }
-    val listState = rememberLazyListState()
     val density = LocalDensity.current
 
-    // Opens the map on the current stage, a little below the world's title.
-    LaunchedEffect(current?.id) {
-        val stage = current ?: return@LaunchedEffect
+    // Opens the map on the current stage, a little below the world's title: from the
+    // start (no scroll while the screen slides in), then on every change of stage.
+    val anchor = remember(current?.id) {
+        val stage = current ?: return@remember 0 to 0
         val world = Curriculum.worldOf(stage)
         val index = Curriculum.worlds.indexOf(world)
         val nodeY = MapTop + NodeSpacing * world.stages.indexOf(stage)
         val offset = with(density) { (nodeY - 150.dp).roundToPx() }
-        if (offset > 0) listState.scrollToItem(2 * index + 1, offset) else listState.scrollToItem(2 * index)
+        if (offset > 0) 2 * index + 1 to offset else 2 * index to 0
+    }
+    val listState = rememberLazyListState(anchor.first, anchor.second)
+    var anchoredOn by remember { mutableStateOf(current?.id) }
+    LaunchedEffect(current?.id) {
+        if (anchoredOn == current?.id) return@LaunchedEffect
+        anchoredOn = current?.id
+        listState.scrollToItem(anchor.first, anchor.second)
     }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // On a short screen, the cards leave more room to the map.
+        val compact = maxHeight < 620.dp
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Header(profile)
+            if (plan != null && plan.tasks.isNotEmpty()) TodayCard(plan, onTask)
             if (current != null) {
-                NextStepCard(current, Curriculum.worldOf(current), onStart = { openStage = current })
+                NextStepCard(current, Curriculum.worldOf(current), compact, onStart = { onStartStage(current) })
             }
             LazyColumn(
                 state = listState,
@@ -113,9 +139,9 @@ fun JourneyScreen(profile: PlayerProfile) {
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 for (world in Curriculum.worlds) {
-                    val dimmed = progress.completedIn(world) == 0 && progress.currentWorld != world
+                    val dimmed = !progress.isOpen(world)
                     stickyHeader(key = "title-${world.number}") {
-                        WorldHeader(world, progress, dimmed)
+                        WorldHeader(world, progress, dimmed, onChallenge = { openStage = world.boss })
                     }
                     item(key = "map-${world.number}") {
                         Box(Modifier.graphicsLayer { alpha = if (dimmed) 0.6f else 1f }) {
@@ -142,6 +168,10 @@ fun JourneyScreen(profile: PlayerProfile) {
             stage = openStage,
             progress = progress,
             onClose = { openStage = null },
+            onStart = { stage ->
+                openStage = null
+                onStartStage(stage)
+            },
         )
     }
 }
@@ -152,10 +182,10 @@ private fun Header(profile: PlayerProfile) {
         Modifier
             .fillMaxWidth()
             .padding(start = 20.dp, end = 20.dp, top = 18.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(formatNumber(profile.elo), style = ArcadeType.Display, color = Arcade.Text)
             Text(
                 when {
@@ -190,11 +220,11 @@ private fun Header(profile: PlayerProfile) {
 }
 
 @Composable
-private fun NextStepCard(stage: Stage, world: World, onStart: () -> Unit) {
+private fun NextStepCard(stage: Stage, world: World, compact: Boolean, onStart: () -> Unit) {
     val title = stage.title(LocalLanguage.current)
     ArcadeSurface(
         onClick = onStart,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = if (compact) 12.dp else 16.dp),
         color = Arcade.Cobalt,
         shadow = Arcade.CobaltShadow,
         shape = RoundedCornerShape(22.dp),
@@ -203,22 +233,24 @@ private fun NextStepCard(stage: Stage, world: World, onStart: () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                .padding(start = 18.dp, end = 16.dp, top = if (compact) 12.dp else 16.dp, bottom = if (compact) 12.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr("Your coach · next stage", "Ton coach · prochaine étape"), style = ArcadeType.Label, color = Arcade.CobaltTint)
                 Text(title, style = ArcadeType.Title, color = Arcade.Text)
-                Text(
-                    coachReason(stage, world),
-                    style = ArcadeType.BodySmall,
-                    color = Arcade.CobaltTint,
-                )
+                if (!compact) {
+                    Text(
+                        coachReason(stage, world),
+                        style = ArcadeType.BodySmall,
+                        color = Arcade.CobaltTint,
+                    )
+                }
             }
             Box(
                 Modifier
-                    .size(56.dp)
+                    .size(if (compact) 48.dp else 56.dp)
                     .drawBehind {
                         drawCircle(Arcade.CoralShadow, radius = size.minDimension / 2, center = center + Offset(0f, 5.dp.toPx()))
                         drawCircle(Arcade.Coral, radius = size.minDimension / 2)
@@ -251,22 +283,92 @@ private fun coachReason(stage: Stage, world: World): String = when {
     }
 }
 
+/** Today's plan: a few tasks, each one tap away. */
+@Composable
+private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
+    Row(
+        Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Arcade.Surface)
+            .testTag("today")
+            .semantics { stateDescription = plan.tasks.joinToString(" ") { "${it.kind}:${it.done}/${it.target}" } }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(AppIcons.Calendar, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(18.dp))
+        if (plan.isComplete) {
+            Text(tr("Today: all done!", "Aujourd'hui : tout est fait !"), style = ArcadeType.Label, color = Arcade.GreenLight, modifier = Modifier.weight(1f))
+            Icon(AppIcons.Check, contentDescription = null, tint = Arcade.GreenLight, modifier = Modifier.size(18.dp))
+        } else {
+            // The title gives way to the tasks when there are four of them.
+            if (plan.tasks.size <= 3) {
+                Text(tr("Today", "Aujourd'hui"), style = ArcadeType.Label, color = Arcade.Text, maxLines = 1)
+                Spacer(Modifier.width(2.dp))
+            }
+            for (task in plan.tasks) {
+                TaskPill(task, Modifier.weight(1f), onClick = { onTask(task.kind) })
+            }
+        }
+    }
+}
+
+/** One task of the day: the icon of the tab where it is done, and how far it is. */
+@Composable
+private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
+    val icon = when (task.kind) {
+        TaskKind.STAGE -> AppIcons.Map
+        TaskKind.REVIEWS -> AppIcons.Review
+        TaskKind.PUZZLES -> AppIcons.Target
+        TaskKind.GAME -> AppIcons.Board
+    }
+    val count = "${formatNumber(minOf(task.done, task.target))}/${formatNumber(task.target)}"
+    val description = when (task.kind) {
+        TaskKind.STAGE -> tr("Journey stages: $count", "Étapes du parcours : $count")
+        TaskKind.REVIEWS -> tr("Mistakes to review: $count", "Erreurs à revoir : $count")
+        TaskKind.PUZZLES -> tr("Puzzles: $count", "Puzzles : $count")
+        TaskKind.GAME -> tr("Rated games: $count", "Parties classées : $count")
+    }
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .height(34.dp)
+            .clip(shape)
+            .background(if (task.isDone) Arcade.Surface else Arcade.Surface2)
+            .border(1.dp, if (task.isDone) Arcade.Green.copy(alpha = 0.6f) else Arcade.Line, shape)
+            .clickable(onClick = onClick)
+            .semanticsLabel(description)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(
+            if (task.isDone) AppIcons.Check else icon,
+            contentDescription = null,
+            tint = if (task.isDone) Arcade.GreenLight else Arcade.CobaltLight,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(count, style = ArcadeType.Label, color = if (task.isDone) Arcade.GreenLight else Arcade.Text, maxLines = 1)
+    }
+}
+
 private val NodeSpacing = 92.dp
 private val MapTop = 46.dp
 
 @Composable
-private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean) {
+private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean, onChallenge: () -> Unit) {
     val done = progress.completedIn(world)
     Column(
         Modifier
             .fillMaxWidth()
             .background(Arcade.Background)
-            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp)
-            .graphicsLayer { alpha = if (dimmed) 0.6f else 1f },
+            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().graphicsLayer { alpha = if (dimmed) 0.6f else 1f },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -276,7 +378,26 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean)
             }
             Text("$done / ${world.stages.size}", style = ArcadeType.Caption, color = Arcade.Muted)
         }
-        ProgressBar(done.toFloat() / world.stages.size)
+        ProgressBar(done.toFloat() / world.stages.size, Modifier.graphicsLayer { alpha = if (dimmed) 0.6f else 1f })
+        if (progress.canChallengeEarly(world)) {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Arcade.CobaltDeep)
+                    .clickable(onClick = onChallenge)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(AppIcons.Crown, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(16.dp))
+                Text(
+                    tr("Skip ahead: challenge the boss", "Prends de l'avance : défie le boss"),
+                    style = ArcadeType.Label,
+                    color = Arcade.CobaltTint,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -296,6 +417,7 @@ private fun StageMap(world: World, progress: CourseProgress, onStage: (Stage) ->
         fun centerY(i: Int): Dp = MapTop + NodeSpacing * i
 
         val states = stages.map { progress.stateOf(it) }
+        val pick = progress.currentStage
 
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 10.dp.toPx()
@@ -326,19 +448,21 @@ private fun StageMap(world: World, progress: CourseProgress, onStage: (Stage) ->
 
         stages.forEachIndexed { i, stage ->
             val state = states[i]
-            val size = nodeSize(stage, state)
+            val picked = state == StageState.CURRENT && stage == pick
+            val size = nodeSize(stage, picked)
             val cx = centerX(i)
             val cy = centerY(i)
             StageNode(
                 stage = stage,
                 state = state,
+                picked = picked,
                 index = i,
                 modifier = Modifier.offset(x = cx - size / 2, y = cy - size / 2),
                 onClick = { onStage(stage) },
             )
             val onRight = cx < width / 2
             when {
-                state == StageState.CURRENT -> CurrentBubble(
+                picked -> CurrentBubble(
                     stage = stage,
                     index = i,
                     modifier = Modifier
@@ -366,9 +490,9 @@ private fun StageMap(world: World, progress: CourseProgress, onStage: (Stage) ->
     }
 }
 
-private fun nodeSize(stage: Stage, state: StageState): Dp = when {
+private fun nodeSize(stage: Stage, picked: Boolean): Dp = when {
     stage.kind == StageKind.BOSS -> 80.dp
-    state == StageState.CURRENT -> 76.dp
+    picked -> 76.dp
     else -> 60.dp
 }
 
@@ -387,20 +511,24 @@ fun kindLabel(kind: StageKind, language: Language): String = when (kind) {
 }
 
 @Composable
-private fun StageNode(stage: Stage, state: StageState, index: Int, modifier: Modifier, onClick: () -> Unit) {
-    val size = nodeSize(stage, state)
+private fun StageNode(stage: Stage, state: StageState, picked: Boolean, index: Int, modifier: Modifier, onClick: () -> Unit) {
+    val size = nodeSize(stage, picked)
     val isBoss = stage.kind == StageKind.BOSS
     val shape = if (isBoss) RoundedCornerShape(26.dp) else CircleShape
     val (face, shadow, ink) = when (state) {
         StageState.DONE -> Triple(Arcade.Cobalt, Arcade.CobaltShadow, Color.White)
-        StageState.CURRENT -> Triple(Arcade.Coral, Arcade.CoralShadow, Arcade.OnCoral)
+        StageState.CURRENT -> if (picked) {
+            Triple(Arcade.Coral, Arcade.CoralShadow, Arcade.OnCoral)
+        } else {
+            Triple(Arcade.CoralNight, Arcade.CoralShadow, Arcade.CoralLight)
+        }
         StageState.LOCKED -> when (stage.kind) {
             StageKind.REVIEW -> Triple(Arcade.CoralNight, Arcade.LockedShadow, Arcade.CoralLight)
             StageKind.BOSS -> Triple(Arcade.Surface2, Arcade.LockedShadow, Arcade.CobaltLight)
             else -> Triple(Arcade.Surface2, Arcade.LockedShadow, Arcade.Faint)
         }
     }
-    val pulse = if (state == StageState.CURRENT) {
+    val pulse = if (picked) {
         val transition = rememberInfiniteTransition(label = "pulse")
         transition.animateFloat(
             initialValue = 0f,
@@ -416,10 +544,14 @@ private fun StageNode(stage: Stage, state: StageState, index: Int, modifier: Mod
     val title = stage.title(language)
     val label = when (state) {
         StageState.DONE -> tr("$kind: $title, done", "$kind : $title, terminée")
-        StageState.CURRENT -> tr("$kind: $title, up next", "$kind : $title, à faire maintenant")
+        StageState.CURRENT -> if (picked) {
+            tr("$kind: $title, up next", "$kind : $title, à faire maintenant")
+        } else {
+            tr("$kind: $title, open", "$kind : $title, ouverte")
+        }
         StageState.LOCKED -> tr("$kind: $title, locked", "$kind : $title, verrouillée")
     }
-    val depth = if (state == StageState.CURRENT || isBoss) 7.dp else 6.dp
+    val depth = if (picked || isBoss) 7.dp else 6.dp
     Box(modifier.size(width = size, height = size + depth)) {
         if (pulse >= 0f) {
             Canvas(Modifier.size(size)) {
@@ -437,7 +569,11 @@ private fun StageNode(stage: Stage, state: StageState, index: Int, modifier: Mod
             shadow = shadow,
             shape = shape,
             depth = depth,
-            border = if (state == StageState.LOCKED && stage.kind == StageKind.REVIEW) Arcade.Coral else null,
+            border = when {
+                state == StageState.LOCKED && stage.kind == StageKind.REVIEW -> Arcade.Coral
+                state == StageState.CURRENT && !picked -> Arcade.Coral
+                else -> null
+            },
             contentDescription = label,
         ) {
             Box(Modifier.size(size), contentAlignment = Alignment.Center) {
@@ -446,7 +582,7 @@ private fun StageNode(stage: Stage, state: StageState, index: Int, modifier: Mod
                     icon,
                     contentDescription = null,
                     tint = ink,
-                    modifier = Modifier.size(if (state == StageState.CURRENT || isBoss) 32.dp else 26.dp),
+                    modifier = Modifier.size(if (picked || isBoss) 32.dp else 26.dp),
                 )
             }
         }
@@ -500,7 +636,7 @@ private fun SideLabel(title: String, subtitle: String, color: Color, alignEnd: B
 
 /** Details of a stage, at the bottom of the screen. */
 @Composable
-private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> Unit) {
+private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> Unit, onStart: (Stage) -> Unit) {
     var shown by remember { mutableStateOf<Stage?>(null) }
     if (stage != null) shown = stage
     Box(Modifier.fillMaxSize()) {
@@ -522,9 +658,12 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
             val world = Curriculum.worldOf(s)
             val index = world.stages.indexOf(s)
             val state = progress.stateOf(s)
+            val early = s.kind == StageKind.BOSS && state == StageState.LOCKED && progress.canChallengeEarly(world)
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .testTag("stage-sheet")
+                    .semantics { stateDescription = "${s.id}:$state${if (early) ":early" else ""}" }
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .background(Arcade.Surface)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
@@ -581,58 +720,67 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                         )
                         StageKind.BOSS -> {
                             val elo = formatNumber(world.bossElo)
-                            tr(
-                                "A real game against Stockfish $elo. Win to move on to the next world.",
-                                "Une vraie partie contre Stockfish $elo. Gagne pour passer au monde suivant.",
-                            )
+                            if (early) {
+                                tr(
+                                    "Skip ahead: beat Stockfish $elo to open world ${world.number} now.",
+                                    "Prends de l'avance : bats Stockfish $elo pour ouvrir le monde ${world.number} tout de suite.",
+                                )
+                            } else {
+                                tr(
+                                    "A real game against Stockfish $elo. Win to move on to the next world.",
+                                    "Une vraie partie contre Stockfish $elo. Gagne pour passer au monde suivant.",
+                                )
+                            }
                         }
                     },
                     style = ArcadeType.Body,
                     color = Arcade.TextSoft,
                 )
-                when (state) {
-                    StageState.LOCKED -> {
-                        val next = progress.currentStage
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Arcade.Surface2)
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(AppIcons.Lock, contentDescription = null, tint = Arcade.Faint, modifier = Modifier.size(20.dp))
-                            Text(
-                                if (next != null) {
-                                    val nextTitle = next.title(LocalLanguage.current)
-                                    tr("Opens after “$nextTitle”.", "S'ouvre après « $nextTitle ».")
-                                } else {
-                                    tr("Locked", "Verrouillée")
-                                },
-                                style = ArcadeType.BodySmall,
-                                color = Arcade.Muted,
-                            )
-                        }
-                    }
-                    else -> {
-                        ArcadeButton(
-                            text = tr("Coming soon", "Bientôt disponible"),
-                            onClick = {},
-                            enabled = false,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                if (state == StageState.LOCKED && !early) {
+                    val all = Curriculum.allStages
+                    val blocker = all.subList(0, all.indexOf(s)).lastOrNull { it.id !in progress.completed }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Arcade.Surface2)
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(AppIcons.Lock, contentDescription = null, tint = Arcade.Faint, modifier = Modifier.size(20.dp))
                         Text(
-                            tr(
-                                "On-board lessons are coming in the next version of the app.",
-                                "Les leçons sur l'échiquier arrivent dans la prochaine version de l'app.",
-                            ),
-                            style = ArcadeType.Caption,
-                            color = Arcade.Faint,
-                            textAlign = TextAlign.Center,
+                            if (blocker != null) {
+                                val blockerTitle = blocker.title(LocalLanguage.current)
+                                tr("Opens after “$blockerTitle”.", "S'ouvre après « $blockerTitle ».")
+                            } else {
+                                tr("Locked", "Verrouillée")
+                            },
+                            style = ArcadeType.BodySmall,
+                            color = Arcade.Muted,
+                        )
+                    }
+                    if (progress.canChallengeEarly(world)) {
+                        QuietButton(
+                            tr("Skip ahead: challenge the boss", "Prends de l'avance : défie le boss"),
+                            onClick = { onStart(world.boss) },
+                            icon = AppIcons.Crown,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                } else {
+                    ArcadeButton(
+                        text = when {
+                            state == StageState.DONE -> tr("Replay", "Rejouer")
+                            s.kind == StageKind.LESSON -> tr("Start the lesson", "Commencer la leçon")
+                            s.kind == StageKind.PRACTICE -> tr("Start", "Commencer")
+                            s.kind == StageKind.REVIEW -> tr("Review", "Réviser")
+                            else -> tr("Challenge the boss", "Défier le boss")
+                        },
+                        onClick = { onStart(s) },
+                        icon = if (state == StageState.DONE) AppIcons.Restart else AppIcons.Play,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 Spacer(Modifier.height(0.dp))
             }
