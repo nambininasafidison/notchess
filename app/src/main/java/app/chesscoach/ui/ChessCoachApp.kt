@@ -23,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,8 +33,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.chesscoach.data.AppServices
 import app.chesscoach.ui.coach.CoachScreen
 import app.chesscoach.ui.components.AppIcons
+import app.chesscoach.ui.game.GameScreen
 import app.chesscoach.ui.parcours.ParcoursScreen
 import app.chesscoach.ui.play.FreeBoardScreen
 import app.chesscoach.ui.play.PlayScreen
@@ -50,15 +51,19 @@ enum class Tab(val label: String, val icon: ImageVector) {
     COACH("Coach", AppIcons.Trend),
 }
 
-/** Racine de l'app : quatre onglets, et l'échiquier en plein écran par-dessus. */
-@Composable
-fun ChessCoachApp() {
-    var tab by rememberSaveable { mutableStateOf(Tab.PARCOURS) }
-    var boardOpen by rememberSaveable { mutableStateOf(false) }
-    val profile = remember { PlayerProfile() }
+/** Écran plein écran posé par-dessus les onglets. */
+enum class Overlay { NONE, FREE_BOARD, GAME }
 
-    PlatformBackHandler(enabled = boardOpen) { boardOpen = false }
-    PlatformBackHandler(enabled = !boardOpen && tab != Tab.PARCOURS) { tab = Tab.PARCOURS }
+/** Racine de l'app : quatre onglets, et l'échiquier ou la partie en plein écran par-dessus. */
+@Composable
+fun ChessCoachApp(services: AppServices) {
+    var tab by rememberSaveable { mutableStateOf(Tab.PARCOURS) }
+    var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    val profiles = services.profiles
+    val profile = profiles.profile
+
+    PlatformBackHandler(enabled = overlay != Overlay.NONE) { overlay = Overlay.NONE }
+    PlatformBackHandler(enabled = overlay == Overlay.NONE && tab != Tab.PARCOURS) { tab = Tab.PARCOURS }
 
     Box(
         Modifier
@@ -66,25 +71,31 @@ fun ChessCoachApp() {
             .background(Arcade.Background),
     ) {
         AnimatedContent(
-            targetState = boardOpen,
+            targetState = overlay,
             transitionSpec = {
-                if (targetState) {
+                if (targetState != Overlay.NONE) {
                     (slideInHorizontally { it / 3 } + fadeIn()) togetherWith fadeOut()
                 } else {
                     fadeIn() togetherWith (slideOutHorizontally { it / 3 } + fadeOut())
                 }
             },
             label = "screen",
-        ) { open ->
-            if (open) {
-                FreeBoardScreen(onBack = { boardOpen = false })
-            } else {
-                Column(Modifier.fillMaxSize()) {
+        ) { shown ->
+            when (shown) {
+                Overlay.FREE_BOARD -> FreeBoardScreen(onBack = { overlay = Overlay.NONE })
+                Overlay.GAME -> GameScreen(services, onBack = { overlay = Overlay.NONE })
+                Overlay.NONE -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
                             Tab.PARCOURS -> ParcoursScreen(profile)
-                            Tab.JOUER -> PlayScreen(profile, onOpenFreeBoard = { boardOpen = true })
-                            Tab.REVISIONS -> RevisionsScreen(onPlay = { tab = Tab.JOUER })
+                            Tab.JOUER -> PlayScreen(
+                                profile = profile,
+                                savedGame = profiles.savedGame,
+                                nextSide = profiles.nextSide(),
+                                onPlay = { overlay = Overlay.GAME },
+                                onOpenFreeBoard = { overlay = Overlay.FREE_BOARD },
+                            )
+                            Tab.REVISIONS -> RevisionsScreen(profile.reviews, onPlay = { tab = Tab.JOUER })
                             Tab.COACH -> CoachScreen(profile, onOpenParcours = { tab = Tab.PARCOURS })
                         }
                     }

@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import app.chesscoach.platform.AndroidServices
 import app.chesscoach.ui.ChessCoachApp
 import app.chesscoach.ui.theme.ChessCoachTheme
 
@@ -16,9 +17,10 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        val services = AndroidServices.get(applicationContext)
         setContent {
             ChessCoachTheme {
-                ChessCoachApp()
+                ChessCoachApp(services)
             }
         }
     }

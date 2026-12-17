@@ -48,6 +48,8 @@ object WinChances {
 
 /** Qualité d'un coup, de la meilleure à la pire. */
 enum class MoveQuality(val label: String, val symbol: String) {
+    /** Sacrifice approuvé par Stockfish (voir [Brilliance]). */
+    BRILLIANT("Coup brillant", "!!"),
     BEST("Meilleur coup", "★"),
     EXCELLENT("Excellent", "!"),
     GOOD("Bon coup", "✓"),

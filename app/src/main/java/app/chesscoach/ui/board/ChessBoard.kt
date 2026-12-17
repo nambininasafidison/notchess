@@ -236,9 +236,11 @@ fun ChessBoard(
             // Cases et surlignages.
             for (square in 0 until 64) {
                 val o = origin(square)
-                var color = if (Squares.isLight(square)) Arcade.BoardLight else Arcade.BoardDark
+                val light = Squares.isLight(square)
+                var color = if (light) Arcade.BoardLight else Arcade.BoardDark
                 if (lastMove != null && (square == lastMove.from || square == lastMove.to)) {
-                    color = lerp(color, Arcade.LastMove, 0.42f)
+                    // Sur une case bleue, un mélange léger tirerait vers le gris : on appuie plus.
+                    color = lerp(color, Arcade.LastMove, if (light) 0.42f else 0.62f)
                 }
                 tints.filter { it.square == square }.forEach { color = lerp(color, it.color, it.amount) }
                 if (square == selected) color = lerp(color, Arcade.Coral, 0.6f)

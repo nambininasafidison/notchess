@@ -54,9 +54,14 @@ fun CoachScreen(profile: PlayerProfile, onOpenParcours: () -> Unit) {
             }
             Text(
                 if (profile.isProvisional) {
-                    "${PlayerProfile.PROVISIONAL_GAMES - profile.gamesPlayed} parties contre Stockfish pour fixer ton vrai niveau."
+                    val left = PlayerProfile.PROVISIONAL_GAMES - profile.ratedGames
+                    if (left == 1) {
+                        "Encore 1 partie classée contre Stockfish pour fixer ton vrai niveau."
+                    } else {
+                        "Encore $left parties classées contre Stockfish pour fixer ton vrai niveau."
+                    }
                 } else {
-                    "Mis à jour après chaque partie."
+                    "Mis à jour après chaque partie classée (sans indice ni coup rejoué)."
                 },
                 style = ArcadeType.BodySmall,
                 color = Arcade.Muted,
@@ -65,7 +70,8 @@ fun CoachScreen(profile: PlayerProfile, onOpenParcours: () -> Unit) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Stat("Parties", formatNumber(profile.gamesPlayed), Arcade.Text, Modifier.weight(1f))
-            Stat("Précision", "—", Arcade.GreenLight, Modifier.weight(1f))
+            val accuracy = profile.averageAccuracy?.let { "${kotlin.math.round(it).toInt()}\u00A0%" } ?: "—"
+            Stat("Précision", accuracy, Arcade.GreenLight, Modifier.weight(1f))
             Stat("À réviser", formatNumber(profile.reviewsDue), Arcade.CoralLight, Modifier.weight(1f))
         }
 

@@ -78,9 +78,16 @@ class CoachTest {
         val strong = EngineSettings.forElo(1800)
         assertEquals(true, strong.limitStrength)
         assertEquals(1800, strong.uciElo)
-        assertTrue("setoption name UCI_Elo value 1800" in strong.uciOptions())
+        assertEquals("1800", strong.options()["UCI_Elo"])
+        assertEquals("true", strong.options()["UCI_LimitStrength"])
+        assertEquals("go depth 1 movetime 300", EngineSettings.forElo(200).limits().goCommand())
         assertEquals(1259, AdaptiveOpponent.targetElo(1184))
-        assertEquals(EngineSettings.STOCKFISH_MAX_ELO, EngineSettings.forElo(5000).targetElo)
+        assertEquals(true, EngineSettings.forElo(EngineSettings.STOCKFISH_MAX_ELO).limitStrength)
+        val full = EngineSettings.forElo(3275)
+        assertEquals(false, full.limitStrength)
+        assertEquals(null, full.uciElo)
+        assertEquals("false", full.options()["UCI_LimitStrength"])
+        assertEquals("go movetime 1500", full.limits().goCommand())
     }
 
     @Test

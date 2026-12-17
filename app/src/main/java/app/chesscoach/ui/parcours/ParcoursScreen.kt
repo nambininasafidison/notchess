@@ -152,7 +152,11 @@ private fun Header(profile: PlayerProfile) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(formatNumber(profile.elo), style = ArcadeType.Display, color = Arcade.Text)
             Text(
-                if (profile.isProvisional) "Elo provisoire · joue ta première partie" else "Elo",
+                when {
+                    profile.gamesPlayed == 0 -> "Elo provisoire · joue ta première partie"
+                    profile.isProvisional -> "Elo provisoire · encore ${PlayerProfile.PROVISIONAL_GAMES - profile.ratedGames} parties classées"
+                    else -> "Elo · ${profile.gamesPlayed} parties"
+                },
                 style = ArcadeType.Caption,
                 color = Arcade.Muted,
             )

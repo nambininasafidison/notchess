@@ -22,7 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.chesscoach.core.Position
+import app.chesscoach.core.Side
 import app.chesscoach.core.coach.AdaptiveOpponent
+import app.chesscoach.core.coach.EngineSettings
+import app.chesscoach.core.play.SessionSnapshot
 import app.chesscoach.ui.PlayerProfile
 import app.chesscoach.ui.board.ChessBoard
 import app.chesscoach.ui.components.AppIcons
@@ -36,7 +39,13 @@ import app.chesscoach.ui.theme.ArcadeType
 
 /** Onglet « Jouer » : choisir son adversaire. */
 @Composable
-fun PlayScreen(profile: PlayerProfile, onOpenFreeBoard: () -> Unit) {
+fun PlayScreen(
+    profile: PlayerProfile,
+    savedGame: SessionSnapshot?,
+    nextSide: Side,
+    onPlay: () -> Unit,
+    onOpenFreeBoard: () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -50,7 +59,7 @@ fun PlayScreen(profile: PlayerProfile, onOpenFreeBoard: () -> Unit) {
             Text("De vraies parties, à ton rythme.", style = ArcadeType.BodySmall, color = Arcade.Muted)
         }
 
-        StockfishCard(profile)
+        StockfishCard(profile, savedGame, nextSide, onPlay)
 
         Panel {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -95,8 +104,9 @@ fun PlayScreen(profile: PlayerProfile, onOpenFreeBoard: () -> Unit) {
 }
 
 @Composable
-private fun StockfishCard(profile: PlayerProfile) {
-    val target = AdaptiveOpponent.targetElo(profile.elo)
+private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, nextSide: Side, onPlay: () -> Unit) {
+    val opponent = savedGame?.config?.opponentElo ?: AdaptiveOpponent.targetElo(profile.elo)
+    val side = savedGame?.config?.playerSide ?: nextSide
     ArcadeSurface(
         onClick = null,
         color = Arcade.Cobalt,
@@ -126,14 +136,30 @@ private fun StockfishCard(profile: PlayerProfile) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Toi ${formatNumber(profile.elo)}", color = Arcade.CobaltShadow, contentColor = Arcade.Text)
-                Chip("Stockfish ${formatNumber(target)}", color = Arcade.CobaltShadow, contentColor = Arcade.Text, dot = Arcade.GreenLight)
+                val strength = if (EngineSettings.isFullStrength(opponent)) "max" else formatNumber(opponent)
+                Chip("Stockfish $strength", color = Arcade.CobaltShadow, contentColor = Arcade.Text, dot = Arcade.GreenLight)
+                Chip(
+                    if (side == Side.WHITE) "Blancs" else "Noirs",
+                    color = Arcade.CobaltShadow,
+                    contentColor = Arcade.Text,
+                    dot = if (side == Side.WHITE) Arcade.Text else Arcade.Ink,
+                )
             }
             Text(
-                "Après chaque coup, le coach te montre sur l'échiquier ce qui était mieux. Tes erreurs deviennent des révisions.",
+                if (savedGame != null) {
+                    "Ta partie t'attend, au coup ${savedGame.moves.size / 2 + 1}. Le coach reprend là où tu t'es arrêté."
+                } else {
+                    "Après chaque coup, le coach te montre sur l'échiquier ce qui était mieux. Tes erreurs deviennent des révisions."
+                },
                 style = ArcadeType.BodySmall,
                 color = Arcade.CobaltTint,
             )
-            ArcadeButton("Bientôt disponible", onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(
+                if (savedGame != null) "Reprendre la partie" else "Jouer",
+                onClick = onPlay,
+                icon = AppIcons.Play,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

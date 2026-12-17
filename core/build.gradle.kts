@@ -16,13 +16,19 @@ kotlin {
 }
 
 dependencies {
+    api(libs.kotlinx.coroutines.core)
     testImplementation(kotlin("test-junit"))
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit)
 }
 
 tasks.test {
+    // Tests d'intégration avec un vrai Stockfish (voir tools/build-stockfish.sh --host).
+    // Sans binaire, ils sont ignorés.
+    val stockfishDir = rootProject.layout.projectDirectory.dir("build/stockfish-host")
+    systemProperty("stockfish.dir", stockfishDir.asFile.absolutePath)
     testLogging {
-        events("failed")
+        events("skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
