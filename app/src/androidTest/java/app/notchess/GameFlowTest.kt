@@ -9,10 +9,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -32,10 +32,11 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * A real game against Stockfish, played by touch: move, engine reply, coach feedback,
- * resignation, summary, then the review. Then puzzles from the real pack: a wrong
- * move, the solution found, the next puzzle. Screenshots go to the app's external
- * folder (CI collects them).
+ * First launch in English (the default): the welcome, a level picked, then a real game
+ * against Stockfish played by touch: move, engine reply, coach feedback, resignation,
+ * summary, then the review. Then, in French, puzzles from the real pack: a wrong move,
+ * the solution found, the next puzzle. Screenshots go to the app's external folder
+ * (CI collects them).
  */
 @RunWith(AndroidJUnit4::class)
 class GameFlowTest {
@@ -49,12 +50,16 @@ class GameFlowTest {
         context.getSharedPreferences("notchess", Context.MODE_PRIVATE).edit().clear().commit()
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
+            shot("00-welcome")
+            press("Let's go")
+            shot("00-level")
+            press("I know the rules")
+            compose.waitForIdle()
             shot("01-journey")
 
-            compose.onNodeWithText("Jouer").performClick()
-            compose.waitForIdle()
+            tab("Play")
             shot("02-play")
-            press("Jouer")
+            press("Play")
 
             waitPhase("PLAYER_TURN:0")
             shot("03-game")
@@ -73,31 +78,31 @@ class GameFlowTest {
             waitPhase("PLAYER_TURN:4")
             shot("06-next")
 
-            press("Abandon")
+            press("Resign")
             shot("07-resign")
-            press("Abandonner")
+            press("Yes, resign")
             waitPhase("OVER")
             shot("08-summary")
-            assertTrue(exists("Défaite"))
+            assertTrue(exists("Defeat"))
 
-            press("Retour")
-            compose.onNodeWithText("Révisions").performClick()
-            compose.waitForIdle()
+            press("Back")
+            tab("Reviews")
             shot("09-reviews")
-            compose.onNodeWithText("Coach").performClick()
-            compose.waitForIdle()
+            tab("Coach")
             shot("10-coach")
         }
     }
 
     @Test
     fun solvePuzzlesFromThePack() {
-        context.getSharedPreferences("notchess", Context.MODE_PRIVATE).edit().clear().commit()
+        // A returning French player.
+        context.getSharedPreferences("notchess", Context.MODE_PRIVATE).edit().clear()
+            .putString("onboarded", "yes").putString("language", "fr").commit()
         val pack = context.assets.open("puzzles/puzzles.csv").bufferedReader().useLines { PuzzleLibrary.parse(it) }
         assertTrue("the puzzle pack is in the APK", pack.size > 10_000)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
-            compose.onNodeWithText("Tactiques").performClick()
+            tab("Tactiques")
             var solved = 0
             var wrongShown = false
             repeat(6) { attempt ->
@@ -162,6 +167,12 @@ class GameFlowTest {
         compose.waitForIdle()
     }
 
+    /** Opens a tab of the bottom bar. */
+    private fun tab(label: String) {
+        compose.onNode(hasText(label) and isSelectable()).performClick()
+        compose.waitForIdle()
+    }
+
     private fun exists(text: String) = runCatching { compose.onNodeWithText(text).assertExists() }.isSuccess
 
     private fun phase(): String = runCatching {
@@ -184,14 +195,14 @@ class GameFlowTest {
     }
 
     private fun continueAfterFeedback(phase: String) {
-        if (phase.startsWith("FEEDBACK") && exists("Continuer")) {
-            press("Continuer")
+        if (phase.startsWith("FEEDBACK") && exists("Continue")) {
+            press("Continue")
         }
     }
 
     /** Taps a square (White at the bottom, unless [flipped]). */
     private fun tap(square: String, flipped: Boolean = false) {
-        val board = compose.onNodeWithContentDescription("Échiquier")
+        val board = compose.onNode(hasContentDescription("Chessboard") or hasContentDescription("Échiquier"))
         val size = board.fetchSemanticsNode().size
         val sq = size.width / 8f
         val file = square[0] - 'a'

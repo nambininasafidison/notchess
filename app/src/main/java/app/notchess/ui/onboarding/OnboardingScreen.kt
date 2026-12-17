@@ -103,12 +103,17 @@ private fun Welcome(settings: SettingsRepository, onNext: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Spacer(Modifier.height(24.dp))
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+        ) {
         RisingKing(Modifier.size(132.dp))
         Text("Notchess", style = ArcadeType.Display, color = Arcade.Text)
         Text(
@@ -138,7 +143,8 @@ private fun Welcome(settings: SettingsRepository, onNext: () -> Unit) {
                 )
             }
         }
-        Spacer(Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(16.dp))
         ArcadeButton(tr("Let's go", "C'est parti"), onClick = onNext, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
     }
 }
