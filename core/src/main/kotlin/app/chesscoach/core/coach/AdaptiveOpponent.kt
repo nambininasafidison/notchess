@@ -6,13 +6,13 @@ import kotlin.math.exp
 import kotlin.random.Random
 
 /**
- * Réglages du moteur pour une force donnée.
+ * Engine settings for a given strength.
  *
- * Au-delà de 3190 Elo, plus de limite : c'est Stockfish à pleine puissance.
- * Au-dessus de 1320 Elo, Stockfish sait se limiter lui-même (UCI_LimitStrength / UCI_Elo).
- * En dessous, on réduit la profondeur et on tire au sort parmi plusieurs coups (MultiPV),
- * en favorisant les meilleurs : le moteur fait alors des fautes humaines, y compris
- * laisser une pièce en prise aux plus bas niveaux.
+ * Above 3190 Elo there is no limit: Stockfish plays at full strength.
+ * From 1320 Elo, Stockfish can limit itself (UCI_LimitStrength / UCI_Elo).
+ * Below that, we reduce the depth and pick at random among several moves (MultiPV),
+ * favoring the best ones: the engine then makes human-like mistakes, including
+ * leaving a piece hanging at the lowest levels.
  */
 data class EngineSettings(
     val targetElo: Int,
@@ -21,10 +21,10 @@ data class EngineSettings(
     val depth: Int?,
     val moveTimeMs: Int,
     val multiPv: Int,
-    /** Tolérance du tirage en centipions : 0 = toujours le meilleur coup. */
+    /** Sampling tolerance in centipawns: 0 = always the best move. */
     val samplingTemperatureCp: Double,
 ) {
-    /** Options UCI à régler pendant la recherche de l'adversaire. */
+    /** UCI options to set during the opponent's search. */
     fun options(): Map<String, String> = buildMap {
         put("Skill Level", "20")
         put("UCI_LimitStrength", limitStrength.toString())
@@ -32,14 +32,14 @@ data class EngineSettings(
         put("MultiPV", multiPv.toString())
     }
 
-    /** Limites de la recherche de l'adversaire. */
+    /** Limits of the opponent's search. */
     fun limits(): SearchLimits = SearchLimits(depth = depth, moveTimeMs = moveTimeMs)
 
     companion object {
         const val STOCKFISH_MIN_ELO = 1320
         const val STOCKFISH_MAX_ELO = 3190
 
-        /** Vrai si cette force dépasse ce que Stockfish sait simuler : il joue alors sans limite. */
+        /** True if this strength exceeds what Stockfish can emulate: it then plays without limit. */
         fun isFullStrength(elo: Int): Boolean = elo > STOCKFISH_MAX_ELO
 
         fun forElo(elo: Int): EngineSettings {
@@ -66,8 +66,8 @@ data class EngineSettings(
                     samplingTemperatureCp = 0.0,
                 )
             }
-            // 200 Elo → profondeur 1, 10 coups candidats, tirage très large ;
-            // 1320 Elo → profondeur 8, 4 candidats, tirage serré.
+            // 200 Elo → depth 1, 10 candidate moves, very wide sampling;
+            // 1320 Elo → depth 8, 4 candidates, tight sampling.
             val t = (target - 200) / (STOCKFISH_MIN_ELO - 200).toDouble()
             return EngineSettings(
                 targetElo = target,
@@ -80,7 +80,7 @@ data class EngineSettings(
             )
         }
 
-        /** Options pour l'analyse du coach : pleine force, [multiPv] variantes. */
+        /** Options for the coach's analysis: full strength, [multiPv] lines. */
         fun analysis(multiPv: Int = 1): Map<String, String> = mapOf(
             "Skill Level" to "20",
             "UCI_LimitStrength" to "false",
@@ -89,23 +89,23 @@ data class EngineSettings(
     }
 }
 
-/** Un coup candidat proposé par le moteur, avec son évaluation (point de vue du camp au trait). */
+/** A candidate move proposed by the engine, with its evaluation (from the side to move). */
 data class Candidate(val move: Move, val score: Score)
 
-/** L'adversaire adaptatif : toujours un peu plus fort que le joueur, pour le tirer vers le haut. */
+/** The adaptive opponent: always a little stronger than the player, to pull them up. */
 object AdaptiveOpponent {
-    /** Écart visé au-dessus du classement du joueur. */
+    /** Target gap above the player's rating. */
     const val STRETCH = 75
 
-    /** Ce que chaque victoire d'affilée ajoute à l'écart. */
+    /** What each consecutive win adds to the gap. */
     const val STREAK_STEP = 100
 
-    /** Nombre de victoires d'affilée prises en compte (écart maximal : +575). */
+    /** Number of consecutive wins taken into account (maximum gap: +575). */
     const val MAX_STREAK_STEPS = 5
 
     /**
-     * Elo de l'adversaire : un cran au-dessus du joueur, et un cran de plus à chaque
-     * victoire classée d'affilée, pour que le joueur grimpe aussi vite que son jeu.
+     * Opponent Elo: one notch above the player, plus one more notch for each consecutive
+     * rated win, so the player climbs as fast as their play allows.
      */
     fun targetElo(playerElo: Int, winStreak: Int = 0): Int =
         (playerElo + STRETCH + STREAK_STEP * winStreak.coerceIn(0, MAX_STREAK_STEPS)).coerceAtLeast(200)
@@ -114,8 +114,8 @@ object AdaptiveOpponent {
         EngineSettings.forElo(targetElo(playerElo, winStreak))
 
     /**
-     * Choisit un coup parmi les candidats MultiPV : le meilleur le plus souvent, un
-     * coup plus faible parfois, d'autant plus que la température est haute.
+     * Picks a move among the MultiPV candidates: usually the best one, sometimes a
+     * weaker one, more often the higher the temperature.
      */
     fun pick(candidates: List<Candidate>, settings: EngineSettings, random: Random = Random.Default): Move? {
         if (candidates.isEmpty()) return null

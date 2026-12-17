@@ -41,73 +41,73 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.random.Random
 
-/** Réglages d'une partie contre le moteur. */
+/** Settings of a game against the engine. */
 data class GameConfig(
     val playerSide: Side,
     val opponentElo: Int,
     val coachEnabled: Boolean = true,
-    /** Position de départ, null pour la position initiale. */
+    /** Starting position, null for the standard initial position. */
     val startFen: String? = null,
 )
 
-/** Ce qui se passe en ce moment dans la partie. */
+/** What is happening in the game right now. */
 enum class Phase {
-    /** Le moteur démarre. */
+    /** The engine is starting. */
     STARTING,
 
-    /** À toi de jouer. */
+    /** The player's turn. */
     PLAYER_TURN,
 
-    /** Le coach analyse ton coup. */
+    /** The coach is analysing the player's move. */
     JUDGING,
 
-    /** Le coach s'arrête sur une erreur : rejouer ou continuer. */
+    /** The coach stops on a mistake: retry or continue. */
     FEEDBACK,
 
-    /** Stockfish réfléchit. */
+    /** Stockfish is thinking. */
     OPPONENT_TURN,
 
-    /** Partie terminée. */
+    /** Game over. */
     OVER,
 
-    /** Le moteur n'a pas pu démarrer ou s'est arrêté. */
+    /** The engine could not start or has stopped. */
     ENGINE_ERROR,
 }
 
-/** Le retour du coach sur ton dernier coup. */
+/** The coach's feedback on the player's last move. */
 data class Feedback(
-    /** Indice du coup jugé dans la liste des coups. */
+    /** Index of the judged move in the move list. */
     val ply: Int,
     val judgement: MoveJudgement,
     val san: String,
     val bestSan: String?,
     val refutationSan: String?,
-    /** Évaluation avant le coup, de ton point de vue. */
+    /** Evaluation before the move, from the player's point of view. */
     val scoreBefore: Score,
     val explanation: List<TextPart>,
-    /** Vrai tant que le coach attend « Rejouer le coup » ou « Continuer ». */
+    /** True while the coach waits for the player to retry the move or continue. */
     val pausing: Boolean,
-    /** Vrai une fois que l'adversaire a répondu : les flèches ne s'appliquent plus. */
+    /** True once the opponent has replied: the arrows no longer apply. */
     val stale: Boolean = false,
 ) {
     val quality: MoveQuality get() = judgement.quality
 }
 
-/** Indice : d'abord la pièce à jouer, puis le coup. */
+/** Hint: first the piece to move, then the move. */
 data class Hint(val from: Int, val move: Move?)
 
-/** Ce que l'on retient d'un coup jugé : assez pour la liste des coups et la précision. */
+/** What is kept of a judged move: enough for the move list and the accuracy. */
 data class JudgedMove(val quality: MoveQuality, val accuracy: Double)
 
-/** Bilan d'une partie terminée. */
+/** Summary of a finished game. */
 data class GameSummary(
     val result: GameResult,
-    /** 1 victoire, 0,5 nulle, 0 défaite. */
+    /** 1 win, 0.5 draw, 0 loss. */
     val playerScore: Double,
-    /** Précision (0 à 100), null si aucun coup n'a été jugé. */
+    /** Accuracy (0 to 100), null if no move was judged. */
     val accuracy: Double?,
     val counts: Map<MoveQuality, Int>,
-    /** Partie classée : aucune aide (coup rejoué, annulé, indice). */
+    /** Rated game: no help taken (retried move, undo, hint). */
     val rated: Boolean,
     val aids: Int,
     val opponentElo: Int,
@@ -116,7 +116,7 @@ data class GameSummary(
     val errors: Int get() = count(MoveQuality.MISTAKE) + count(MoveQuality.BLUNDER)
 }
 
-/** Une erreur à réviser : la position avant le coup fautif et le coup qu'il fallait trouver. */
+/** A mistake to review: the position before the faulty move and the move that should have been found. */
 data class ReviewItem(
     val fen: String,
     val played: Move,
@@ -128,11 +128,11 @@ data class SessionState(
     val config: GameConfig,
     val position: Position,
     val moves: List<PlayedMove>,
-    /** Qualité de chacun de tes coups, par indice dans [moves]. */
+    /** Quality of each of the player's moves, by index in [moves]. */
     val judged: Map<Int, JudgedMove>,
     val phase: Phase,
     val feedback: Feedback?,
-    /** Évaluation de la position, de ton point de vue. */
+    /** Evaluation of the position, from the player's point of view. */
     val evaluation: Score?,
     val hint: Hint?,
     val aids: Int,
@@ -144,7 +144,7 @@ data class SessionState(
     val lastMove: Move? get() = moves.lastOrNull()?.move
     val isPlayerTurn: Boolean get() = phase == Phase.PLAYER_TURN
 
-    /** « Annuler » : reprendre ton dernier coup (et la réponse de l'adversaire). */
+    /** Undo: take back the player's last move (and the opponent's reply). */
     val canUndo: Boolean
         get() = when (phase) {
             Phase.FEEDBACK -> true
@@ -154,41 +154,41 @@ data class SessionState(
         }
 }
 
-/** Ce que l'app fait des événements de la partie (sauvegarde, révisions, Elo). */
+/** What the app does with game events (saving, reviews, Elo). */
 interface SessionListener {
-    /** Une erreur ou une gaffe : elle devient une révision. */
+    /** A mistake or a blunder: it becomes a review. */
     fun onReview(item: ReviewItem) {}
 
-    /** La partie vient de changer (coup joué ou repris) : l'occasion de la sauvegarder. */
+    /** The game just changed (move played or taken back): a chance to save it. */
     fun onProgress(snapshot: SessionSnapshot) {}
 
-    /** Partie terminée : appelé une seule fois. */
+    /** Game over: called only once. */
     fun onFinished(summary: GameSummary) {}
 }
 
-/** Profondeurs et délais ; les valeurs par défaut sont pensées pour un téléphone. */
+/** Depths and delays; the defaults are meant for a phone. */
 data class SessionTiming(
-    /** Analyse pendant que tu réfléchis : elle creuse jusqu'à ton coup (30 s au plus). */
+    /** Analysis while the player thinks: it digs deeper until the move is played (30 s at most). */
     val preDepth: Int = 30,
     val preTimeMs: Int = 30_000,
-    /** Profondeur minimale pour juger un coup. */
+    /** Minimum depth to judge a move. */
     val minDepth: Int = 14,
-    /** Analyse de la position après ton coup. */
+    /** Analysis of the position after the player's move. */
     val afterDepth: Int = 16,
     val afterTimeMs: Int = 1_500,
-    /** Contre-vérification, plus profonde, avant d'annoncer une erreur ou un coup brillant. */
+    /** Deeper double-check before announcing a mistake or a brilliant move. */
     val verifyDepth: Int = 22,
     val verifyTimeMs: Int = 3_000,
-    /** Stockfish ne répond jamais plus vite, pour qu'on voie son coup arriver. */
+    /** Stockfish never replies faster than this, so its move can be seen arriving. */
     val minReplyMs: Long = 600,
 )
 
 /**
- * Une partie contre Stockfish avec le coach : il analyse pendant que tu réfléchis, juge
- * chacun de tes coups, s'arrête sur les erreurs pour te laisser rejouer, et fait jouer
- * l'adversaire adaptatif.
+ * A game against Stockfish with the coach: it analyses while the player thinks, judges
+ * each of their moves, stops on mistakes to let them retry, and plays the adaptive
+ * opponent.
  *
- * Toutes les méthodes s'appellent depuis le fil de [scope] (le fil principal dans l'app).
+ * All methods are called from the [scope] thread (the main thread in the app).
  */
 class GameSession(
     private val engineFactory: EngineFactory,
@@ -234,13 +234,13 @@ class GameSession(
         }
     }
 
-    /** Démarre le moteur puis la partie. */
+    /** Starts the engine, then the game. */
     fun start() {
         if (job != null) return
         job = scope.launch { proceed(newGame = true) }
     }
 
-    /** Ton coup. Ignoré si ce n'est pas à toi. */
+    /** The player's move. Ignored if it is not their turn. */
     fun play(move: Move) {
         if (phase != Phase.PLAYER_TURN || game.sideToMove != config.playerSide) return
         val before = game.position
@@ -257,26 +257,26 @@ class GameSession(
         }
     }
 
-    /** Après une erreur : laisser Stockfish répondre. */
+    /** After a mistake: let Stockfish reply. */
     fun continueGame() {
         if (phase != Phase.FEEDBACK) return
         feedback = feedback?.copy(pausing = false)
         job = scope.launch { guarded { opponentTurn() } }
     }
 
-    /** Après une erreur : reprendre le coup et en chercher un meilleur. */
+    /** After a mistake: take the move back and look for a better one. */
     fun retry() {
         if (phase != Phase.FEEDBACK) return
         takeBack(1)
     }
 
-    /** Reprendre ton dernier coup (et la réponse de Stockfish). */
+    /** Take back the player's last move (and Stockfish's reply). */
     fun undo() {
         if (!_state.value.canUndo) return
         if (phase == Phase.FEEDBACK) takeBack(1) else takeBack(2)
     }
 
-    /** Indice : la pièce à jouer, puis, au deuxième appui, le coup. */
+    /** Hint: the piece to move, then, on the second press, the move. */
     fun hint() {
         if (phase != Phase.PLAYER_TURN) return
         val key = keyOf(game.uciMoves())
@@ -305,7 +305,7 @@ class GameSession(
         finish()
     }
 
-    /** Coach actif : retours après chaque coup et pauses sur les erreurs. */
+    /** Coach on: feedback after each move and pauses on mistakes. */
     fun setCoachEnabled(enabled: Boolean) {
         coachEnabled = enabled
         if (!enabled) {
@@ -319,14 +319,14 @@ class GameSession(
         notifyProgress()
     }
 
-    /** Relance le moteur après une panne. */
+    /** Restarts the engine after a failure. */
     fun retryEngine() {
         if (phase != Phase.ENGINE_ERROR) return
         error = null
         job = scope.launch { proceed(newGame = false) }
     }
 
-    /** Ce qu'il faut sauvegarder pour reprendre la partie plus tard. */
+    /** What to save to resume the game later. */
     fun snapshot(): SessionSnapshot = SessionSnapshot(
         config = config.copy(coachEnabled = coachEnabled),
         moves = game.uciMoves(),
@@ -341,7 +341,7 @@ class GameSession(
         engine = null
     }
 
-    // --- Déroulement ---
+    // --- Game flow ---
 
     private suspend fun proceed(newGame: Boolean) {
         guarded {
@@ -398,8 +398,8 @@ class GameSession(
             analyses[keyOf(moves)] = analysis
             val first = verdict(before, move, pre, analysis)
             if (first.quality.isError || first.quality == MoveQuality.BRILLIANT) {
-                // Le coach ne crie pas à l'erreur (ni au génie) sur une analyse rapide :
-                // il recompte plus profond avant de parler.
+                // The coach does not cry mistake (or genius) on a quick analysis:
+                // it recounts deeper before speaking.
                 if (pre == null || pre.depth < timing.verifyDepth) {
                     pre = withEngine { it.search(analysisRequest(movesBefore, timing.verifyDepth, timing.verifyTimeMs, multiPv = 2)) }
                     analyses[key] = pre
@@ -502,9 +502,9 @@ class GameSession(
         }
     }
 
-    // --- Outils ---
+    // --- Helpers ---
 
-    /** L'analyse de la position avant ton coup : celle faite pendant ta réflexion, approfondie si besoin. */
+    /** Analysis of the position before the player's move: the one made while they thought, deepened if needed. */
     private suspend fun analysisBefore(key: String, moves: List<String>): SearchResult? {
         analyses[key]?.let { if (it.depth >= timing.minDepth && it.bestMove != null) return it }
         if (preKey == key) {
@@ -522,7 +522,7 @@ class GameSession(
         return deeper
     }
 
-    /** Jugement d'un coup à partir des analyses avant et après lui. */
+    /** Judges a move from the analyses before and after it. */
     private fun verdict(before: Position, move: Move, pre: SearchResult?, analysis: SearchResult): MoveJudgement {
         val scoreBefore = pre?.score ?: Score.Centipawns(0)
         val plain = MoveJudge.judge(move, scoreBefore, pre?.bestMove, analysis.score ?: Score.Centipawns(0), analysis.bestMove)
@@ -550,8 +550,8 @@ class GameSession(
     }
 
     /**
-     * Analyse à pleine force. Avant ton coup, deux variantes : la deuxième dit si un
-     * sacrifice était un choix ou une perte forcée (coup brillant).
+     * Full-strength analysis. Before the player's move, two lines: the second one tells
+     * whether a sacrifice was a choice or a forced loss (brilliant move).
      */
     private fun analysisRequest(moves: List<String>, depth: Int, timeMs: Int, multiPv: Int = 1) = SearchRequest(
         startFen = config.startFen,
@@ -564,7 +564,7 @@ class GameSession(
         engine ?: engineFactory.start().also { engine = it }
     }
 
-    /** Exécute [block] avec le moteur, en le relançant une fois s'il est tombé. */
+    /** Runs [block] with the engine, restarting it once if it crashed. */
     private suspend fun <T> withEngine(block: suspend (ChessEngine) -> T): T {
         var restarted = false
         while (true) {
@@ -580,7 +580,7 @@ class GameSession(
         }
     }
 
-    /** Une panne de moteur arrête la partie proprement, avec un message. */
+    /** An engine failure stops the game cleanly, with a message. */
     private suspend fun guarded(block: suspend () -> Unit) {
         try {
             block()

@@ -17,9 +17,8 @@ import java.io.Writer
 import java.util.concurrent.TimeUnit
 
 /**
- * Un moteur UCI lancé comme processus séparé (Stockfish), piloté par son entrée et sa
- * sortie standard. Une seule recherche à la fois ; les options ne sont renvoyées que
- * lorsqu'elles changent.
+ * A UCI engine run as a separate process (Stockfish), driven through its standard input
+ * and output. One search at a time; options are only sent again when they change.
  */
 class UciEngine private constructor(private val process: Process) : ChessEngine {
     private val output = Channel<String>(Channel.UNLIMITED)
@@ -33,7 +32,7 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
     @Volatile
     private var broken = false
 
-    override var name: String = "Moteur UCI"
+    override var name: String = "UCI engine"
         private set
 
     init {
@@ -41,7 +40,7 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
             try {
                 process.inputStream.bufferedReader().forEachLine { output.trySend(it) }
             } catch (_: IOException) {
-                // Le processus s'est arrêté.
+                // The process has stopped.
             } finally {
                 output.close()
             }
@@ -79,7 +78,7 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
         output.cancel()
     }
 
-    /** Dernières lignes écrites par le moteur, pour expliquer une panne. */
+    /** Last lines written by the engine, to explain a failure. */
     fun lastOutput(): String = synchronized(recent) { recent.joinToString(" / ") }
 
     private suspend fun handshake(options: Map<String, String>) {
@@ -95,7 +94,7 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
         }
         applyOptions(options)
         sync()
-        // Une recherche minuscule vérifie que l'évaluation (réseau NNUE) est bien chargée.
+        // A tiny search checks that the evaluation (NNUE network) is loaded.
         val probe = searchLocked(SearchRequest(null, emptyList(), SearchLimits(depth = 1)), null)
         if (probe.bestMove == null) throw EngineException("Le moteur ne trouve aucun coup dans la position initiale")
     }
@@ -137,7 +136,7 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
         return SearchResult(bestMove, lines.values.toList())
     }
 
-    /** Arrête une recherche interrompue et lit sa fin, pour que le moteur reste synchronisé. */
+    /** Stops an interrupted search and reads its end, so the engine stays in sync. */
     private suspend fun abortSearch() {
         sendQuietly("stop")
         val drained = withTimeoutOrNull(STOP_TIMEOUT_MS) {
@@ -168,7 +167,7 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
     private suspend fun sync() {
         send("isready")
         while (next().trim() != "readyok") {
-            // On ignore tout ce qui précède « readyok ».
+            // Ignore everything before "readyok".
         }
     }
 
@@ -211,8 +210,8 @@ class UciEngine private constructor(private val process: Process) : ChessEngine 
         private const val STOP_TIMEOUT_MS = 5_000L
 
         /**
-         * Lance le moteur [command] (dans [workingDir], où il trouvera son réseau NNUE),
-         * fait la poignée de main UCI et règle [options] (Threads, Hash…).
+         * Starts the engine [command] (in [workingDir], where it finds its NNUE network),
+         * performs the UCI handshake and sets [options] (Threads, Hash…).
          */
         suspend fun start(
             command: List<String>,

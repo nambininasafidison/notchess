@@ -22,8 +22,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Une partie contre Stockfish : relie la [GameSession] du coach à l'écran et au profil
- * (sauvegarde de la partie, révisions, Elo). Reprend la partie en cours s'il y en a une.
+ * A game against Stockfish: connects the coach's [GameSession] to the screen and the
+ * profile (game saving, reviews, Elo). Resumes the game in progress if there is one.
  */
 class GameViewModel(
     private val engines: EngineFactory,
@@ -35,7 +35,7 @@ class GameViewModel(
     var state by mutableStateOf<SessionState?>(null)
         private set
 
-    /** Elo du joueur au début de la partie. */
+    /** The player's Elo at the start of the game. */
     var playerElo by mutableStateOf(profiles.profile.elo)
         private set
 
@@ -45,12 +45,12 @@ class GameViewModel(
     var orientation by mutableStateOf(Side.WHITE)
         private set
 
-    /** Erreurs de cette partie envoyées en révision, y compris les coups rejoués. */
+    /** Mistakes of this game sent to reviews, retried moves included. */
     var reviewsThisGame by mutableStateOf(0)
         private set
     private val reviewed = HashSet<String>()
 
-    /** « Abandonner ? » attend une confirmation. */
+    /** The resign prompt is waiting for confirmation. */
     var confirmingResign by mutableStateOf(false)
         private set
 
@@ -72,7 +72,7 @@ class GameViewModel(
         open()
     }
 
-    /** À l'ouverture de l'écran : une nouvelle partie si la précédente est finie. */
+    /** When the screen opens: a new game if the previous one is over. */
     fun ensureGame() {
         if (state?.phase == Phase.OVER) newGame()
     }

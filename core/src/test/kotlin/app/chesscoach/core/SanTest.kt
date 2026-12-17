@@ -27,11 +27,11 @@ class SanTest {
 
     @Test
     fun disambiguation() {
-        // Deux cavaliers peuvent aller en d2 : on précise la colonne.
+        // Two knights can go to d2: the file is given.
         assertEquals("Nbd2", san("4k3/8/8/8/8/5N2/8/1N2K3 w - - 0 1", "b1d2"))
-        // Deux tours sur la même colonne : on précise la rangée.
+        // Two rooks on the same file: the rank is given.
         assertEquals("R1a3", san("4k3/R7/8/8/8/8/8/R3K3 w - - 0 1", "a1a3"))
-        // Trois dames : colonne et rangée.
+        // Three queens: file and rank.
         assertEquals("Qh4e1", san("2k5/8/8/8/4Q2Q/8/8/K6Q w - - 0 1", "h4e1"))
     }
 

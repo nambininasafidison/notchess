@@ -47,7 +47,7 @@ import app.chesscoach.ui.components.RoundIconButton
 import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
 
-/** Échiquier libre en plein écran : on joue les deux camps, sans limite. */
+/** Full-screen free board: the player plays both sides, without limits. */
 @Composable
 fun FreeBoardScreen(onBack: () -> Unit, viewModel: FreeBoardViewModel = viewModel { FreeBoardViewModel() }) {
     val state = viewModel.state
@@ -128,7 +128,7 @@ private fun TopBar(toMove: Side, over: Boolean, onBack: () -> Unit) {
     }
 }
 
-/** Liste des coups en notation française, le dernier mis en avant. */
+/** Move list in French notation, the last move highlighted. */
 @Composable
 private fun MoveList(moves: List<PlayedMove>) {
     val scroll = rememberScrollState()

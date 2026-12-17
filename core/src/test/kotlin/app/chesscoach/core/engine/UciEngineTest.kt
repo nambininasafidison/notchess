@@ -40,8 +40,8 @@ class UciEngineTest {
         assertEquals(12, result.depth)
         val best = assertNotNull(result.bestMove)
         assertTrue(Position.fromFen(fen).isLegal(best))
-        assertTrue(best != Move.fromUci("d1d5"), "le faux moteur ne laisse pas sa dame en prise")
-        // Revenir à une seule variante.
+        assertTrue(best != Move.fromUci("d1d5"), "the fake engine does not hang its queen")
+        // Back to a single line.
         val single = engine.search(SearchRequest(fen, emptyList(), SearchLimits(depth = 12), EngineSettings.analysis(1)))
         assertEquals(1, single.lines.size)
     }
@@ -77,7 +77,7 @@ class UciEngineTest {
         val engine = startFake()
         val result = engine.search(SearchRequest("7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", emptyList(), SearchLimits(depth = 3)))
         assertEquals(Score.Mate(1), result.score)
-        // Position déjà matée : aucun coup.
+        // Already mated position: no move.
         val mated = engine.search(SearchRequest("7k/6Q1/6K1/8/8/8/8/8 b - - 1 1", emptyList(), SearchLimits(depth = 3)))
         assertEquals(null, mated.bestMove)
         assertTrue(mated.lines.isEmpty())
@@ -95,7 +95,7 @@ class UciEngineTest {
 
     @Test
     fun missingBinaryIsReported() = runBlocking<Unit> {
-        val error = assertFailsWith<EngineException> { UciEngine.start(listOf("/nexiste/pas/stockfish")) }
+        val error = assertFailsWith<EngineException> { UciEngine.start(listOf("/does/not/exist/stockfish")) }
         assertTrue("lancer" in error.message!!)
     }
 }

@@ -6,7 +6,7 @@ import app.chesscoach.data.AppServices
 import app.chesscoach.data.KeyValueStore
 import app.chesscoach.data.ProfileRepository
 
-/** Les services de l'app, créés une seule fois pour tout le processus. */
+/** The app's services, created once for the whole process. */
 object AndroidServices {
     @Volatile
     private var instance: AppServices? = null

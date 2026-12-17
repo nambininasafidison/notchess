@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Compile Stockfish à partir de ses sources officielles, à une version fixée et vérifiée.
+# Builds Stockfish from its official sources, at a pinned and verified version.
 #
-#   tools/build-stockfish.sh           pour l'app Android (il faut le NDK) :
+#   tools/build-stockfish.sh           for the Android app (needs the NDK):
 #                                        app/src/main/jniLibs/<abi>/libstockfish.so
-#                                        app/src/main/assets/nnue/<réseau>.nnue
-#   tools/build-stockfish.sh --host    pour cet ordinateur, utilisé par les tests de :core :
-#                                        build/stockfish-host/stockfish (+ le réseau)
-#                                        (SF_HOST_ARCH=native pour un binaire plus rapide)
+#                                        app/src/main/assets/nnue/<network>.nnue
+#   tools/build-stockfish.sh --host    for this computer, used by the :core tests:
+#                                        build/stockfish-host/stockfish (+ the network)
+#                                        (SF_HOST_ARCH=native for a faster binary)
 #
-# Le réseau NNUE (~98 Mo) n'est pas intégré au binaire : l'app le copie une fois dans
-# son dossier privé et lance Stockfish depuis ce dossier, où il le trouve.
+# The NNUE network (~98 MB) is not embedded in the binary: the app copies it once to
+# its private folder and launches Stockfish from there, where it finds it.
 set -euo pipefail
 
 SF_TAG="sf_19"
@@ -25,7 +25,7 @@ NET_CACHE="$ROOT/build/stockfish-net/$NET"
 JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
 
 say() { printf '\033[1m» %s\033[0m\n' "$*"; }
-die() { printf 'Erreur : %s\n' "$*" >&2; exit 1; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -33,18 +33,18 @@ sha256_of() {
 
 fetch_source() {
   if [ ! -d "$WORK/.git" ]; then
-    say "Sources de Stockfish ($SF_TAG)"
+    say "Stockfish sources ($SF_TAG)"
     rm -rf "$WORK"
     git clone --quiet --depth 1 --branch "$SF_TAG" https://github.com/official-stockfish/Stockfish.git "$WORK"
   fi
   local actual
   actual="$(git -C "$WORK" rev-parse HEAD)"
-  [ "$actual" = "$SF_COMMIT" ] || die "les sources de $SF_TAG ne correspondent pas au commit attendu ($actual)"
+  [ "$actual" = "$SF_COMMIT" ] || die "the $SF_TAG sources do not match the expected commit ($actual)"
 }
 
 fetch_net() {
   if [ -f "$NET_CACHE" ] && [ "$(sha256_of "$NET_CACHE")" = "$NET_SHA256" ]; then return; fi
-  say "Réseau NNUE $NET"
+  say "NNUE network $NET"
   mkdir -p "$(dirname "$NET_CACHE")"
   local url
   for url in \
@@ -55,22 +55,22 @@ fetch_net() {
       mv "$NET_CACHE.part" "$NET_CACHE"
       return
     fi
-    echo "  échec depuis $url"
+    echo "  failed from $url"
   done
   rm -f "$NET_CACHE.part"
-  die "impossible de télécharger un réseau $NET valide"
+  die "could not download a valid $NET network"
 }
 
-# build <ARCH> <COMP> <compilateur ou vide> <EXTRALDFLAGS> <destination>
+# build <ARCH> <COMP> <compiler or empty> <EXTRALDFLAGS> <destination>
 build() {
   local arch="$1" comp="$2" cxx="$3" ldflags="$4" out="$5"
   local args=(ARCH="$arch" COMP="$comp" EXTRACXXFLAGS="-DNNUE_EMBEDDING_OFF" EXTRALDFLAGS="$ldflags")
   [ -n "$cxx" ] && args+=(COMPCXX="$cxx")
   make -C "$WORK/src" clean >/dev/null
-  # Le Makefile vérifie le réseau avant de compiler : on lui donne celui déjà vérifié.
+  # The Makefile checks the network before building: give it the one already verified.
   cp "$NET_CACHE" "$WORK/src/$NET"
   make -C "$WORK/src" -j"$JOBS" build "${args[@]}" >"$WORK/build-$arch.log" 2>&1 ||
-    { tail -40 "$WORK/build-$arch.log"; die "la compilation $arch a échoué"; }
+    { tail -40 "$WORK/build-$arch.log"; die "the $arch build failed"; }
   make -C "$WORK/src" strip "${args[@]}" >/dev/null 2>&1 || true
   mkdir -p "$(dirname "$out")"
   cp "$WORK/src/stockfish" "$out"
@@ -82,7 +82,7 @@ find_ndk() {
   if [ -z "$ndk" ] && [ -d "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/nonexistent}}/ndk" ]; then
     ndk="$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/ndk/* | sort -V | tail -1)"
   fi
-  [ -n "$ndk" ] && [ -d "$ndk" ] || die "NDK Android introuvable (ANDROID_NDK_HOME)"
+  [ -n "$ndk" ] && [ -d "$ndk" ] || die "Android NDK not found (ANDROID_NDK_HOME)"
   local host
   case "$(uname -s)" in
     Darwin) host="darwin-x86_64" ;;
@@ -98,12 +98,12 @@ build_android() {
   local libs="$ROOT/app/src/main/jniLibs"
   local page16k="-Wl,-z,max-page-size=16384"
   for abi in "${ABIS[@]}"; do
-    say "Stockfish pour $abi (Android $ANDROID_API+)"
+    say "Stockfish for $abi (Android $ANDROID_API+)"
     case "$abi" in
       arm64-v8a) build armv8 ndk "aarch64-linux-android${ANDROID_API}-clang++" "$page16k" "$libs/$abi/libstockfish.so" ;;
       armeabi-v7a) build armv7-neon ndk "armv7a-linux-androideabi${ANDROID_API}-clang++" "" "$libs/$abi/libstockfish.so" ;;
       x86_64) build x86-64-sse41-popcnt ndk "x86_64-linux-android${ANDROID_API}-clang++" "$page16k" "$libs/$abi/libstockfish.so" ;;
-      *) die "ABI inconnue : $abi" ;;
+      *) die "unknown ABI: $abi" ;;
     esac
   done
   local assets="$ROOT/app/src/main/assets"
@@ -111,12 +111,12 @@ build_android() {
   rm -f "$assets"/nnue/*.nnue
   cp "$NET_CACHE" "$assets/nnue/$NET"
   cp "$WORK/Copying.txt" "$assets/licenses/stockfish-COPYING.txt"
-  say "Prêt : $(du -sh "$libs" | cut -f1) de binaires, réseau $(du -h "$assets/nnue/$NET" | cut -f1)"
+  say "Ready: $(du -sh "$libs" | cut -f1) of binaries, network $(du -h "$assets/nnue/$NET" | cut -f1)"
 }
 
 build_host() {
   local out="$ROOT/build/stockfish-host"
-  # Binaire portable par défaut : la CI le met en cache et le relance sur d'autres machines.
+  # Portable binary by default: CI caches it and runs it again on other machines.
   local arch="${SF_HOST_ARCH:-}"
   if [ -z "$arch" ]; then
     case "$(uname -m)" in
@@ -126,7 +126,7 @@ build_host() {
   fi
   local comp="gcc"
   [ "$(uname -s)" = "Darwin" ] && comp="clang"
-  say "Stockfish pour cet ordinateur ($arch)"
+  say "Stockfish for this computer ($arch)"
   build "$arch" "$comp" "" "" "$out/stockfish"
   cp "$NET_CACHE" "$out/$NET"
   "$out/stockfish" <<<"quit" | head -1
@@ -136,5 +136,5 @@ case "${1:-}" in
   --host) fetch_source; fetch_net; build_host ;;
   --source-only) fetch_source ;;
   "") fetch_source; fetch_net; build_android ;;
-  *) die "usage : $0 [--host]" ;;
+  *) die "usage: $0 [--host]" ;;
 esac

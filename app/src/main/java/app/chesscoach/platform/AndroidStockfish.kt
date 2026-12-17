@@ -12,10 +12,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Stockfish sur le téléphone. Le binaire est livré comme bibliothèque native
- * (libstockfish.so, extraite à l'installation dans un dossier exécutable) ; son réseau
- * NNUE est copié une fois des assets vers le dossier privé de l'app, d'où on lance
- * le moteur pour qu'il le trouve.
+ * Stockfish on the phone. The binary ships as a native library (libstockfish.so,
+ * extracted at install time into an executable folder); its NNUE network is copied
+ * once from the assets to the app's private folder, where the engine is launched
+ * so that it finds it.
  */
 class AndroidStockfish(context: Context) : EngineFactory {
     private val appContext = context.applicationContext
@@ -36,7 +36,7 @@ class AndroidStockfish(context: Context) : EngineFactory {
         )
     }
 
-    /** Copie le réseau NNUE des assets s'il n'est pas déjà là (une fois, ~100 Mo). */
+    /** Copies the NNUE network from the assets if it is not there yet (once, ~100 MB). */
     private fun prepareNetwork(): File {
         val dir = File(appContext.noBackupFilesDir, "nnue").apply { mkdirs() }
         val names = appContext.assets.list("nnue").orEmpty().filter { it.endsWith(".nnue") }
@@ -57,7 +57,7 @@ class AndroidStockfish(context: Context) : EngineFactory {
             if (!partial.renameTo(target)) throw EngineException("Impossible de préparer le réseau de Stockfish")
             marker.writeText("ok")
         }
-        // Les réseaux d'anciennes versions de l'app ne servent plus.
+        // Networks from older app versions are no longer needed.
         dir.listFiles().orEmpty()
             .filter { file -> names.none { file.name == it || file.name == "$it.ok" } }
             .forEach { it.delete() }

@@ -7,8 +7,8 @@ import app.chesscoach.core.Side
 import app.chesscoach.core.coach.Score
 
 /**
- * Un « moteur » minuscule pour les tests : il compte le matériel sur deux demi-coups
- * et voit les mats en un. Assez pour qu'une dame laissée en prise soit une gaffe.
+ * A tiny "engine" for tests: it counts material over two half-moves
+ * and sees mates in one. Enough for a hanging queen to be a blunder.
  */
 object MaterialEngine {
     private fun value(type: PieceType) = when (type) {
@@ -29,13 +29,13 @@ object MaterialEngine {
         return total
     }
 
-    /** Score du coup [move] pour le camp au trait de [position]. */
+    /** Score of [move] for the side to move in [position]. */
     fun scoreOf(position: Position, move: Move): Int {
         val us = position.sideToMove
         val next = position.play(move)
         if (next.isCheckmate) return MATE
         if (next.legalMoves.isEmpty()) return 0
-        // La meilleure réponse adverse : une prise, ou rien.
+        // The opponent's best reply: a capture, or nothing.
         var worst = material(next, us)
         for (reply in next.legalMoves) {
             val after = next.play(reply)
@@ -64,19 +64,19 @@ object MaterialEngine {
     const val MATE = 100_000
 }
 
-/** Ce moteur derrière l'interface du coach, avec un compte des recherches. */
+/** This engine behind the coach's interface, with a search count. */
 class MaterialChessEngine : ChessEngine {
     var searches = 0
         private set
     var closed = false
         private set
 
-    override val name = "Moteur matériel"
+    override val name = "Material engine"
 
     override suspend fun search(request: SearchRequest, stop: StopSignal?): SearchResult {
         searches++
         var position = request.startFen?.let(Position::fromFen) ?: Position.START
-        for (uci in request.moves) position = position.playUci(uci) ?: error("coup illégal $uci")
+        for (uci in request.moves) position = position.playUci(uci) ?: error("illegal move $uci")
         val multiPv = request.options["MultiPV"]?.toInt() ?: 1
         return MaterialEngine.analyse(position, multiPv)
     }

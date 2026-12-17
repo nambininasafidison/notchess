@@ -6,22 +6,22 @@ import app.chesscoach.core.coach.MoveQuality
 import app.chesscoach.core.coach.Rating
 import app.chesscoach.core.course.CourseProgress
 
-/** Ce que l'app sait du joueur ; sauvegardé sur le téléphone. */
+/** What the app knows about the player; saved on the phone. */
 data class PlayerProfile(
     val elo: Int = Elo.INITIAL,
-    /** Parties terminées contre Stockfish. */
+    /** Games finished against Stockfish. */
     val gamesPlayed: Int = 0,
-    /** Parties classées (sans aide) : elles seules font bouger l'Elo. */
+    /** Rated games (no help taken): only these move the Elo. */
     val ratedGames: Int = 0,
     /**
-     * Victoires classées d'affilée. Stratégie interne du coach, jamais affichée :
-     * chacune relève l'adversaire suivant et accélère la montée de l'Elo.
+     * Consecutive rated wins. Internal coach strategy, never displayed:
+     * each one raises the next opponent and speeds up the Elo climb.
      */
     val winStreak: Int = 0,
     val wins: Int = 0,
     val draws: Int = 0,
     val losses: Int = 0,
-    /** Précision des dernières parties, la plus récente à la fin. */
+    /** Accuracy of recent games, the latest last. */
     val recentAccuracy: List<Double> = emptyList(),
     val progress: CourseProgress = CourseProgress(),
     val reviews: List<StoredReview> = emptyList(),
@@ -30,7 +30,7 @@ data class PlayerProfile(
 
     val rating: Rating get() = Rating(elo, ratedGames, winStreak)
 
-    /** Le classement reste provisoire pendant les premières parties classées. */
+    /** The rating stays provisional during the first rated games. */
     val isProvisional: Boolean get() = ratedGames < PROVISIONAL_GAMES
 
     val averageAccuracy: Double? get() = recentAccuracy.takeIf { it.isNotEmpty() }?.average()
@@ -41,7 +41,7 @@ data class PlayerProfile(
     }
 }
 
-/** Une erreur de partie à réviser. */
+/** A game mistake to review. */
 data class StoredReview(
     val fen: String,
     val played: Move,

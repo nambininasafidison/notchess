@@ -6,29 +6,29 @@ import app.chesscoach.core.Position
 import app.chesscoach.core.Side
 
 /**
- * Le coup brillant (!!) : un vrai sacrifice que Stockfish approuve.
+ * The brilliant move (!!): a real sacrifice that Stockfish approves.
  *
- * Il faut tout à la fois :
- * - le meilleur coup, ou presque (moins de 2 points de chances de gain perdus) ;
- * - un sacrifice : dans la meilleure suite adverse, tu perds au moins 2 points de matériel
- *   (une pièce contre un pion, la qualité…), pas un simple pion de gambit ;
- * - un choix : un autre bon coup ne perdait pas ce matériel (sinon la perte était forcée) ;
- * - une position correcte ensuite, et pas déjà gagnée d'avance sans le sacrifice
- *   (sauf si le sacrifice mène au mat).
+ * All of the following are required:
+ * - the best move, or nearly (less than 2 points of winning chances lost);
+ * - a sacrifice: in the opponent's best line, the player loses at least 2 points of material
+ *   (a piece for a pawn, the exchange…), not just a gambit pawn;
+ * - a choice: another good move did not lose that material (otherwise the loss was forced);
+ * - a sound position afterwards, and not already won without the sacrifice
+ *   (unless the sacrifice leads to mate).
  */
 object Brilliance {
-    /** Perte de matériel minimale pour parler de sacrifice (en pions). */
+    /** Minimum material loss to count as a sacrifice (in pawns). */
     const val MIN_SACRIFICE = 2
 
-    /** Suite analysée au plus (coups des deux camps). */
+    /** Longest line analysed (moves of both sides). */
     private const val MAX_PLIES = 10
 
     /**
-     * @param before position avant le coup du joueur.
-     * @param scoreBefore évaluation avant le coup, du point de vue du joueur.
-     * @param reply meilleure suite adverse après le coup (variante principale du moteur).
-     * @param alternatives autres variantes du moteur dans la position de départ, chacune
-     *   commençant par un coup du joueur différent du coup joué.
+     * @param before position before the player's move.
+     * @param scoreBefore evaluation before the move, from the player's point of view.
+     * @param reply opponent's best line after the move (the engine's principal variation).
+     * @param alternatives other engine lines in the starting position, each one
+     *   starting with a player move other than the one played.
      */
     fun isBrilliant(
         before: Position,
@@ -43,15 +43,15 @@ object Brilliance {
         if (!matingAttack && judgement.winBefore >= 90.0) return false
         if (judgement.winAfter < 45.0) return false
         if (materialLoss(before, listOf(judgement.played) + reply) < MIN_SACRIFICE) return false
-        // Si les autres coups perdaient aussi ce matériel, ce n'était pas un choix.
+        // If the other moves lost that material too, it was not a choice.
         val others = alternatives.filter { it.isNotEmpty() && it.first() != judgement.played }
         return others.isEmpty() || others.any { materialLoss(before, it) < MIN_SACRIFICE }
     }
 
     /**
-     * Matériel perdu par le camp au trait de [start] en jouant [line] (son coup, puis la
-     * réponse, etc.), mesuré quand la position se calme : après deux coups sans prise, ou à la
-     * fin de la suite, en s'arrêtant toujours après un coup adverse. Négatif s'il en gagne.
+     * Material lost by the side to move in [start] when playing [line] (its move, then the
+     * reply, etc.), measured once the position calms down: after two moves without a capture,
+     * or at the end of the line, always stopping after an opponent move. Negative if it gains.
      */
     fun materialLoss(start: Position, line: List<Move>): Int {
         val side = start.sideToMove
@@ -73,7 +73,7 @@ object Brilliance {
         return balance(start, side) - balance(position, side)
     }
 
-    /** Matériel de [side] moins celui de l'adversaire (pion 1, cavalier et fou 3, tour 5, dame 9). */
+    /** Material of [side] minus the opponent's (pawn 1, knight and bishop 3, rook 5, queen 9). */
     fun balance(position: Position, side: Side): Int {
         var total = 0
         for (square in 0 until 64) {

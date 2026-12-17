@@ -36,7 +36,7 @@ import app.chesscoach.ui.components.formatNumber
 import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
 
-/** Onglet « Jouer » : choisir son adversaire. */
+/** "Play" tab: choose an opponent. */
 @Composable
 fun PlayScreen(
     profile: PlayerProfile,

@@ -4,8 +4,8 @@ import app.chesscoach.core.Side
 import app.chesscoach.core.coach.MoveQuality
 
 /**
- * Une partie en cours, sous une forme texte simple à sauvegarder, pour la reprendre
- * après la fermeture de l'app.
+ * A game in progress, as plain text that is easy to save, so it can be resumed
+ * after the app is closed.
  */
 data class SessionSnapshot(
     val config: GameConfig,
@@ -31,7 +31,7 @@ data class SessionSnapshot(
     companion object {
         private const val VERSION = "partie-v1"
 
-        /** Relit une sauvegarde ; null si elle est illisible. */
+        /** Reads a save back; null if it is unreadable. */
         fun decode(text: String?): SessionSnapshot? {
             if (text.isNullOrBlank()) return null
             val lines = text.lines()

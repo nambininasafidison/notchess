@@ -6,19 +6,19 @@ import app.chesscoach.core.PieceType
 import app.chesscoach.core.Position
 import app.chesscoach.core.Squares
 
-/** Ton d'un morceau de phrase : le meilleur coup en vert, la menace adverse en orange. */
+/** Tone of a text fragment: the best move in green, the opponent's threat in orange. */
 enum class Emphasis { PLAIN, GOOD, THREAT }
 
 data class TextPart(val text: String, val emphasis: Emphasis = Emphasis.PLAIN)
 
 /**
- * Les phrases du coach : une ou deux, courtes, qui disent quoi jouer et quoi craindre.
- * L'échiquier montre le reste avec des flèches.
+ * The coach's sentences: one or two short ones that say what to play and what to fear.
+ * The board shows the rest with arrows.
  */
 object CoachText {
     /**
-     * @param before position avant le coup du joueur.
-     * @param after position après son coup (c'est à l'adversaire).
+     * @param before position before the player's move.
+     * @param after position after that move (the opponent is to move).
      */
     fun explain(before: Position, after: Position, judgement: MoveJudgement): List<TextPart> {
         if (after.isCheckmate) return listOf(TextPart("Échec et mat !"))

@@ -43,7 +43,7 @@ import app.chesscoach.ui.components.formatNumber
 import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
 
-/** Couleurs d'une qualité de coup : pastille, encre de la pastille, texte sur fond sombre. */
+/** Colors of a move quality: badge, badge ink, text on a dark background. */
 data class QualityStyle(val color: Color, val ink: Color, val text: Color) {
     companion object {
         fun of(quality: MoveQuality): QualityStyle = when (quality) {
@@ -59,7 +59,7 @@ data class QualityStyle(val color: Color, val ink: Color, val text: Color) {
 
 private val Threat = Color(0xFFFF9F66)
 
-/** Le retour du coach sur ton dernier coup (maquette « Partie »). */
+/** The coach's feedback on the player's last move (game screen mockup). */
 @Composable
 internal fun CoachPanel(feedback: Feedback, onRetry: () -> Unit, onContinue: () -> Unit) {
     val style = QualityStyle.of(feedback.quality)
@@ -102,7 +102,7 @@ private fun explanationText(parts: List<TextPart>): AnnotatedString = buildAnnot
     }
 }
 
-/** Ce qui se passe quand le coach n'a rien à dire. */
+/** What is going on when the coach has nothing to say. */
 @Composable
 internal fun StatusPanel(state: SessionState) {
     val (title, body) = when (state.phase) {
@@ -130,7 +130,7 @@ internal fun StatusPanel(state: SessionState) {
     }
 }
 
-/** Bilan de fin de partie. */
+/** End-of-game summary. */
 @Composable
 internal fun EndPanel(
     summary: GameSummary,
@@ -139,14 +139,14 @@ internal fun EndPanel(
     onNewGame: () -> Unit,
     onBack: () -> Unit,
 ) {
-    // Une gaffe rejouée n'est plus dans la partie, mais elle reste à réviser.
+    // A retried blunder is no longer in the game, but it still needs review.
     val toReview = maxOf(summary.errors, newReviews)
     val (title, color) = when (summary.playerScore) {
         1.0 -> "Victoire" to Arcade.GreenLight
         0.0 -> "Défaite" to Arcade.RedLight
         else -> "Nulle" to Arcade.CobaltLight
     }
-    Panel(Modifier.testTag("bilan"), accent = color) {
+    Panel(Modifier.testTag("summary"), accent = color) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = ArcadeType.Headline, color = color)
             Text(reasonText(summary), style = ArcadeType.BodySmall, color = Arcade.Muted)
@@ -223,8 +223,8 @@ private fun StatTile(value: String, label: String, color: Color, modifier: Modif
 }
 
 /**
- * Bouton principal et bouton secondaire côte à côte. Sur un écran étroit, l'icône
- * du bouton principal disparaît pour que son texte tienne en entier.
+ * Primary and secondary buttons side by side. On a narrow screen the primary
+ * button's icon is dropped so that its text fits in full.
  */
 @Composable
 private fun ButtonPair(
@@ -255,7 +255,7 @@ private fun ButtonPair(
     }
 }
 
-/** Confirmation avant d'abandonner. */
+/** Confirmation before resigning. */
 @Composable
 internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
     Panel(accent = Arcade.Red) {
@@ -274,7 +274,7 @@ internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
     }
 }
 
-/** Le moteur ne répond plus : on propose de le relancer. */
+/** The engine stopped responding: offer to restart it. */
 @Composable
 internal fun EngineErrorPanel(error: String?, onRetry: () -> Unit) {
     Panel(accent = Arcade.Orange) {

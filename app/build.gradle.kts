@@ -21,8 +21,8 @@ android {
     }
 
     signingConfigs {
-        // Clé de debug versionnée : chaque APK construit par la CI s'installe
-        // par-dessus le précédent sans devoir désinstaller l'app.
+        // Debug key kept in the repository: each APK built by CI installs
+        // over the previous one without uninstalling the app.
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
@@ -55,10 +55,10 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         jniLibs {
-            // Stockfish est un exécutable lancé depuis nativeLibraryDir :
-            // il doit être extrait sur le disque à l'installation.
+            // Stockfish is an executable launched from nativeLibraryDir:
+            // it must be extracted to disk at install time.
             useLegacyPackaging = true
-            // Déjà réduit par tools/build-stockfish.sh.
+            // Already stripped by tools/build-stockfish.sh.
             keepDebugSymbols += "**/libstockfish.so"
         }
     }

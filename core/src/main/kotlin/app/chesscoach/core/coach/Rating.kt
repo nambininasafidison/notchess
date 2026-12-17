@@ -4,23 +4,23 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Classement Elo du joueur, mis à jour après chaque partie contre le moteur. */
+/** The player's Elo rating, updated after each game against the engine. */
 object Elo {
     const val INITIAL = 800
     const val MIN = 100
     const val MAX = 3200
 
-    /** Plafond du coefficient K pendant une série de victoires. */
+    /** Cap on the K-factor during a winning streak. */
     const val MAX_STREAK_K = 120
 
-    /** Score attendu (0 à 1) de [rating] contre [opponent]. */
+    /** Expected score (0 to 1) of [rating] against [opponent]. */
     fun expectedScore(rating: Int, opponent: Int): Double =
         1.0 / (1.0 + 10.0.pow((opponent - rating) / 400.0))
 
     /**
-     * Coefficient K : fort au début pour trouver vite le bon niveau, puis plus stable.
-     * Pendant une série de victoires ([winStreak] avant cette partie), il remonte :
-     * un joueur bien plus fort que son classement le rattrape en quelques parties.
+     * K-factor: high at first to find the right level quickly, then steadier.
+     * During a winning streak ([winStreak] before this game) it rises again:
+     * a player much stronger than their rating catches up within a few games.
      */
     fun kFactor(gamesPlayed: Int, winStreak: Int = 0): Int {
         val base = when {
@@ -31,7 +31,7 @@ object Elo {
         return maxOf(base, min(MAX_STREAK_K, 40 * winStreak))
     }
 
-    /** Nouveau classement après une partie ([score] = 1, 0,5 ou 0). */
+    /** New rating after a game ([score] = 1, 0.5 or 0). */
     fun update(rating: Int, opponent: Int, score: Double, gamesPlayed: Int, winStreak: Int = 0): Int {
         val delta = kFactor(gamesPlayed, winStreak) * (score - expectedScore(rating, opponent))
         return (rating + delta).roundToInt().coerceIn(MIN, MAX)
@@ -39,18 +39,18 @@ object Elo {
 }
 
 /**
- * Le classement du joueur et ce qui règle sa vitesse : nombre de parties classées
- * et victoires classées d'affilée.
+ * The player's rating and what sets its speed: number of rated games
+ * and consecutive rated wins.
  */
 data class Rating(
     val elo: Int = Elo.INITIAL,
     val ratedGames: Int = 0,
     val winStreak: Int = 0,
 ) {
-    /** L'adversaire de la prochaine partie, relevé pendant une série. */
+    /** The next game's opponent, raised during a streak. */
     val nextOpponent: Int get() = AdaptiveOpponent.targetElo(elo, winStreak)
 
-    /** Après une partie classée contre [opponent] ([score] = 1, 0,5 ou 0). */
+    /** After a rated game against [opponent] ([score] = 1, 0.5 or 0). */
     fun after(opponent: Int, score: Double): Rating = Rating(
         elo = Elo.update(elo, opponent, score, ratedGames, winStreak),
         ratedGames = ratedGames + 1,

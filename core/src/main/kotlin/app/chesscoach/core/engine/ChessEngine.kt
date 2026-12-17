@@ -3,17 +3,17 @@ package app.chesscoach.core.engine
 import app.chesscoach.core.Move
 import app.chesscoach.core.coach.Score
 
-/** Limites d'une recherche : la première atteinte arrête le moteur. */
+/** Search limits: the first one reached stops the engine. */
 data class SearchLimits(
     val depth: Int? = null,
     val moveTimeMs: Int? = null,
     val nodes: Long? = null,
 ) {
     init {
-        require(depth != null || moveTimeMs != null || nodes != null) { "Une recherche a besoin d'au moins une limite" }
+        require(depth != null || moveTimeMs != null || nodes != null) { "A search needs at least one limit" }
     }
 
-    /** Commande UCI « go » correspondante. */
+    /** The matching UCI "go" command. */
     fun goCommand(): String = buildString {
         append("go")
         depth?.let { append(" depth ").append(it) }
@@ -23,8 +23,8 @@ data class SearchLimits(
 }
 
 /**
- * Une recherche à lancer : la position (FEN de départ + coups UCI), les limites et les
- * options UCI voulues pendant cette recherche (le moteur n'envoie que celles qui changent).
+ * A search to run: the position (start FEN + UCI moves), the limits and the UCI
+ * options wanted during this search (the engine only sends the ones that change).
  */
 data class SearchRequest(
     val startFen: String?,
@@ -33,12 +33,12 @@ data class SearchRequest(
     val options: Map<String, String> = emptyMap(),
 )
 
-/** Une variante trouvée par le moteur ; le score est du point de vue du camp au trait. */
+/** A line found by the engine; the score is from the point of view of the side to move. */
 data class PvLine(val rank: Int, val depth: Int, val score: Score, val moves: List<Move>) {
     val firstMove: Move? get() = moves.firstOrNull()
 }
 
-/** Résultat d'une recherche : le coup choisi et les variantes, de la meilleure à la moins bonne. */
+/** Result of a search: the chosen move and the lines, from best to worst. */
 data class SearchResult(val bestMove: Move?, val lines: List<PvLine>) {
     val best: PvLine? get() = lines.firstOrNull()
     val score: Score? get() = best?.score
@@ -46,8 +46,8 @@ data class SearchResult(val bestMove: Move?, val lines: List<PvLine>) {
 }
 
 /**
- * Permet d'arrêter une recherche en cours depuis un autre fil : le moteur renvoie alors
- * aussitôt son meilleur coup et les variantes trouvées jusque-là.
+ * Stops a running search from another thread: the engine then immediately returns
+ * its best move and the lines found so far.
  */
 class StopSignal {
     private var requested = false
@@ -78,18 +78,18 @@ class StopSignal {
     }
 }
 
-/** Ce dont le coach a besoin d'un moteur d'échecs. */
+/** What the coach needs from a chess engine. */
 interface ChessEngine : AutoCloseable {
     val name: String
 
-    /** Lance une recherche et attend le meilleur coup. Annuler la coroutine arrête le moteur. */
+    /** Runs a search and waits for the best move. Cancelling the coroutine stops the engine. */
     suspend fun search(request: SearchRequest, stop: StopSignal? = null): SearchResult
 
-    /** Prévient le moteur qu'une nouvelle partie commence (vide sa table de hachage). */
+    /** Tells the engine a new game starts (clears its hash table). */
     suspend fun newGame()
 }
 
-/** Démarre un moteur prêt à chercher. */
+/** Starts an engine ready to search. */
 fun interface EngineFactory {
     suspend fun start(): ChessEngine
 }

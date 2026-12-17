@@ -9,13 +9,13 @@ class CurriculumTest {
     @Test
     fun structure() {
         val ids = Curriculum.allStages.map { it.id }
-        assertEquals(ids.size, ids.toSet().size, "identifiants uniques")
+        assertEquals(ids.size, ids.toSet().size, "unique ids")
         for (world in Curriculum.worlds) {
             assertEquals(StageKind.BOSS, world.stages.last().kind)
             assertEquals(StageKind.REVIEW, world.stages[world.stages.size - 2].kind)
         }
         val bosses = Curriculum.worlds.map { it.bossElo }
-        assertEquals(bosses.sorted(), bosses, "les boss sont de plus en plus forts")
+        assertEquals(bosses.sorted(), bosses, "bosses get stronger and stronger")
         assertEquals(14, Curriculum.worlds[2].stages.size)
     }
 

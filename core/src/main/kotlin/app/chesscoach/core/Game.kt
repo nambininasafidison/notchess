@@ -1,6 +1,6 @@
 package app.chesscoach.core
 
-/** Issue d'une partie. */
+/** Outcome of a game. */
 enum class Outcome {
     WHITE_WINS, BLACK_WINS, DRAW;
 
@@ -9,7 +9,7 @@ enum class Outcome {
     }
 }
 
-/** Raison de la fin de partie. */
+/** Why the game ended. */
 enum class EndReason {
     CHECKMATE,
     STALEMATE,
@@ -22,7 +22,7 @@ enum class EndReason {
 }
 
 data class GameResult(val outcome: Outcome, val reason: EndReason) {
-    /** « 1-0 », « 0-1 » ou « 1/2-1/2 », comme en PGN. */
+    /** "1-0", "0-1" or "1/2-1/2", as in PGN. */
     val pgnResult: String
         get() = when (outcome) {
             Outcome.WHITE_WINS -> "1-0"
@@ -30,7 +30,7 @@ data class GameResult(val outcome: Outcome, val reason: EndReason) {
             Outcome.DRAW -> "1/2-1/2"
         }
 
-    /** Score du point de vue d'un camp : 1, 0,5 ou 0. */
+    /** Score from one side's point of view: 1, 0.5 or 0. */
     fun scoreFor(side: Side): Double = when (outcome) {
         Outcome.DRAW -> 0.5
         Outcome.WHITE_WINS -> if (side == Side.WHITE) 1.0 else 0.0
@@ -38,7 +38,7 @@ data class GameResult(val outcome: Outcome, val reason: EndReason) {
     }
 }
 
-/** Un demi-coup joué, avec la position avant et après. */
+/** A played half-move, with the position before and after. */
 data class PlayedMove(
     val move: Move,
     val san: String,
@@ -53,9 +53,9 @@ data class PlayedMove(
 }
 
 /**
- * Une partie : suite de coups depuis une position initiale, avec annulation
- * et détection automatique des fins de partie (mat, pat, répétition, 50 coups,
- * matériel insuffisant).
+ * A game: a sequence of moves from an initial position, with undo and automatic
+ * detection of game endings (checkmate, stalemate, repetition, 50 moves,
+ * insufficient material).
  */
 class Game(val initialPosition: Position = Position.START) {
     private val history = ArrayList<PlayedMove>()
@@ -69,13 +69,13 @@ class Game(val initialPosition: Position = Position.START) {
 
     val lastMove: PlayedMove? get() = history.lastOrNull()
 
-    /** Résultat si la partie est terminée, sinon null. */
+    /** Result if the game is over, otherwise null. */
     val result: GameResult?
         get() = manualResult ?: automaticResult()
 
     val isOver: Boolean get() = result != null
 
-    /** Joue un coup s'il est légal et si la partie n'est pas finie. */
+    /** Plays a move if it is legal and the game is not over. */
     fun play(move: Move): Boolean {
         if (isOver) return false
         val before = position
@@ -95,7 +95,7 @@ class Game(val initialPosition: Position = Position.START) {
         return play(move)
     }
 
-    /** Annule le dernier demi-coup (et un éventuel abandon). */
+    /** Takes back the last half-move (and any resignation). */
     fun undo(): PlayedMove? {
         manualResult = null
         return if (history.isEmpty()) null else history.removeAt(history.size - 1)
@@ -111,7 +111,7 @@ class Game(val initialPosition: Position = Position.START) {
 
     fun timeout(side: Side) {
         if (isOver) return
-        // Si l'adversaire ne peut pas mater, la chute du drapeau donne nulle.
+        // If the opponent cannot mate, a flag fall is a draw.
         manualResult = if (position.hasInsufficientMaterial) {
             GameResult(Outcome.DRAW, EndReason.TIMEOUT)
         } else {
@@ -119,10 +119,10 @@ class Game(val initialPosition: Position = Position.START) {
         }
     }
 
-    /** Coups au format UCI depuis la position initiale (pour le moteur). */
+    /** Moves in UCI format from the initial position (for the engine). */
     fun uciMoves(): List<String> = history.map { it.move.uci }
 
-    /** Export PGN minimal. */
+    /** Minimal PGN export. */
     fun toPgn(tags: Map<String, String> = emptyMap()): String {
         val sb = StringBuilder()
         val allTags = LinkedHashMap<String, String>()
@@ -167,7 +167,7 @@ class Game(val initialPosition: Position = Position.START) {
     private fun repetitionCount(pos: Position): Int {
         val key = pos.repetitionKey
         var count = 0
-        // Seules les positions depuis le dernier coup irréversible peuvent se répéter.
+        // Only positions since the last irreversible move can repeat.
         for (i in history.indices.reversed()) {
             val pm = history[i]
             if (pm.after.repetitionKey == key) count++
@@ -178,7 +178,7 @@ class Game(val initialPosition: Position = Position.START) {
     }
 
     companion object {
-        /** Construit une partie à partir d'une suite de coups SAN ou UCI séparés par des espaces. */
+        /** Builds a game from space-separated SAN or UCI moves. */
         fun fromMoves(moves: String, start: Position = Position.START): Game {
             val game = Game(start)
             for (token in moves.trim().split(Regex("\\s+"))) {
@@ -186,7 +186,7 @@ class Game(val initialPosition: Position = Position.START) {
                 val clean = token.replace(Regex("^\\d+\\.+"), "")
                 if (clean.isEmpty()) continue
                 val ok = game.playSan(clean) || game.playUci(clean)
-                require(ok) { "Coup illégal ou inconnu : $token" }
+                require(ok) { "Illegal or unknown move: $token" }
             }
             return game
         }

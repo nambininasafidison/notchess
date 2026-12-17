@@ -16,7 +16,7 @@ private fun variable(resId: Int, weight: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
-/** Inter (SIL OFL 1.1) : textes. */
+/** Inter (SIL OFL 1.1): body text. */
 val Inter = FontFamily(
     variable(R.font.inter_variable, 400),
     variable(R.font.inter_variable, 500),
@@ -25,14 +25,14 @@ val Inter = FontFamily(
     variable(R.font.inter_variable, 800),
 )
 
-/** Unbounded (SIL OFL 1.1) : titres et chiffres. */
+/** Unbounded (SIL OFL 1.1): titles and numbers. */
 val Unbounded = FontFamily(
     variable(R.font.unbounded_variable, 500),
     variable(R.font.unbounded_variable, 600),
     variable(R.font.unbounded_variable, 700),
 )
 
-/** Styles de texte de l'app. */
+/** The app's text styles. */
 object ArcadeType {
     val Display = TextStyle(fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 32.sp, letterSpacing = (-0.5).sp)
     val Headline = TextStyle(fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp)

@@ -3,29 +3,29 @@ package app.chesscoach.core.coach
 import kotlin.math.exp
 
 /**
- * Évaluation moteur, toujours exprimée du point de vue du camp au trait
- * (comme Stockfish la renvoie en UCI).
+ * Engine evaluation, always from the point of view of the side to move
+ * (as Stockfish reports it over UCI).
  */
 sealed interface Score {
-    /** Avantage en centièmes de pion. */
+    /** Advantage in hundredths of a pawn. */
     data class Centipawns(val value: Int) : Score
 
-    /** Mat en [moves] coups ; négatif si c'est le camp au trait qui se fait mater. 0 = déjà mat. */
+    /** Mate in [moves] moves; negative if the side to move gets mated. 0 = already mated. */
     data class Mate(val moves: Int) : Score
 
-    /** Même évaluation vue par l'autre camp. */
+    /** The same evaluation seen by the other side. */
     fun negate(): Score = when (this) {
         is Centipawns -> Centipawns(-value)
         is Mate -> Mate(-moves)
     }
 
-    /** Chances de gain (0 à 100) pour le camp de référence. */
+    /** Winning chances (0 to 100) for the reference side. */
     fun winPercent(): Double = when (this) {
         is Centipawns -> WinChances.fromCentipawns(value)
         is Mate -> if (moves > 0) 100.0 else 0.0
     }
 
-    /** Texte court : « +1,3 », « −0,6 », « M3 ». */
+    /** Short text: "+1,3", "−0,6", "M3". */
     fun display(): String = when (this) {
         is Centipawns -> {
             val pawns = value / 100.0
@@ -36,7 +36,7 @@ sealed interface Score {
     }
 }
 
-/** Conversion centipions → pourcentage de chances de gain (même courbe que Lichess). */
+/** Centipawns → winning chances percentage (same curve as Lichess). */
 object WinChances {
     private const val K = 0.00368208
 
@@ -46,9 +46,9 @@ object WinChances {
     }
 }
 
-/** Qualité d'un coup, de la meilleure à la pire. */
+/** Quality of a move, from best to worst. */
 enum class MoveQuality(val label: String, val symbol: String) {
-    /** Sacrifice approuvé par Stockfish (voir [Brilliance]). */
+    /** Sacrifice approved by Stockfish (see [Brilliance]). */
     BRILLIANT("Coup brillant", "!!"),
     BEST("Meilleur coup", "★"),
     EXCELLENT("Excellent", "!"),
@@ -61,8 +61,8 @@ enum class MoveQuality(val label: String, val symbol: String) {
 
     companion object {
         /**
-         * Classe un coup selon la perte de chances de gain (en points de pourcentage)
-         * qu'il cause par rapport au meilleur coup.
+         * Classifies a move by the loss of winning chances (in percentage points)
+         * it causes compared with the best move.
          */
         fun classify(winPercentLoss: Double, isEngineBest: Boolean): MoveQuality = when {
             isEngineBest -> BEST
@@ -75,17 +75,17 @@ enum class MoveQuality(val label: String, val symbol: String) {
     }
 }
 
-/** Précision d'un coup et d'une partie (0 à 100). */
+/** Accuracy of a move and of a game (0 to 100). */
 object Accuracy {
-    /** Précision d'un coup à partir de la perte de chances de gain. */
+    /** Accuracy of a move from its loss of winning chances. */
     fun ofMove(winPercentLoss: Double): Double {
         val loss = winPercentLoss.coerceAtLeast(0.0)
         return (103.1668 * exp(-0.04354 * loss) - 3.1669 + 1.0).coerceIn(0.0, 100.0)
     }
 
     /**
-     * Précision d'une partie : moyenne de la moyenne arithmétique et de la moyenne
-     * harmonique, pour que quelques gaffes pèsent plus qu'une série de bons coups.
+     * Accuracy of a game: the average of the arithmetic and harmonic means, so that
+     * a few blunders weigh more than a run of good moves.
      */
     fun ofGame(moveAccuracies: List<Double>): Double {
         if (moveAccuracies.isEmpty()) return 100.0

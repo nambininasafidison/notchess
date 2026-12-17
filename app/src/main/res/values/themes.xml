@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Thème de la fenêtre : fond nuit dès le lancement, avant que Compose ne dessine. -->
+    <!-- Window theme: night background from launch, before Compose draws. -->
     <style name="Theme.ChessCoach" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

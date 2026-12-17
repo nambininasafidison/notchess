@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** Icônes de l'app, dessinées sur une grille de 24 et teintées à l'affichage. */
+/** The app's icons, drawn on a 24 grid and tinted when displayed. */
 object AppIcons {
     val Map by lazy { stroke("map", "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z", "M9 4v14M15 6v14") }
     val Board by lazy { stroke("board", rect(3f, 3f, 18f, 18f, 2f), "M3 9h18M3 15h18M9 3v18M15 3v18") }

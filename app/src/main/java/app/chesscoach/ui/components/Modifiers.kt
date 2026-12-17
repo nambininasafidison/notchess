@@ -9,10 +9,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** Libellé lu par TalkBack. */
+/** Label read by TalkBack. */
 fun Modifier.semanticsLabel(label: String): Modifier = semantics { contentDescription = label }
 
-/** Liseré coloré en haut d'une carte. */
+/** Colored strip along the top of a card. */
 fun Modifier.topAccent(color: Color): Modifier = drawBehind {
     val h = 3.dp.toPx()
     drawRect(color, topLeft = Offset.Zero, size = Size(size.width, h))

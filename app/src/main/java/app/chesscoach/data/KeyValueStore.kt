@@ -1,14 +1,14 @@
 package app.chesscoach.data
 
-/** Petit stockage clé → texte (SharedPreferences sur Android). */
+/** Small key → text store (SharedPreferences on Android). */
 interface KeyValueStore {
     fun get(key: String): String?
 
-    /** Enregistre [value], ou efface la clé si elle est null. */
+    /** Stores [value], or removes the key if it is null. */
     fun put(key: String, value: String?)
 }
 
-/** Stockage en mémoire, pour les tests et les aperçus. */
+/** In-memory store, for tests and previews. */
 class InMemoryStore : KeyValueStore {
     private val values = HashMap<String, String>()
     override fun get(key: String): String? = values[key]

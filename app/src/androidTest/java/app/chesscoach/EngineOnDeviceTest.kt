@@ -16,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Le vrai Stockfish, livré dans l'APK, sur l'appareil. */
+/** The real Stockfish, shipped in the APK, on the device. */
 @RunWith(AndroidJUnit4::class)
 class EngineOnDeviceTest {
     private val engines get() = AndroidStockfish(InstrumentationRegistry.getInstrumentation().targetContext)
@@ -29,7 +29,7 @@ class EngineOnDeviceTest {
             )
             assertNotNull(result.bestMove)
             assertEquals(3, result.lines.size)
-            assertTrue("profondeur ${result.depth}", result.depth >= 12)
+            assertTrue("depth ${result.depth}", result.depth >= 12)
         }
     }
 

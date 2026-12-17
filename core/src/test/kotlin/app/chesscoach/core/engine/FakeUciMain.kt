@@ -5,9 +5,9 @@ import app.chesscoach.core.coach.Score
 import kotlin.system.exitProcess
 
 /**
- * Un faux moteur UCI, lancé comme vrai processus par les tests de [UciEngine].
- * « go depth » répond aussitôt ; « go movetime » attend la fin du temps ou « stop ».
- * La position après « a2a3 a7a6 a3a4 » le fait planter.
+ * A fake UCI engine, run as a real process by the [UciEngine] tests.
+ * "go depth" answers at once; "go movetime" waits for the time to run out or "stop".
+ * The position after "a2a3 a7a6 a3a4" makes it crash.
  */
 object FakeUciMain {
     @Volatile

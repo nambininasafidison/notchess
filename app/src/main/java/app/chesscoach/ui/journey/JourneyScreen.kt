@@ -1,4 +1,4 @@
-package app.chesscoach.ui.parcours
+package app.chesscoach.ui.journey
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -78,17 +78,17 @@ import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
 import kotlin.math.sin
 
-/** L'écran principal : le parcours arcade, monde après monde. */
+/** The main screen: the arcade journey, world after world. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ParcoursScreen(profile: PlayerProfile) {
+fun JourneyScreen(profile: PlayerProfile) {
     val progress = profile.progress
     val current = progress.currentStage
     var openStage by remember { mutableStateOf<Stage?>(null) }
     val listState = rememberLazyListState()
     val density = LocalDensity.current
 
-    // Ouvre la carte sur l'étape en cours, un peu sous le titre du monde.
+    // Opens the map on the current stage, a little below the world's title.
     LaunchedEffect(current?.id) {
         val stage = current ?: return@LaunchedEffect
         val world = Curriculum.worldOf(stage)
@@ -111,10 +111,10 @@ fun ParcoursScreen(profile: PlayerProfile) {
             ) {
                 for (world in Curriculum.worlds) {
                     val dimmed = progress.completedIn(world) == 0 && progress.currentWorld != world
-                    stickyHeader(key = "titre-${world.number}") {
+                    stickyHeader(key = "title-${world.number}") {
                         WorldHeader(world, progress, dimmed)
                     }
-                    item(key = "carte-${world.number}") {
+                    item(key = "map-${world.number}") {
                         Box(Modifier.graphicsLayer { alpha = if (dimmed) 0.6f else 1f }) {
                             StageMap(world, progress, onStage = { openStage = it })
                         }
@@ -250,7 +250,7 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean)
     }
 }
 
-/** Les étapes d'un monde, reliées par un chemin sinueux. */
+/** A world's stages, linked by a winding path. */
 @Composable
 private fun StageMap(world: World, progress: CourseProgress, onStage: (Stage) -> Unit) {
     val stages = world.stages
@@ -461,7 +461,7 @@ private fun SideLabel(title: String, subtitle: String, color: Color, alignEnd: B
     }
 }
 
-/** Détails d'une étape, en bas de l'écran. */
+/** Details of a stage, at the bottom of the screen. */
 @Composable
 private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> Unit) {
     var shown by remember { mutableStateOf<Stage?>(null) }

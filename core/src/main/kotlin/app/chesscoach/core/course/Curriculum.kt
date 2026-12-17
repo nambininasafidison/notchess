@@ -1,17 +1,17 @@
 package app.chesscoach.core.course
 
-/** Nature d'une étape du parcours. */
+/** Kind of a journey stage. */
 enum class StageKind {
-    /** Leçon guidée sur l'échiquier. */
+    /** Guided lesson on the board. */
     LESSON,
 
-    /** Exercices à résoudre seul. */
+    /** Exercises to solve alone. */
     PRACTICE,
 
-    /** Révision : tes propres erreurs sur le thème du monde. */
+    /** Review: the player's own mistakes on the world's theme. */
     REVIEW,
 
-    /** Partie contre Stockfish pour valider le monde. */
+    /** Game against Stockfish to clear the world. */
     BOSS,
 }
 
@@ -19,7 +19,7 @@ data class Stage(
     val id: String,
     val kind: StageKind,
     val title: String,
-    /** Nombre d'étapes (positions) dans la leçon ou la série. */
+    /** Number of steps (positions) in the lesson or set. */
     val steps: Int,
 )
 
@@ -27,14 +27,14 @@ data class World(
     val number: Int,
     val title: String,
     val tagline: String,
-    /** Force du boss de fin de monde. */
+    /** Strength of the world's final boss. */
     val bossElo: Int,
     val stages: List<Stage>,
 )
 
 /**
- * Le parcours complet, des règles jusqu'à la maîtrise. Chaque monde finit
- * par une révision de tes erreurs puis un boss joué contre Stockfish.
+ * The full journey, from the rules to mastery. Each world ends with a review
+ * of the player's mistakes, then a boss game against Stockfish.
  */
 object Curriculum {
     val worlds: List<World> = listOf(
@@ -172,7 +172,7 @@ object Curriculum {
                 kind = when (kind) {
                     "L" -> StageKind.LESSON
                     "P" -> StageKind.PRACTICE
-                    else -> error("Type d'étape inconnu : $kind")
+                    else -> error("Unknown stage kind: $kind")
                 },
                 title = name,
                 steps = steps.toInt(),
@@ -187,15 +187,15 @@ object Curriculum {
         "w${world.toString().padStart(2, '0')}-${index.toString().padStart(2, '0')}"
 }
 
-/** État d'une étape pour le joueur. */
+/** State of a stage for the player. */
 enum class StageState { DONE, CURRENT, LOCKED }
 
 /**
- * Progression dans le parcours. Les étapes se débloquent dans l'ordre ;
- * aucune limite de temps ni de nombre : on avance à son rythme.
+ * Progress through the journey. Stages unlock in order;
+ * no time or count limit: the player goes at their own pace.
  */
 data class CourseProgress(val completed: Set<String> = emptySet()) {
-    /** Première étape non terminée, ou null si tout le parcours est fini. */
+    /** First unfinished stage, or null if the whole journey is done. */
     val currentStage: Stage? get() = Curriculum.allStages.firstOrNull { it.id !in completed }
 
     val currentWorld: World

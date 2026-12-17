@@ -38,7 +38,7 @@ class CoachTest {
 
     @Test
     fun judgeABlunder() {
-        // Le joueur était à +1,25 ; après son coup l'adversaire est à +0,60 (donc joueur à −0,60).
+        // The player was at +1.25; after the move the opponent is at +0.60 (so the player at −0.60).
         val j = MoveJudge.judge(
             played = Move.fromUci("f3e5"),
             scoreBefore = Score.Centipawns(125),
@@ -58,7 +58,7 @@ class CoachTest {
         assertTrue(Accuracy.ofMove(50.0) < 15.0)
         val clean = Accuracy.ofGame(List(30) { 95.0 })
         val oneBlunder = Accuracy.ofGame(List(29) { 95.0 } + 5.0)
-        assertTrue(clean > oneBlunder + 5, "une gaffe doit coûter cher : $clean vs $oneBlunder")
+        assertTrue(clean > oneBlunder + 5, "a blunder must cost a lot: $clean vs $oneBlunder")
     }
 
     @Test
@@ -103,6 +103,6 @@ class CoachTest {
         val random = Random(42)
         val counts = (1..2000).groupingBy { AdaptiveOpponent.pick(candidates, weak, random)!!.uci }.eachCount()
         assertTrue(counts.getValue("e2e4") > counts.getValue("g2g4"))
-        assertTrue((counts["g2g4"] ?: 0) > 0, "un débutant doit parfois mal jouer")
+        assertTrue((counts["g2g4"] ?: 0) > 0, "a beginner must sometimes play badly")
     }
 }

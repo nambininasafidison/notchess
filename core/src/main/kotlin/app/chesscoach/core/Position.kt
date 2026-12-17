@@ -3,15 +3,15 @@ package app.chesscoach.core
 import kotlin.math.abs
 
 /**
- * Position d'échecs immuable : placement des pièces, trait, droits de roque,
- * case de prise en passant et compteurs. [play] renvoie une nouvelle position.
+ * Immutable chess position: piece placement, side to move, castling rights,
+ * en passant square and counters. [play] returns a new position.
  */
 class Position private constructor(
     private val board: Array<Piece?>,
     val sideToMove: Side,
-    /** Bits : 1 = petit roque blanc, 2 = grand roque blanc, 4 = petit roque noir, 8 = grand roque noir. */
+    /** Bits: 1 = white kingside, 2 = white queenside, 4 = black kingside, 8 = black queenside. */
     val castlingRights: Int,
-    /** Case de prise en passant, ou -1. */
+    /** En passant square, or -1. */
     val enPassantSquare: Int,
     val halfmoveClock: Int,
     val fullmoveNumber: Int,
@@ -31,7 +31,7 @@ class Position private constructor(
         king >= 0 && isAttacked(board, king, sideToMove.opposite)
     }
 
-    /** Tous les coups légaux du camp au trait. */
+    /** All legal moves of the side to move. */
     val legalMoves: List<Move> by lazy { generateLegalMoves() }
 
     val isCheckmate: Boolean get() = inCheck && legalMoves.isEmpty()
@@ -41,12 +41,12 @@ class Position private constructor(
 
     fun isLegal(move: Move): Boolean = move in legalMoves
 
-    /** Vrai si la case est attaquée par [by]. */
+    /** True if the square is attacked by [by]. */
     fun isSquareAttacked(square: Int, by: Side): Boolean = isAttacked(board, square, by)
 
     fun isCapture(move: Move): Boolean = capturedPiece(move) != null
 
-    /** La pièce prise par ce coup (y compris en passant), ou null. */
+    /** The piece captured by this move (en passant included), or null. */
     fun capturedPiece(move: Move): Piece? {
         board[move.to]?.let { return it }
         val piece = board[move.from] ?: return null
@@ -61,7 +61,7 @@ class Position private constructor(
         return piece.type == PieceType.KING && abs(Squares.file(move.to) - Squares.file(move.from)) == 2
     }
 
-    /** Vrai si ce coup de pion doit préciser une pièce de promotion. */
+    /** True if this pawn move must specify a promotion piece. */
     fun needsPromotion(from: Int, to: Int): Boolean {
         val piece = board[from] ?: return false
         if (piece.type != PieceType.PAWN) return false
@@ -69,9 +69,9 @@ class Position private constructor(
         return Squares.rank(to) == lastRank
     }
 
-    /** Joue un coup supposé légal et renvoie la nouvelle position. */
+    /** Plays a move assumed to be legal and returns the new position. */
     fun play(move: Move): Position {
-        val piece = requireNotNull(board[move.from]) { "Aucune pièce sur ${Squares.name(move.from)}" }
+        val piece = requireNotNull(board[move.from]) { "No piece on ${Squares.name(move.from)}" }
         val next = board.copyOf()
         val captured = capturedPiece(move)
         applyMove(next, move)
@@ -97,13 +97,13 @@ class Position private constructor(
         return Position(next, sideToMove.opposite, rights, ep, halfmove, fullmove)
     }
 
-    /** Joue un coup à partir de sa notation UCI (ex. « e2e4 », « e7e8q »), s'il est légal. */
+    /** Plays a move from its UCI notation (e.g. "e2e4", "e7e8q") if it is legal. */
     fun playUci(uci: String): Position? {
         val move = runCatching { Move.fromUci(uci) }.getOrNull() ?: return null
         return if (isLegal(move)) play(move) else null
     }
 
-    /** Matériel insuffisant pour mater (roi contre roi, roi et pièce mineure, fous de même couleur). */
+    /** Not enough material to mate (king vs king, king and minor piece, same-colored bishops). */
     val hasInsufficientMaterial: Boolean
         get() {
             var minorCount = 0
@@ -127,8 +127,8 @@ class Position private constructor(
         }
 
     /**
-     * Clé d'identité pour la règle de la triple répétition : placement, trait, roques,
-     * et case en passant seulement si une prise en passant est réellement jouable.
+     * Identity key for the threefold repetition rule: placement, side to move, castling,
+     * and the en passant square only if an en passant capture is actually playable.
      */
     val repetitionKey: String by lazy {
         val fields = toFen().split(' ')
@@ -178,9 +178,9 @@ class Position private constructor(
 
     // ---------------------------------------------------------------- SAN
 
-    /** Notation algébrique abrégée du coup (ex. « Cf3 » en français, « Nf3 » en anglais). */
+    /** Short algebraic notation of the move (e.g. "Cf3" in French, "Nf3" in English). */
     fun toSan(move: Move, notation: Notation = Notation.ENGLISH): String {
-        val piece = requireNotNull(board[move.from]) { "Aucune pièce sur ${Squares.name(move.from)}" }
+        val piece = requireNotNull(board[move.from]) { "No piece on ${Squares.name(move.from)}" }
         val sb = StringBuilder()
         if (isCastling(move)) {
             sb.append(if (Squares.file(move.to) == 6) "O-O" else "O-O-O")
@@ -211,9 +211,9 @@ class Position private constructor(
     }
 
     /**
-     * Lit un coup en notation algébrique abrégée (anglaise ou française selon [notation]).
-     * Tolère les annotations (+, #, !, ?), « 0-0 », la promotion sans « = » et les
-     * précisions superflues. Renvoie null si le coup est illégal ou ambigu.
+     * Parses a move in short algebraic notation (English or French, per [notation]).
+     * Tolerates annotations (+, #, !, ?), "0-0", promotion without "=" and
+     * superfluous disambiguation. Returns null if the move is illegal or ambiguous.
      */
     fun parseSan(san: String, notation: Notation = Notation.ENGLISH): Move? {
         var s = san.trim().replace("e.p.", "").trimEnd('+', '#', '!', '?', ' ')
@@ -264,7 +264,7 @@ class Position private constructor(
         return candidates.singleOrNull()
     }
 
-    // ---------------------------------------------------------------- génération des coups
+    // ---------------------------------------------------------------- move generation
 
     private fun generateLegalMoves(): List<Move> {
         val pseudo = ArrayList<Move>(48)
@@ -415,7 +415,7 @@ class Position private constructor(
         private val ROOK_DIRS = arrayOf(intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, 1), intArrayOf(0, -1))
         private val BISHOP_DIRS = arrayOf(intArrayOf(1, 1), intArrayOf(1, -1), intArrayOf(-1, 1), intArrayOf(-1, -1))
 
-        /** Droits de roque conservés quand une pièce part de cette case ou y arrive. */
+        /** Castling rights kept when a piece leaves or reaches this square. */
         private val ROOK_RIGHTS_MASK = IntArray(64) { 0b1111 }.also {
             it[0] = 0b1111 and WQ.inv()
             it[7] = 0b1111 and WK.inv()
@@ -423,13 +423,13 @@ class Position private constructor(
             it[63] = 0b1111 and BK.inv()
         }
 
-        /** Lit une FEN complète (6 champs) ou abrégée (4 champs). */
+        /** Parses a full (6 fields) or short (4 fields) FEN. */
         fun fromFen(fen: String): Position {
             val parts = fen.trim().split(Regex("\\s+"))
-            require(parts.size >= 4) { "FEN incomplète : $fen" }
+            require(parts.size >= 4) { "Incomplete FEN: $fen" }
             val board = arrayOfNulls<Piece>(64)
             val ranks = parts[0].split('/')
-            require(ranks.size == 8) { "FEN : 8 rangées attendues" }
+            require(ranks.size == 8) { "FEN: 8 ranks expected" }
             for ((i, row) in ranks.withIndex()) {
                 val rank = 7 - i
                 var file = 0
@@ -437,18 +437,18 @@ class Position private constructor(
                     if (c.isDigit()) {
                         file += c - '0'
                     } else {
-                        require(file < 8) { "FEN : rangée trop longue ($row)" }
+                        require(file < 8) { "FEN: rank too long ($row)" }
                         board[Squares.of(file, rank)] = Piece.fromFen(c)
-                            ?: throw IllegalArgumentException("FEN : pièce inconnue '$c'")
+                            ?: throw IllegalArgumentException("FEN: unknown piece '$c'")
                         file++
                     }
                 }
-                require(file == 8) { "FEN : la rangée '$row' ne fait pas 8 cases" }
+                require(file == 8) { "FEN: rank '$row' is not 8 squares" }
             }
             val side = when (parts[1]) {
                 "w" -> Side.WHITE
                 "b" -> Side.BLACK
-                else -> throw IllegalArgumentException("FEN : trait invalide '${parts[1]}'")
+                else -> throw IllegalArgumentException("FEN: invalid side to move '${parts[1]}'")
             }
             var rights = 0
             if (parts[2] != "-") {
@@ -458,11 +458,11 @@ class Position private constructor(
                         'Q' -> WQ
                         'k' -> BK
                         'q' -> BQ
-                        else -> throw IllegalArgumentException("FEN : roque invalide '$c'")
+                        else -> throw IllegalArgumentException("FEN: invalid castling '$c'")
                     }
                 }
             }
-            // On retire les droits incohérents avec la position (roi ou tour absents).
+            // Drop rights that do not match the position (king or rook missing).
             if (board[4] !== Piece.of(PieceType.KING, Side.WHITE)) rights = rights and (WK or WQ).inv()
             if (board[60] !== Piece.of(PieceType.KING, Side.BLACK)) rights = rights and (BK or BQ).inv()
             if (board[7] !== Piece.of(PieceType.ROOK, Side.WHITE)) rights = rights and WK.inv()
@@ -473,8 +473,8 @@ class Position private constructor(
             val ep = if (parts[3] == "-") -1 else Squares.parse(parts[3])
             val halfmove = parts.getOrNull(4)?.toIntOrNull() ?: 0
             val fullmove = parts.getOrNull(5)?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-            require(board.count { it === Piece.of(PieceType.KING, Side.WHITE) } == 1) { "FEN : il faut un roi blanc" }
-            require(board.count { it === Piece.of(PieceType.KING, Side.BLACK) } == 1) { "FEN : il faut un roi noir" }
+            require(board.count { it === Piece.of(PieceType.KING, Side.WHITE) } == 1) { "FEN: exactly one white king required" }
+            require(board.count { it === Piece.of(PieceType.KING, Side.BLACK) } == 1) { "FEN: exactly one black king required" }
             return Position(board, side, rights, ep, halfmove, fullmove)
         }
 
@@ -491,13 +491,13 @@ class Position private constructor(
             return -1
         }
 
-        /** Applique un coup sur un tableau de cases (roque, en passant et promotion compris). */
+        /** Applies a move to a board array (castling, en passant and promotion included). */
         private fun applyMove(board: Array<Piece?>, move: Move) {
             val piece = board[move.from] ?: return
             val fromFile = Squares.file(move.from)
             val toFile = Squares.file(move.to)
             if (piece.type == PieceType.PAWN && fromFile != toFile && board[move.to] == null) {
-                // Prise en passant : le pion pris est à côté, sur la rangée de départ.
+                // En passant: the captured pawn is alongside, on the starting rank.
                 board[Squares.of(toFile, Squares.rank(move.from))] = null
             }
             if (piece.type == PieceType.KING && abs(toFile - fromFile) == 2) {

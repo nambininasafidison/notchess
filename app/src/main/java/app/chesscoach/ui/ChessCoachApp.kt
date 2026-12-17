@@ -37,33 +37,33 @@ import app.chesscoach.data.AppServices
 import app.chesscoach.ui.coach.CoachScreen
 import app.chesscoach.ui.components.AppIcons
 import app.chesscoach.ui.game.GameScreen
-import app.chesscoach.ui.parcours.ParcoursScreen
+import app.chesscoach.ui.journey.JourneyScreen
 import app.chesscoach.ui.play.FreeBoardScreen
 import app.chesscoach.ui.play.PlayScreen
-import app.chesscoach.ui.revisions.RevisionsScreen
+import app.chesscoach.ui.reviews.ReviewsScreen
 import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
 
 enum class Tab(val label: String, val icon: ImageVector) {
-    PARCOURS("Parcours", AppIcons.Map),
-    JOUER("Jouer", AppIcons.Board),
-    REVISIONS("Révisions", AppIcons.Review),
+    JOURNEY("Parcours", AppIcons.Map),
+    PLAY("Jouer", AppIcons.Board),
+    REVIEWS("Révisions", AppIcons.Review),
     COACH("Coach", AppIcons.Trend),
 }
 
-/** Écran plein écran posé par-dessus les onglets. */
+/** Full-screen view shown on top of the tabs. */
 enum class Overlay { NONE, FREE_BOARD, GAME }
 
-/** Racine de l'app : quatre onglets, et l'échiquier ou la partie en plein écran par-dessus. */
+/** App root: four tabs, with the free board or the game full screen on top. */
 @Composable
 fun ChessCoachApp(services: AppServices) {
-    var tab by rememberSaveable { mutableStateOf(Tab.PARCOURS) }
+    var tab by rememberSaveable { mutableStateOf(Tab.JOURNEY) }
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
     val profiles = services.profiles
     val profile = profiles.profile
 
     PlatformBackHandler(enabled = overlay != Overlay.NONE) { overlay = Overlay.NONE }
-    PlatformBackHandler(enabled = overlay == Overlay.NONE && tab != Tab.PARCOURS) { tab = Tab.PARCOURS }
+    PlatformBackHandler(enabled = overlay == Overlay.NONE && tab != Tab.JOURNEY) { tab = Tab.JOURNEY }
 
     Box(
         Modifier
@@ -87,16 +87,16 @@ fun ChessCoachApp(services: AppServices) {
                 Overlay.NONE -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
-                            Tab.PARCOURS -> ParcoursScreen(profile)
-                            Tab.JOUER -> PlayScreen(
+                            Tab.JOURNEY -> JourneyScreen(profile)
+                            Tab.PLAY -> PlayScreen(
                                 profile = profile,
                                 savedGame = profiles.savedGame,
                                 nextSide = profiles.nextSide(),
                                 onPlay = { overlay = Overlay.GAME },
                                 onOpenFreeBoard = { overlay = Overlay.FREE_BOARD },
                             )
-                            Tab.REVISIONS -> RevisionsScreen(profile.reviews, onPlay = { tab = Tab.JOUER })
-                            Tab.COACH -> CoachScreen(profile, onOpenParcours = { tab = Tab.PARCOURS })
+                            Tab.REVIEWS -> ReviewsScreen(profile.reviews, onPlay = { tab = Tab.PLAY })
+                            Tab.COACH -> CoachScreen(profile, onOpenJourney = { tab = Tab.JOURNEY })
                         }
                     }
                     BottomNav(selected = tab, onSelect = { tab = it })

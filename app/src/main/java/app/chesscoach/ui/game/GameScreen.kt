@@ -65,7 +65,7 @@ import app.chesscoach.ui.components.formatNumber
 import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
 
-/** Partie contre Stockfish avec le coach (maquette « Partie »). */
+/** Game against Stockfish with the coach (game screen mockup). */
 @Composable
 fun GameScreen(
     services: AppServices,
@@ -82,13 +82,13 @@ fun GameScreen(
             .background(Arcade.Background)
             .statusBarsPadding(),
     ) {
-        // L'échiquier prend toute la largeur, sauf sur un écran bas : il reste toujours
-        // la place du panneau du coach (~200 dp) sous les barres et la liste des coups.
+        // The board takes the full width, except on a short screen: there is always room
+        // left for the coach panel (~200 dp) below the bars and the move list.
         val boardSize = min(maxWidth - 32.dp - (if (coach) 18.dp else 0.dp), maxHeight - 470.dp).coerceAtLeast(200.dp)
         Column(
             Modifier
                 .fillMaxSize()
-                .testTag("partie")
+                .testTag("game")
                 .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" },
         ) {
             TopBar(state, viewModel.playerElo, onBack, onToggleCoach = { viewModel.setCoachEnabled(!coach) })
@@ -136,7 +136,7 @@ fun GameScreen(
                 }
             }
             if (state.phase == Phase.OVER) {
-                // Partie finie : les boutons du bilan suffisent, on lui laisse la place.
+                // Game over: the summary buttons are enough, so leave it the room.
                 Spacer(Modifier.navigationBarsPadding())
             } else {
                 ActionBar(
@@ -216,7 +216,7 @@ private fun TopBar(state: SessionState, playerElo: Int, onBack: () -> Unit, onTo
     }
 }
 
-/** Barre d'évaluation : la part des Blancs, du côté des Blancs sur l'échiquier. */
+/** Evaluation bar: White's share, on White's side of the board. */
 @Composable
 private fun EvalBar(state: SessionState, orientation: Side, modifier: Modifier) {
     val playerWin = state.evaluation?.winPercent() ?: 50.0
@@ -294,7 +294,7 @@ private fun GameMoveList(state: SessionState) {
                 )
             }
             val quality = state.judged[i]?.quality
-            // Dans la liste, on ne marque que ce qui compte : les erreurs et les coups brillants.
+            // In the list, only what matters is marked: mistakes and brilliant moves.
             val marked = quality?.takeIf { it.isError || it == MoveQuality.BRILLIANT }
             val mark = marked?.symbol.orEmpty()
             val last = i == state.moves.lastIndex
@@ -366,7 +366,7 @@ private fun Action(label: String, icon: ImageVector, enabled: Boolean, onClick: 
     }
 }
 
-// --- Ce que le coach dessine sur l'échiquier ---
+// --- What the coach draws on the board ---
 
 private fun arrowsFor(state: SessionState): List<BoardArrow> {
     val arrows = mutableListOf<BoardArrow>()

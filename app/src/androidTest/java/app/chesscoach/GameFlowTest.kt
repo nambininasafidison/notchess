@@ -29,9 +29,9 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * Une vraie partie contre Stockfish, jouée au doigt : coup, réponse du moteur, retour du
- * coach, abandon, bilan, puis la révision. Les captures vont dans le dossier externe de l'app
- * (la CI les récupère).
+ * A real game against Stockfish, played by touch: move, engine reply, coach feedback,
+ * resignation, summary, then the review. Screenshots go to the app's external folder
+ * (CI collects them).
  */
 @RunWith(AndroidJUnit4::class)
 class GameFlowTest {
@@ -45,48 +45,48 @@ class GameFlowTest {
         context.getSharedPreferences("chess_coach", Context.MODE_PRIVATE).edit().clear().commit()
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
-            shot("01-parcours")
+            shot("01-journey")
 
             compose.onNodeWithText("Jouer").performClick()
             compose.waitForIdle()
-            shot("02-jouer")
+            shot("02-play")
             press("Jouer")
 
             waitPhase("PLAYER_TURN:0")
-            shot("03-partie")
+            shot("03-game")
 
-            // 1.e4, puis Stockfish répond.
+            // 1.e4, then Stockfish replies.
             tap("e2"); tap("e4")
             continueAfterFeedback(waitPhase("PLAYER_TURN:2", "FEEDBACK:1"))
             waitPhase("PLAYER_TURN:2")
-            shot("04-reponse")
+            shot("04-reply")
 
-            // 2.Re2 : un coup douteux, le coach doit réagir.
+            // 2.Ke2: a dubious move, the coach must react.
             tap("e1"); tap("e2")
             val after = waitPhase("FEEDBACK:3", "PLAYER_TURN:4")
             shot("05-coach")
             continueAfterFeedback(after)
             waitPhase("PLAYER_TURN:4")
-            shot("06-suite")
+            shot("06-next")
 
             press("Abandon")
-            shot("07-abandon")
+            shot("07-resign")
             press("Abandonner")
             waitPhase("OVER")
-            shot("08-bilan")
+            shot("08-summary")
             assertTrue(exists("Défaite"))
 
             press("Retour")
             compose.onNodeWithText("Révisions").performClick()
             compose.waitForIdle()
-            shot("09-revisions")
+            shot("09-reviews")
             compose.onNodeWithText("Coach").performClick()
             compose.waitForIdle()
             shot("10-coach")
         }
     }
 
-    /** Touche un bouton, après l'avoir fait défiler à l'écran s'il est dans une zone qui défile. */
+    /** Taps a button, scrolling it on screen first if it is in a scrolling area. */
     private fun press(text: String) {
         val button = compose.onNode(hasText(text) and hasClickAction() and !isSelectable())
         runCatching { button.performScrollTo() }
@@ -97,10 +97,10 @@ class GameFlowTest {
     private fun exists(text: String) = runCatching { compose.onNodeWithText(text).assertExists() }.isSuccess
 
     private fun phase(): String = runCatching {
-        compose.onNodeWithTag("partie").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+        compose.onNodeWithTag("game").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
     }.getOrNull() ?: "?"
 
-    /** Attend l'une des phases (« PHASE » ou « PHASE:coups ») et la renvoie. */
+    /** Waits for one of the phases ("PHASE" or "PHASE:moves") and returns it. */
     private fun waitPhase(vararg expected: String, timeoutMs: Long = 120_000): String {
         var seen = ""
         try {
@@ -109,8 +109,8 @@ class GameFlowTest {
                 expected.any { seen == it || seen.startsWith("$it:") }
             }
         } catch (e: Throwable) {
-            shot("echec-${expected.first().replace(':', '-')}")
-            throw AssertionError("phase attendue ${expected.joinToString(" ou ")}, vue : $seen", e)
+            shot("failure-${expected.first().replace(':', '-')}")
+            throw AssertionError("expected phase ${expected.joinToString(" or ")}, seen: $seen", e)
         }
         return seen
     }
@@ -121,7 +121,7 @@ class GameFlowTest {
         }
     }
 
-    /** Touche une case (Blancs en bas). */
+    /** Taps a square (White at the bottom). */
     private fun tap(square: String) {
         val board = compose.onNodeWithContentDescription("Échiquier")
         val size = board.fetchSemanticsNode().size

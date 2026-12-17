@@ -16,14 +16,14 @@ import app.chesscoach.ui.PlayerProfile
 import app.chesscoach.ui.StoredReview
 import java.util.Locale
 
-/** Effet d'une partie sur le classement. */
+/** Effect of a game on the rating. */
 data class EloChange(val before: Int, val after: Int, val rated: Boolean) {
     val delta: Int get() = after - before
 }
 
 /**
- * Le profil du joueur et sa partie en cours, lus et écrits dans un [KeyValueStore].
- * Les écrans observent [profile] et [savedGame] (état Compose).
+ * The player's profile and game in progress, read from and written to a [KeyValueStore].
+ * Screens observe [profile] and [savedGame] (Compose state).
  */
 class ProfileRepository(
     private val store: KeyValueStore,
@@ -32,16 +32,16 @@ class ProfileRepository(
     var profile by mutableStateOf(load())
         private set
 
-    /** Partie contre Stockfish en cours, à reprendre ; null s'il n'y en a pas. */
+    /** Game against Stockfish in progress, to resume; null if there is none. */
     var savedGame by mutableStateOf(SessionSnapshot.decode(store.get(KEY_GAME)))
         private set
 
-    /** Coach activé pour les nouvelles parties. */
+    /** Coach enabled for new games. */
     var coachEnabled: Boolean
         get() = store.get(KEY_COACH) != "0"
         set(value) = store.put(KEY_COACH, if (value) "1" else "0")
 
-    /** Couleur du joueur pour la prochaine partie : on alterne, en commençant par les Blancs. */
+    /** The player's color for the next game: it alternates, starting with White. */
     fun nextSide(): Side = if (store.get(KEY_LAST_SIDE) == "w") Side.BLACK else Side.WHITE
 
     fun saveGame(snapshot: SessionSnapshot?) {
@@ -52,7 +52,7 @@ class ProfileRepository(
         store.put(KEY_GAME, snapshot?.encode())
     }
 
-    /** Une erreur de partie devient une révision. */
+    /** A game mistake becomes a review. */
     fun addReview(item: ReviewItem) {
         val review = StoredReview(item.fen, item.played, item.best, item.quality, clock())
         val others = profile.reviews.filterNot { it.fen == review.fen && it.played == review.played }
@@ -63,7 +63,7 @@ class ProfileRepository(
         update(profile.copy(reviews = profile.reviews - review))
     }
 
-    /** Fin de partie : résultat, précision et, si elle est classée, nouvel Elo. */
+    /** End of game: result, accuracy and, if rated, the new Elo. */
     fun recordGame(summary: GameSummary): EloChange {
         val p = profile
         val rating = if (summary.rated) p.rating.after(summary.opponentElo, summary.playerScore) else p.rating

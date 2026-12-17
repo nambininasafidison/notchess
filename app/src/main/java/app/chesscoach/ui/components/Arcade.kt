@@ -39,8 +39,8 @@ import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
 
 /**
- * Surface « arcade » : une face colorée posée sur une ombre pleine.
- * Au toucher, la face s'enfonce dans son ombre.
+ * "Arcade" surface: a colored face resting on a solid shadow.
+ * When pressed, the face sinks into its shadow.
  */
 @Composable
 fun ArcadeSurface(
@@ -80,7 +80,7 @@ fun ArcadeSurface(
     }
 }
 
-/** Bouton principal : grand, coloré, avec son ombre. */
+/** Primary button: large, colored, with its shadow. */
 @Composable
 fun ArcadeButton(
     text: String,
@@ -120,7 +120,7 @@ fun ArcadeButton(
     }
 }
 
-/** Bouton secondaire, sobre. */
+/** Secondary, understated button. */
 @Composable
 fun QuietButton(
     text: String,
@@ -148,7 +148,7 @@ fun QuietButton(
     }
 }
 
-/** Bouton rond de navigation (retour, fermer). */
+/** Round navigation button (back, close). */
 @Composable
 fun RoundIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -164,7 +164,7 @@ fun RoundIconButton(icon: ImageVector, contentDescription: String, onClick: () -
     }
 }
 
-/** Carte de contenu sur fond « surface ». */
+/** Content card on a "surface" background. */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
@@ -183,7 +183,7 @@ fun Panel(
     )
 }
 
-/** Petite étiquette arrondie. */
+/** Small rounded label. */
 @Composable
 fun Chip(text: String, modifier: Modifier = Modifier, color: Color = Arcade.CobaltDeep, contentColor: Color = Color(0xFFC7D0FF), dot: Color? = null) {
     Row(
@@ -200,7 +200,7 @@ fun Chip(text: String, modifier: Modifier = Modifier, color: Color = Arcade.Coba
     }
 }
 
-/** Barre de progression arrondie. */
+/** Rounded progress bar. */
 @Composable
 fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, color: Color = Arcade.Cobalt) {
     Box(
@@ -220,10 +220,10 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, color: Color = A
     }
 }
 
-/** Nombre avec espace insécable comme séparateur de milliers (« 1 184 »). */
+/** Number with a no-break space as thousands separator ("1 184"). */
 fun formatNumber(value: Int): String {
     val digits = kotlin.math.abs(value).toString()
-    // Espace insécable classique : la police Unbounded n'a pas d'espace fine.
+    // Regular no-break space: the Unbounded font has no thin space.
     val grouped = digits.reversed().chunked(3).joinToString("\u00A0").reversed()
     return if (value < 0) "−$grouped" else grouped
 }

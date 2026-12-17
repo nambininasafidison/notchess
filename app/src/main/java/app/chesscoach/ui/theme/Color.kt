@@ -2,7 +2,7 @@ package app.chesscoach.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-/** Palette « Arcade nocturne ». */
+/** "Night arcade" palette. */
 object Arcade {
     val Background = Color(0xFF0E0F12)
     val Surface = Color(0xFF17191F)

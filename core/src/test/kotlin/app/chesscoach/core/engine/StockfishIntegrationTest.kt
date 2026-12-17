@@ -30,8 +30,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Tests avec le vrai Stockfish, compilé par `tools/build-stockfish.sh --host`.
- * Ignorés si le binaire et son réseau ne sont pas là, sauf avec REQUIRE_STOCKFISH=1 (CI).
+ * Tests with the real Stockfish, built by `tools/build-stockfish.sh --host`.
+ * Skipped if the binary and its network are missing, unless REQUIRE_STOCKFISH=1 (CI).
  */
 class StockfishIntegrationTest {
     private val dir = File(System.getProperty("stockfish.dir") ?: "build/stockfish-host")
@@ -41,9 +41,9 @@ class StockfishIntegrationTest {
     fun requireStockfish() {
         val ready = binary.canExecute() && dir.listFiles().orEmpty().any { it.name.endsWith(".nnue") }
         if (System.getenv("REQUIRE_STOCKFISH") == "1") {
-            assertTrue(ready, "Stockfish ou son réseau manque dans $dir")
+            assertTrue(ready, "Stockfish or its network is missing in $dir")
         }
-        assumeTrue("Stockfish non compilé (tools/build-stockfish.sh --host)", ready)
+        assumeTrue("Stockfish not built (tools/build-stockfish.sh --host)", ready)
     }
 
     private val factory = EngineFactory {
@@ -58,14 +58,14 @@ class StockfishIntegrationTest {
             assertEquals(3, opening.lines.size)
             assertTrue(opening.depth >= 14)
             val cp = (opening.score as Score.Centipawns).value
-            assertTrue(cp in -80..120, "position initiale équilibrée : $cp")
+            assertTrue(cp in -80..120, "balanced initial position: $cp")
             assertTrue(Position.START.isLegal(opening.bestMove!!))
 
             val mate = engine.search(SearchRequest("7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", emptyList(), SearchLimits(depth = 10)))
             assertEquals(Score.Mate(1), mate.score)
             assertTrue(mate.bestMove in listOf(Move.fromUci("f7g7"), Move.fromUci("f7f8")))
 
-            // Une dame en prise : Stockfish la prend.
+            // A hanging queen: Stockfish takes it.
             val hanging = engine.search(
                 SearchRequest(null, listOf("e2e4", "e7e5", "d1h5", "b8c6", "h5e5"), SearchLimits(depth = 12)),
             )
@@ -87,7 +87,7 @@ class StockfishIntegrationTest {
 
     @Test
     fun missingNetworkIsExplained() = runBlocking<Unit> {
-        val lonely = Files.createTempDirectory("sf-sans-reseau").toFile()
+        val lonely = Files.createTempDirectory("sf-no-network").toFile()
         val copy = File(lonely, "stockfish")
         binary.copyTo(copy)
         copy.setExecutable(true)
@@ -96,7 +96,7 @@ class StockfishIntegrationTest {
         lonely.deleteRecursively()
     }
 
-    /** Une vraie partie : un joueur qui joue au hasard contre l'adversaire adaptatif. */
+    /** A real game: a player who plays at random against the adaptive opponent. */
     @Test
     fun aCoachedGameAgainstStockfish() = runBlocking<Unit> {
         val single = Dispatchers.Default.limitedParallelism(1)
@@ -117,7 +117,7 @@ class StockfishIntegrationTest {
                     session.state.first { it.phase in setOf(Phase.PLAYER_TURN, Phase.FEEDBACK, Phase.OVER, Phase.ENGINE_ERROR) }
                 }
                 when (state.phase) {
-                    Phase.ENGINE_ERROR -> error("panne du moteur : ${state.error}")
+                    Phase.ENGINE_ERROR -> error("engine failure: ${state.error}")
                     Phase.OVER -> break
                     Phase.FEEDBACK -> {
                         val feedback = assertNotNull(state.feedback)
@@ -137,7 +137,7 @@ class StockfishIntegrationTest {
             }
             val state = session.state.value
             assertTrue(state.judged.isNotEmpty())
-            assertTrue(state.judged.values.any { it.quality >= MoveQuality.INACCURACY }, "jouer au hasard fait des erreurs")
+            assertTrue(state.judged.values.any { it.quality >= MoveQuality.INACCURACY }, "playing at random makes mistakes")
             assertTrue(state.evaluation != null)
         } finally {
             withContext(single) { session.close() }

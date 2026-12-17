@@ -11,7 +11,7 @@ class GameTest {
     fun foolsMate() {
         val game = Game.fromMoves("1. f3 e5 2. g4 Qh4#")
         assertEquals(GameResult(Outcome.BLACK_WINS, EndReason.CHECKMATE), game.result)
-        assertFalse(game.play(Move.fromUci("e2e4")), "aucun coup après la fin")
+        assertFalse(game.play(Move.fromUci("e2e4")), "no move after the end")
     }
 
     @Test
@@ -80,7 +80,7 @@ class GameTest {
     @Test
     fun pgnExport() {
         val game = Game.fromMoves("e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#")
-        val pgn = game.toPgn(mapOf("White" to "Moi", "Black" to "Stockfish"))
+        val pgn = game.toPgn(mapOf("White" to "Me", "Black" to "Stockfish"))
         assertTrue(pgn.contains("[Result \"1-0\"]"))
         assertTrue(pgn.endsWith("1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0"))
     }

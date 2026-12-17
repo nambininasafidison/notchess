@@ -2,19 +2,19 @@ package app.chesscoach.core.coach
 
 import app.chesscoach.core.Move
 
-/** Verdict du coach sur un coup joué. */
+/** The coach's verdict on a played move. */
 data class MoveJudgement(
     val played: Move,
     val quality: MoveQuality,
-    /** Chances de gain du joueur avant le coup (avec le meilleur jeu), 0 à 100. */
+    /** Player's winning chances before the move (with best play), 0 to 100. */
     val winBefore: Double,
-    /** Chances de gain du joueur après le coup joué, 0 à 100. */
+    /** Player's winning chances after the played move, 0 to 100. */
     val winAfter: Double,
-    /** Le coup que le moteur aurait joué. */
+    /** The move the engine would have played. */
     val bestMove: Move?,
-    /** La meilleure réponse adverse au coup joué : ce qu'il fallait craindre. */
+    /** The opponent's best reply to the played move: what to fear. */
     val refutation: Move?,
-    /** Évaluation après le coup, du point de vue du joueur. */
+    /** Evaluation after the move, from the player's point of view. */
     val scoreAfter: Score,
 ) {
     val winPercentLoss: Double get() = (winBefore - winAfter).coerceAtLeast(0.0)
@@ -23,11 +23,11 @@ data class MoveJudgement(
 
 object MoveJudge {
     /**
-     * @param scoreBefore évaluation de la position avant le coup, du point de vue du joueur.
-     * @param bestMove meilleur coup du moteur dans cette position.
-     * @param scoreAfterForOpponent évaluation après le coup, du point de vue de l'adversaire
-     *   (c'est à lui de jouer), telle que le moteur la renvoie.
-     * @param bestReply meilleure réponse adverse trouvée par le moteur.
+     * @param scoreBefore evaluation of the position before the move, from the player's point of view.
+     * @param bestMove the engine's best move in that position.
+     * @param scoreAfterForOpponent evaluation after the move, from the opponent's point of view
+     *   (the opponent is to move), as the engine reports it.
+     * @param bestReply the opponent's best reply found by the engine.
      */
     fun judge(
         played: Move,
@@ -53,8 +53,8 @@ object MoveJudge {
     }
 
     /**
-     * Juge un coup qui termine la partie (mat, pat, nulle) : il n'y a plus rien à analyser
-     * après lui. [playerScore] vaut 1 si le joueur gagne, 0,5 pour une nulle.
+     * Judges a move that ends the game (mate, stalemate, draw): there is nothing left to
+     * analyse after it. [playerScore] is 1 if the player wins, 0.5 for a draw.
      */
     fun judgeFinal(
         played: Move,

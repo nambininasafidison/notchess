@@ -71,18 +71,18 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Flèche dessinée sur l'échiquier (idée de coup, menace…). */
+/** Arrow drawn on the board (move idea, threat…). */
 data class BoardArrow(val from: Int, val to: Int, val color: Color)
 
-/** Pastille dans le coin d'une case (« ?? », « ! », « ★ »). */
+/** Badge in the corner of a square ("??", "!", "★"). */
 data class BoardBadge(val square: Int, val symbol: String, val color: Color, val ink: Color = Color.White)
 
-/** Teinte mélangée à la couleur d'une case. */
+/** Tint blended into a square's color. */
 data class SquareTint(val square: Int, val color: Color, val amount: Float)
 
 /**
- * L'échiquier : cases, pièces, coordonnées, coup précédent, flèches et pastilles.
- * Se joue au toucher (case de départ puis d'arrivée) ou en glissant la pièce.
+ * The board: squares, pieces, coordinates, last move, arrows and badges.
+ * Played by tapping (from square, then to square) or by dragging the piece.
  */
 @Composable
 fun ChessBoard(
@@ -93,7 +93,7 @@ fun ChessBoard(
     arrows: List<BoardArrow> = emptyList(),
     badges: List<BoardBadge> = emptyList(),
     tints: List<SquareTint> = emptyList(),
-    /** Camp que le joueur peut déplacer ; null = échiquier en lecture seule. */
+    /** Side the player may move; null = read-only board. */
     movableSide: Side? = position.sideToMove,
     showCoordinates: Boolean = true,
     cornerRadius: Dp = 14.dp,
@@ -109,8 +109,8 @@ fun ChessBoard(
     var dragPoint by remember { mutableStateOf(Offset.Zero) }
     var pendingPromotion by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
-    // Animation du dernier coup quand la position avance d'un coup (pas après un glisser-déposer).
-    // Calculée pendant la composition pour que la pièce ne s'affiche jamais d'abord à l'arrivée.
+    // Animates the last move when the position advances by one move (not after a drag and drop).
+    // Computed during composition so the piece never shows up at its destination first.
     val memory = remember { BoardMemory() }
     val slideMove: Move? = remember(position) {
         val before = memory.previous
@@ -189,7 +189,7 @@ fun ChessBoard(
                         val ownPiece = startPiece != null && startPiece.side == side && pos.sideToMove == side
                         val wasSelected = selected
 
-                        // Toucher une case d'arrivée valide joue le coup tout de suite.
+                        // Tapping a valid destination square plays the move right away.
                         if (wasSelected != null && wasSelected != start && !ownPiece) {
                             tryMove(wasSelected, start, dragged = false)
                             if (selected == wasSelected) selected = null
@@ -233,13 +233,13 @@ fun ChessBoard(
             val legalTargets = selected?.let { s -> pos.legalMovesFrom(s).map { it.to }.toSet() } ?: emptySet()
             val checkSquare = if (pos.inCheck) pos.kingSquare(pos.sideToMove) else -1
 
-            // Cases et surlignages.
+            // Squares and highlights.
             for (square in 0 until 64) {
                 val o = origin(square)
                 val light = Squares.isLight(square)
                 var color = if (light) Arcade.BoardLight else Arcade.BoardDark
                 if (lastMove != null && (square == lastMove.from || square == lastMove.to)) {
-                    // Sur une case bleue, un mélange léger tirerait vers le gris : on appuie plus.
+                    // On a blue square a light blend would look grey: blend more.
                     color = lerp(color, Arcade.LastMove, if (light) 0.42f else 0.62f)
                 }
                 tints.filter { it.square == square }.forEach { color = lerp(color, it.color, it.amount) }
@@ -260,7 +260,7 @@ fun ChessBoard(
 
             if (showCoordinates) drawCoordinates(labels, sq, orientation)
 
-            // Pièces.
+            // Pieces.
             for (square in 0 until 64) {
                 val piece = pos.pieceAt(square) ?: continue
                 if (square == dragFrom) continue
@@ -272,7 +272,7 @@ fun ChessBoard(
                 drawPiece(painters.getValue(piece), o, sq)
             }
 
-            // Coups possibles de la pièce sélectionnée.
+            // Possible moves of the selected piece.
             val hint = Arcade.Ink.copy(alpha = 0.24f)
             for (t in legalTargets) {
                 val c = origin(t) + Offset(sq / 2, sq / 2)
@@ -286,7 +286,7 @@ fun ChessBoard(
             arrows.forEach { drawArrow(it, origin(it.from), origin(it.to), sq) }
             badges.forEach { drawBadge(it, origin(it.square), sq, boardPx, textMeasurer) }
 
-            // Pièce en cours de glisser, un peu agrandie et au-dessus du doigt.
+            // Piece being dragged, slightly enlarged and above the finger.
             dragFrom?.let { from ->
                 pos.pieceAt(from)?.let { piece ->
                     squareAt(dragPoint)?.let { hover ->
@@ -367,13 +367,13 @@ private fun frenchName(type: PieceType) = when (type) {
     PieceType.PAWN -> "pion"
 }
 
-/** Mémoire de l'échiquier entre deux compositions (hors état observé). */
+/** Board memory between compositions (outside observed state). */
 private class BoardMemory {
     var previous: Position? = null
     var skipNextSlide = false
 }
 
-/** Les 12 peintres de pièces, créés une fois par composition. */
+/** The 12 piece painters, created once per composition. */
 @Composable
 fun rememberPiecePainters(): Map<Piece, VectorPainter> {
     fun vector(piece: Piece): ImageVector {
@@ -397,7 +397,7 @@ fun rememberPiecePainters(): Map<Piece, VectorPainter> {
     return result
 }
 
-/** Dessine une pièce dans un carré de côté [size] dont le coin haut-gauche est [topLeft]. */
+/** Draws a piece in a square of side [size] whose top-left corner is [topLeft]. */
 fun DrawScope.drawPiece(painter: VectorPainter, topLeft: Offset, size: Float) {
     val inset = size * 0.02f
     translate(topLeft.x + inset, topLeft.y + inset) {
@@ -408,7 +408,7 @@ fun DrawScope.drawPiece(painter: VectorPainter, topLeft: Offset, size: Float) {
 private class CoordinateLabels(val files: List<TextLayoutResult>, val ranks: List<TextLayoutResult>, val filesDark: List<TextLayoutResult>, val ranksDark: List<TextLayoutResult>)
 
 private fun coordinateLabels(measurer: TextMeasurer, sq: Float, density: Density): CoordinateLabels {
-    // Taille calculée depuis la taille des cases, quelle que soit l'échelle de police du téléphone.
+    // Size derived from the square size, whatever the phone's font scale.
     val fontSize = with(density) { (sq * 0.215f).toSp() }
     fun style(color: Color) = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = fontSize, color = color)
     fun measure(text: String, color: Color) = measurer.measure(text, style(color))
@@ -420,7 +420,7 @@ private fun coordinateLabels(measurer: TextMeasurer, sq: Float, density: Density
     )
 }
 
-/** Lettres sur la rangée du bas, chiffres sur la colonne de gauche, dans la couleur de la case opposée. */
+/** Letters on the bottom rank, digits on the left file, in the opposite square color. */
 private fun DrawScope.drawCoordinates(labels: CoordinateLabels, sq: Float, orientation: Side) {
     for (col in 0..7) {
         val file = if (orientation == Side.WHITE) col else 7 - col

@@ -23,8 +23,8 @@ dependencies {
 }
 
 tasks.test {
-    // Tests d'intégration avec un vrai Stockfish (voir tools/build-stockfish.sh --host).
-    // Sans binaire, ils sont ignorés.
+    // Integration tests with a real Stockfish (see tools/build-stockfish.sh --host).
+    // Without the binary, they are skipped.
     val stockfishDir = rootProject.layout.projectDirectory.dir("build/stockfish-host")
     systemProperty("stockfish.dir", stockfishDir.asFile.absolutePath)
     testLogging {

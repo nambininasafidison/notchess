@@ -1,1 +1,1 @@
-# Règles R8 de l'application. Compose et AndroidX fournissent les leurs.
+# R8 rules for the app. Compose and AndroidX ship their own.

@@ -11,7 +11,7 @@ import app.chesscoach.core.PlayedMove
 import app.chesscoach.core.Position
 import app.chesscoach.core.Side
 
-/** Ce que l'écran de l'échiquier libre affiche. */
+/** What the free board screen shows. */
 data class FreeBoardState(
     val position: Position,
     val moves: List<PlayedMove>,
@@ -22,7 +22,7 @@ data class FreeBoardState(
     val canUndo: Boolean get() = moves.isNotEmpty()
 }
 
-/** Partie libre : on joue les deux camps. Survit aux changements de configuration. */
+/** Free game: the player plays both sides. Survives configuration changes. */
 class FreeBoardViewModel : ViewModel() {
     private var game = Game()
     private var orientation = Side.WHITE

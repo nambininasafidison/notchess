@@ -26,7 +26,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GameSessionTest {
-    /** Dame blanche d1 ; d5 est défendu par e6 : Dxd5 laisse la dame. */
+    /** White queen on d1; d5 is defended by e6: Qxd5 hangs the queen. */
     private val queenTrap = "4k3/8/4p3/3p4/8/8/8/3QK3 w - - 0 1"
 
     private class Recorder : SessionListener {
@@ -52,14 +52,14 @@ class GameSessionTest {
     ) = GameSession(EngineFactory { engine }, config, this, recorder, Random(1), restore = restore)
 
     /**
-     * Moteur à deux avis : le moteur matériel en recherche rapide, et, aux profondeurs
-     * de contre-vérification, un avis profond sur la position après le coup ([deepAfter],
-     * du point de vue des Noirs) quand il est donné.
+     * Engine with two opinions: the material engine for quick searches and, at
+     * double-check depths, a deep opinion on the position after the move ([deepAfter],
+     * from Black's point of view) when given.
      */
     private class SecondOpinion(private val deepAfter: Score?) : ChessEngine {
         private val inner = MaterialChessEngine()
         val depths = mutableListOf<Int?>()
-        override val name = "Deux avis"
+        override val name = "Second opinion"
         override suspend fun search(request: SearchRequest, stop: StopSignal?): SearchResult {
             depths += request.limits.depth
             val quick = inner.search(request, stop)
@@ -77,7 +77,7 @@ class GameSessionTest {
     }
 
     @Test
-    fun uneGaffeEstRecompteeEnProfondeurAvantDEtreAnnoncee() = runTest {
+    fun aBlunderIsRecheckedDeeperBeforeBeingAnnounced() = runTest {
         val engine = SecondOpinion(deepAfter = null)
         val recorder = Recorder()
         val s = GameSession(EngineFactory { engine }, GameConfig(Side.WHITE, 1500, startFen = queenTrap), this, recorder, Random(1))
@@ -87,14 +87,14 @@ class GameSessionTest {
         advanceUntilIdle()
         assertEquals(MoveQuality.BLUNDER, s.state.value.feedback?.quality)
         assertEquals(Phase.FEEDBACK, s.state.value.phase)
-        // L'analyse faite pendant la réflexion est déjà assez profonde ; la position après est recomptée.
+        // The analysis made while thinking is already deep enough; the position after is rechecked.
         assertEquals(listOf<Int?>(30, 16, SessionTiming().verifyDepth), engine.depths.toList())
         assertEquals(1, recorder.reviews.size)
     }
 
     @Test
-    fun uneFausseAlerteNEstPasAnnoncee() = runTest {
-        // L'analyse rapide voit la dame perdue, l'analyse profonde dit que les Blancs gardent +7.
+    fun aFalseAlarmIsNotAnnounced() = runTest {
+        // The quick analysis sees the queen lost; the deep one says White keeps +7.
         val engine = SecondOpinion(deepAfter = Score.Centipawns(-700))
         val recorder = Recorder()
         val s = GameSession(EngineFactory { engine }, GameConfig(Side.WHITE, 1500, startFen = queenTrap), this, recorder, Random(1))
@@ -103,19 +103,19 @@ class GameSessionTest {
         s.play(Move.fromUci("d1d5"))
         advanceUntilIdle()
         val quality = s.state.value.judged[0]?.quality
-        assertTrue(quality != null && !quality.isError, "pas d'erreur après contre-vérification : $quality")
-        assertTrue(recorder.reviews.isEmpty(), "pas de révision pour une fausse alerte")
+        assertTrue(quality != null && !quality.isError, "no mistake after the double-check: $quality")
+        assertTrue(recorder.reviews.isEmpty(), "no review for a false alarm")
     }
 
     @Test
-    fun unBonCoupNeDemandePasDeContreVerification() = runTest {
+    fun aGoodMoveNeedsNoDoubleCheck() = runTest {
         val engine = SecondOpinion(deepAfter = null)
         val s = GameSession(EngineFactory { engine }, GameConfig(Side.WHITE, 1500, startFen = queenTrap), this, Recorder(), Random(1))
         s.start()
         advanceUntilIdle()
         s.play(Move.fromUci("e1e2"))
         advanceUntilIdle()
-        assertTrue(engine.depths.none { it == SessionTiming().verifyDepth }, "pas de recherche profonde inutile : ${engine.depths}")
+        assertTrue(engine.depths.none { it == SessionTiming().verifyDepth }, "no needless deep search: ${engine.depths}")
     }
 
     @Test
@@ -154,7 +154,7 @@ class GameSessionTest {
         s.play(Move.fromUci("d1d2"))
         advanceUntilIdle()
         val after = s.state.value
-        assertEquals(Phase.PLAYER_TURN, after.phase, "Stockfish a répondu, c'est de nouveau à toi")
+        assertEquals(Phase.PLAYER_TURN, after.phase, "Stockfish replied, it is the player's turn again")
         assertEquals(2, after.moves.size)
         assertTrue(after.judged[0]!!.quality.ordinal <= MoveQuality.GOOD.ordinal)
         assertTrue(after.feedback!!.stale)
@@ -163,7 +163,7 @@ class GameSessionTest {
         advanceUntilIdle()
         val summary = recorder.finished.single()
         assertEquals(0.0, summary.playerScore)
-        assertFalse(summary.rated, "rejouer un coup est une aide")
+        assertFalse(summary.rated, "retrying a move counts as help")
         assertEquals(EndReason.RESIGNATION, summary.result.reason)
     }
 
@@ -209,7 +209,7 @@ class GameSessionTest {
         assertEquals(Phase.PLAYER_TURN, state.phase)
         assertEquals(1, state.moves.size)
         assertEquals(Side.WHITE, state.moves.single().side)
-        assertFalse(state.canUndo, "rien à reprendre avant ton premier coup")
+        assertFalse(state.canUndo, "nothing to take back before the first move")
     }
 
     @Test
@@ -240,7 +240,7 @@ class GameSessionTest {
         advanceUntilIdle()
         val second = assertNotNull(s.state.value.hint)
         assertEquals(first.from, second.move!!.from)
-        assertEquals(1, s.state.value.aids, "un seul indice compté par position")
+        assertEquals(1, s.state.value.aids, "only one hint counted per position")
     }
 
     @Test
@@ -283,14 +283,14 @@ class GameSessionTest {
         val state = s.state.value
         assertEquals(Phase.PLAYER_TURN, state.phase)
         assertNull(state.feedback)
-        assertEquals(MoveQuality.BLUNDER, state.judged[0]?.quality, "le coup est quand même jugé")
-        assertEquals(1, recorder.reviews.size, "et l'erreur part en révision")
+        assertEquals(MoveQuality.BLUNDER, state.judged[0]?.quality, "the move is judged anyway")
+        assertEquals(1, recorder.reviews.size, "and the mistake goes to reviews")
     }
 
     @Test
     fun snapshotDecodeRejectsGarbage() {
         assertNull(SessionSnapshot.decode(""))
-        assertNull(SessionSnapshot.decode("autre-format\nside=w"))
+        assertNull(SessionSnapshot.decode("other-format\nside=w"))
         assertNull(SessionSnapshot.decode("partie-v1\nside=w"))
     }
 }

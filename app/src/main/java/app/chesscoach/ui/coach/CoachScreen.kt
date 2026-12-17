@@ -25,9 +25,9 @@ import app.chesscoach.ui.components.formatNumber
 import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
 
-/** Onglet « Coach » : où tu en es, et la suite. */
+/** "Coach" tab: where the player stands, and what comes next. */
 @Composable
-fun CoachScreen(profile: PlayerProfile, onOpenParcours: () -> Unit) {
+fun CoachScreen(profile: PlayerProfile, onOpenJourney: () -> Unit) {
     val total = Curriculum.allStages.size
     val done = profile.progress.completed.size
     val next = profile.progress.currentStage
@@ -85,7 +85,7 @@ fun CoachScreen(profile: PlayerProfile, onOpenParcours: () -> Unit) {
                 Text("Prochaine étape", style = ArcadeType.Caption, color = Arcade.Muted)
                 Text(next.title, style = ArcadeType.TitleSmall, color = Arcade.Text)
             }
-            ArcadeButton("Voir le parcours", onOpenParcours, icon = AppIcons.Map, modifier = Modifier.fillMaxWidth())
+            ArcadeButton("Voir le parcours", onOpenJourney, icon = AppIcons.Map, modifier = Modifier.fillMaxWidth())
         }
     }
 }

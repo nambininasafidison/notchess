@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class RatingTest {
     @Test
-    fun kFactorSuitLeDebutEtLesSeries() {
+    fun kFactorFollowsEarlyGamesAndStreaks() {
         assertEquals(80, Elo.kFactor(0))
         assertEquals(40, Elo.kFactor(10))
         assertEquals(24, Elo.kFactor(30))
@@ -19,7 +19,7 @@ class RatingTest {
     }
 
     @Test
-    fun adversaireReleveParLaSerie() {
+    fun opponentIsRaisedByTheStreak() {
         assertEquals(1259, AdaptiveOpponent.targetElo(1184))
         assertEquals(1359, AdaptiveOpponent.targetElo(1184, winStreak = 1))
         assertEquals(1759, AdaptiveOpponent.targetElo(1184, winStreak = 5))
@@ -28,19 +28,19 @@ class RatingTest {
     }
 
     @Test
-    fun serieRemiseAZeroSansVictoire() {
+    fun streakResetsWithoutAWin() {
         val start = Rating(elo = 1000, ratedGames = 40, winStreak = 3)
         val win = start.after(opponent = 1375, score = 1.0)
         assertEquals(4, win.winStreak)
         assertEquals(41, win.ratedGames)
-        assertTrue(win.elo > 1100, "une victoire en série contre +375 rapporte gros : ${win.elo}")
+        assertTrue(win.elo > 1100, "a streak win against +375 pays off big: ${win.elo}")
         assertEquals(0, start.after(1375, 0.5).winStreak)
         val loss = start.after(1375, 0.0)
         assertEquals(0, loss.winStreak)
-        assertTrue(loss.elo >= 985, "perdre contre bien plus fort coûte peu : ${loss.elo}")
+        assertTrue(loss.elo >= 985, "losing to a much stronger opponent costs little: ${loss.elo}")
     }
 
-    /** Joue [games] parties classées pour un joueur dont la vraie force est [strength]. */
+    /** Plays [games] rated games for a player whose true strength is [strength]. */
     private fun career(strength: Int, games: Int, seed: Int): List<Int> {
         val random = Random(seed)
         var rating = Rating()
@@ -62,20 +62,20 @@ class RatingTest {
     private fun median(values: List<Int>) = values.sorted()[values.size / 2]
 
     @Test
-    fun unJoueurFortRattrapeSonNiveauEnQuelquesDizainesDeParties() {
+    fun aStrongPlayerReachesTheirLevelWithinAFewDozenGames() {
         for ((strength, maxGames) in listOf(2000 to 45, 2800 to 60)) {
             val needed = (0 until 200).map { seed ->
                 career(strength, 300, seed).indexOfFirst { it >= strength - 100 }.let { if (it < 0) 999 else it + 1 }
             }
-            assertTrue(median(needed) <= maxGames, "niveau $strength atteint en ${median(needed)} parties (médiane)")
+            assertTrue(median(needed) <= maxGames, "level $strength reached in ${median(needed)} games (median)")
         }
     }
 
     @Test
-    fun pasDInflationQuandOnJoueASonNiveau() {
+    fun noInflationWhenPlayingAtYourLevel() {
         for (strength in listOf(800, 1200, 2000)) {
             val late = (0 until 100).map { seed -> career(strength, 300, seed).drop(150).average() }.average()
-            assertTrue(kotlin.math.abs(late - strength) < 60, "niveau $strength, classement moyen $late")
+            assertTrue(kotlin.math.abs(late - strength) < 60, "level $strength, average rating $late")
         }
     }
 }

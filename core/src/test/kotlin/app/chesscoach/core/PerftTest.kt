@@ -4,8 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Perft : compte toutes les suites de coups légaux jusqu'à une profondeur donnée.
- * Les valeurs de référence sont celles de chessprogramming.org.
+ * Perft: counts every sequence of legal moves up to a given depth.
+ * Reference values come from chessprogramming.org.
  */
 class PerftTest {
     private fun perft(position: Position, depth: Int): Long {
@@ -19,7 +19,7 @@ class PerftTest {
     private fun check(fen: String, vararg expected: Long) {
         val position = Position.fromFen(fen)
         for ((i, count) in expected.withIndex()) {
-            assertEquals(count, perft(position, i + 1), "perft ${i + 1} de $fen")
+            assertEquals(count, perft(position, i + 1), "perft ${i + 1} of $fen")
         }
     }
 

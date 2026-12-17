@@ -1,6 +1,6 @@
 package app.chesscoach.core
 
-/** Camp au trait : les Blancs ou les Noirs. */
+/** A side: White or Black. */
 enum class Side {
     WHITE, BLACK;
 
@@ -8,8 +8,8 @@ enum class Side {
 }
 
 /**
- * Type de pièce, avec sa lettre en notation anglaise (FEN, UCI, PGN)
- * et en notation française (R, D, T, F, C).
+ * Piece type, with its letter in English notation (FEN, UCI, PGN)
+ * and in French notation (R, D, T, F, C).
  */
 enum class PieceType(val letter: Char, val frenchLetter: Char) {
     PAWN('P', 'P'),
@@ -24,7 +24,7 @@ enum class PieceType(val letter: Char, val frenchLetter: Char) {
     }
 }
 
-/** Une pièce : son type et son camp. Les instances sont partagées (voir [of]). */
+/** A piece: its type and side. Instances are shared (see [of]). */
 class Piece private constructor(val type: PieceType, val side: Side) {
     val fenChar: Char get() = if (side == Side.WHITE) type.letter else type.letter.lowercaseChar()
 
@@ -43,7 +43,7 @@ class Piece private constructor(val type: PieceType, val side: Side) {
 }
 
 /**
- * Les cases sont numérotées de 0 (a1) à 63 (h8) : case = rangée * 8 + colonne.
+ * Squares are numbered from 0 (a1) to 63 (h8): square = rank * 8 + file.
  */
 object Squares {
     fun of(file: Int, rank: Int): Int = rank * 8 + file
@@ -55,15 +55,15 @@ object Squares {
     fun name(square: Int): String = "${'a' + file(square)}${rank(square) + 1}"
 
     fun parse(name: String): Int {
-        require(name.length == 2) { "Case invalide : $name" }
+        require(name.length == 2) { "Invalid square: $name" }
         val file = name[0] - 'a'
         val rank = name[1] - '1'
-        require(onBoard(file, rank)) { "Case invalide : $name" }
+        require(onBoard(file, rank)) { "Invalid square: $name" }
         return of(file, rank)
     }
 }
 
-/** Un coup : case de départ, case d'arrivée et pièce de promotion éventuelle. */
+/** A move: from square, to square and optional promotion piece. */
 data class Move(val from: Int, val to: Int, val promotion: PieceType? = null) {
     val uci: String
         get() = Squares.name(from) + Squares.name(to) + (promotion?.letter?.lowercaseChar()?.toString() ?: "")
@@ -72,9 +72,9 @@ data class Move(val from: Int, val to: Int, val promotion: PieceType? = null) {
 
     companion object {
         fun fromUci(uci: String): Move {
-            require(uci.length == 4 || uci.length == 5) { "Coup UCI invalide : $uci" }
+            require(uci.length == 4 || uci.length == 5) { "Invalid UCI move: $uci" }
             val promotion = if (uci.length == 5) {
-                PieceType.fromLetter(uci[4]) ?: throw IllegalArgumentException("Promotion invalide : $uci")
+                PieceType.fromLetter(uci[4]) ?: throw IllegalArgumentException("Invalid promotion: $uci")
             } else {
                 null
             }
@@ -83,5 +83,5 @@ data class Move(val from: Int, val to: Int, val promotion: PieceType? = null) {
     }
 }
 
-/** Notation utilisée pour afficher les coups. */
+/** Notation used to display moves. */
 enum class Notation { ENGLISH, FRENCH }

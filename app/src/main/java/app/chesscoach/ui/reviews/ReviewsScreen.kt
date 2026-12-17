@@ -1,4 +1,4 @@
-package app.chesscoach.ui.revisions
+package app.chesscoach.ui.reviews
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,14 +39,14 @@ import app.chesscoach.ui.game.QualityStyle
 import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
 
-/** Exemple montré tant qu'il n'y a pas d'erreurs : le piège de Blackburne-Shilling. */
+/** Example shown while there are no mistakes: the Blackburne Shilling trap. */
 private val ExamplePosition = Position.fromFen("r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
 
-/** Onglet « Révisions » : tes erreurs, à rejouer jusqu'à les maîtriser. */
+/** "Reviews" tab: the player's mistakes, to replay until mastered. */
 @Composable
-fun RevisionsScreen(reviews: List<StoredReview>, onPlay: () -> Unit) {
+fun ReviewsScreen(reviews: List<StoredReview>, onPlay: () -> Unit) {
     if (reviews.isEmpty()) {
-        EmptyRevisions(onPlay)
+        EmptyReviews(onPlay)
         return
     }
     val newestFirst = remember(reviews) { reviews.sortedByDescending { it.createdAt } }
@@ -125,7 +125,7 @@ private fun sanOrUci(position: Position, move: Move): String =
     runCatching { position.toSan(move, Notation.FRENCH) }.getOrDefault(move.uci)
 
 @Composable
-private fun EmptyRevisions(onPlay: () -> Unit) {
+private fun EmptyReviews(onPlay: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
