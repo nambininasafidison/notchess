@@ -43,6 +43,7 @@ import app.notchess.core.Language
 import app.notchess.core.coach.Placement
 import app.notchess.core.coach.SelfAssessedLevel
 import app.notchess.data.PuzzleRepository
+import app.notchess.data.SoundPlayer
 import app.notchess.data.SettingsRepository
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.ChessBoard
@@ -67,6 +68,7 @@ private enum class OnboardingStep { WELCOME, LEVEL, TEST, RESULT }
 fun OnboardingScreen(
     settings: SettingsRepository,
     puzzles: PuzzleRepository,
+    sounds: SoundPlayer,
     onDone: (Placement) -> Unit,
 ) {
     var step by rememberSaveable { mutableStateOf(OnboardingStep.WELCOME) }
@@ -87,6 +89,7 @@ fun OnboardingScreen(
             )
             OnboardingStep.TEST, OnboardingStep.RESULT -> PlacementRun(
                 puzzles = puzzles,
+                sounds = sounds,
                 showResult = step == OnboardingStep.RESULT,
                 onFinished = { step = OnboardingStep.RESULT },
                 onDone = onDone,
@@ -203,10 +206,11 @@ private fun LevelCard(title: String, detail: String, onClick: () -> Unit) {
 @Composable
 private fun PlacementRun(
     puzzles: PuzzleRepository,
+    sounds: SoundPlayer,
     showResult: Boolean,
     onFinished: () -> Unit,
     onDone: (Placement) -> Unit,
-    viewModel: PlacementViewModel = viewModel { PlacementViewModel(puzzles) },
+    viewModel: PlacementViewModel = viewModel { PlacementViewModel(puzzles, sounds) },
 ) {
     LaunchedEffect(viewModel.stage) {
         if (viewModel.stage == PlacementStage.DONE && !showResult) onFinished()
@@ -215,7 +219,7 @@ private fun PlacementRun(
         PlacementResult(viewModel.result, onDone)
         return
     }
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("placement").semantics { stateDescription = viewModel.stage.name }) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("placement").semantics { stateDescription = "${viewModel.stage.name}:${viewModel.puzzle?.id.orEmpty()}" }) {
         val boardSize = min(maxWidth - 32.dp, maxHeight - 260.dp).coerceAtLeast(200.dp)
         Column(
             Modifier.fillMaxSize().padding(vertical = 16.dp),

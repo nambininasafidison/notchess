@@ -7,12 +7,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.notchess.core.Move
 import app.notchess.core.Position
+import app.notchess.core.audio.Sound
 import app.notchess.core.coach.Placement
 import app.notchess.core.coach.PlacementTest
 import app.notchess.core.puzzle.Puzzle
 import app.notchess.core.puzzle.PuzzleAnswer
 import app.notchess.core.puzzle.PuzzleSession
 import app.notchess.data.PuzzleRepository
+import app.notchess.data.SoundPlayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -26,6 +28,7 @@ enum class PlacementStage { LOADING, UNAVAILABLE, SOLVING, REPLYING, RIGHT, WRON
  */
 class PlacementViewModel(
     private val puzzles: PuzzleRepository,
+    private val sounds: SoundPlayer = SoundPlayer.SILENT,
     private val random: Random = Random.Default,
 ) : ViewModel() {
     private val test = PlacementTest()
@@ -81,6 +84,7 @@ class PlacementViewModel(
             delay(SETUP_DELAY_MS)
             position = s.position
             lastMove = s.lastMove
+            s.lastMove?.let { sounds.play(Sound.forMove(picked.setup, it)) }
             stage = PlacementStage.SOLVING
         }
     }
@@ -99,10 +103,13 @@ class PlacementViewModel(
             is PuzzleAnswer.Correct -> {
                 position = before.play(move)
                 lastMove = move
+                sounds.play(Sound.forMove(before, move))
                 stage = PlacementStage.REPLYING
                 viewModelScope.launch {
                     delay(REPLY_DELAY_MS)
+                    val afterMove = position
                     position = s.position
+                    sounds.play(Sound.forMove(afterMove, answer.reply))
                     lastMove = answer.reply
                     stage = PlacementStage.SOLVING
                 }
@@ -124,6 +131,9 @@ class PlacementViewModel(
     }
 
     private fun answer(solved: Boolean) {
+        sounds.play(if (solved) Sound.SUCCESS else Sound.WRONG)
+        // Placement puzzles do not come back in the tactics tab.
+        puzzle?.let { puzzles.markSeen(it, solved = false) }
         test.record(solved)
         answered = test.answered
         stage = if (solved) PlacementStage.RIGHT else PlacementStage.WRONG

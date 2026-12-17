@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.notchess.core.Move
 import app.notchess.core.Side
+import app.notchess.core.audio.Sound
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.play.GameConfig
 import app.notchess.core.play.GameSession
@@ -18,19 +19,25 @@ import app.notchess.core.play.SessionSnapshot
 import app.notchess.core.play.SessionState
 import app.notchess.data.EloChange
 import app.notchess.data.ProfileRepository
+import app.notchess.data.SoundPlayer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
  * A game against Stockfish: connects the coach's [GameSession] to the screen and the
  * profile (game saving, reviews, Elo). Resumes the game in progress if there is one.
+ * Every move of either side makes its board sound; a win plays the success chime.
  */
 class GameViewModel(
     private val engines: EngineFactory,
     private val profiles: ProfileRepository,
+    private val sounds: SoundPlayer = SoundPlayer.SILENT,
 ) : ViewModel() {
     private var session: GameSession? = null
     private var collector: Job? = null
+
+    /** Number of moves already heard: a longer list means a new move to sound. */
+    private var heardMoves = 0
 
     var state by mutableStateOf<SessionState?>(null)
         private set
@@ -65,6 +72,7 @@ class GameViewModel(
         override fun onFinished(summary: GameSummary) {
             eloChange = profiles.recordGame(summary)
             profiles.saveGame(null)
+            if (summary.playerScore == 1.0) sounds.play(Sound.SUCCESS)
         }
     }
 
@@ -139,9 +147,21 @@ class GameViewModel(
         if (saved == null) profiles.saveGame(s.snapshot())
         session = s
         state = s.state.value
+        // A restored game starts silent: only the moves played from now on are heard.
+        heardMoves = s.state.value.moves.size
         collector?.cancel()
-        collector = viewModelScope.launch { s.state.collect { state = it } }
+        collector = viewModelScope.launch { s.state.collect { show(it) } }
         s.start()
+    }
+
+    private fun show(next: SessionState) {
+        val moves = next.moves
+        if (moves.size > heardMoves) {
+            val last = moves.last()
+            sounds.play(Sound.forMove(last.before, last.move))
+        }
+        heardMoves = moves.size
+        state = next
     }
 
     override fun onCleared() {

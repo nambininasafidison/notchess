@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import app.notchess.core.Side
 import app.notchess.core.puzzle.PuzzleThemes
 import app.notchess.data.ProfileRepository
 import app.notchess.data.PuzzleRepository
+import app.notchess.data.SoundPlayer
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
@@ -40,10 +42,12 @@ import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Chip
+import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
+import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -60,7 +64,8 @@ private val trainingThemes = listOf(
 fun PuzzleScreen(
     puzzles: PuzzleRepository,
     profiles: ProfileRepository,
-    viewModel: PuzzleViewModel = viewModel { PuzzleViewModel(puzzles, profiles) },
+    sounds: SoundPlayer = SoundPlayer.SILENT,
+    viewModel: PuzzleViewModel = viewModel { PuzzleViewModel(puzzles, profiles, sounds) },
 ) {
     BoxWithConstraints(
         Modifier
@@ -77,8 +82,15 @@ fun PuzzleScreen(
         ) {
             Header(viewModel, puzzles)
             ThemeRow(viewModel.theme, onSelect = viewModel::selectTheme)
-            when (viewModel.stage) {
-                PuzzleStage.UNAVAILABLE -> Unavailable()
+            when {
+                viewModel.stage == PuzzleStage.UNAVAILABLE -> Unavailable()
+                // First load (the pack is read once); between puzzles the board stays.
+                viewModel.stage == PuzzleStage.LOADING && viewModel.puzzle == null -> Box(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingEmblem(tr("Loading puzzles…", "Chargement des puzzles…"))
+                }
                 else -> {
                     Prompt(viewModel)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center) {
@@ -120,9 +132,10 @@ private fun Header(viewModel: PuzzleViewModel, puzzles: PuzzleRepository) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Tactiques", style = ArcadeType.Headline, color = Arcade.Text)
+            Text(tr("Tactics", "Tactiques"), style = ArcadeType.Headline, color = Arcade.Text)
+            val solved = puzzles.solvedToday
             Text(
-                if (puzzles.solvedToday > 0) "${puzzles.solvedToday} résolus aujourd'hui" else "Trouve le coup qui gagne",
+                if (solved > 0) tr("$solved solved today", "$solved résolus aujourd'hui") else tr("Find the winning move", "Trouve le coup qui gagne"),
                 style = ArcadeType.BodySmall,
                 color = Arcade.Muted,
             )
@@ -153,7 +166,7 @@ private fun ThemeRow(selected: String?, onSelect: (String?) -> Unit) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ThemeChip("Tous", selected == null) { onSelect(null) }
+        ThemeChip(tr("All", "Tous"), selected == null) { onSelect(null) }
         for (theme in trainingThemes) {
             val label = PuzzleThemes.label(theme, LocalLanguage.current) ?: continue
             ThemeChip(label, selected == theme) { onSelect(theme) }
@@ -179,18 +192,22 @@ private fun ThemeChip(label: String, active: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Prompt(viewModel: PuzzleViewModel) {
     val side = viewModel.puzzle?.playerSide
-    val sideName = if (side == Side.BLACK) "Noirs" else "Blancs"
+    val toPlay = if (side == Side.BLACK) tr("Black to play", "Aux Noirs de jouer") else tr("White to play", "Aux Blancs de jouer")
     val (text, color) = when (viewModel.stage) {
-        PuzzleStage.LOADING -> "Puzzle suivant…" to Arcade.Muted
+        PuzzleStage.LOADING -> tr("Next puzzle…", "Puzzle suivant…") to Arcade.Muted
         PuzzleStage.REPLYING ->
-            if (viewModel.found == 0) "L'adversaire joue…" to Arcade.Muted else "Bien vu ! L'adversaire répond…" to Arcade.GreenLight
+            if (viewModel.found == 0) {
+                tr("Your opponent plays…", "L'adversaire joue…") to Arcade.Muted
+            } else {
+                tr("Good! Your opponent replies…", "Bien vu ! L'adversaire répond…") to Arcade.GreenLight
+            }
         PuzzleStage.SOLVING ->
-            (if (viewModel.found == 0) "Aux $sideName de jouer" else "Bien vu, trouve la suite") to Arcade.Text
-        PuzzleStage.WRONG -> "Pas ce coup-là" to Arcade.RedLight
+            (if (viewModel.found == 0) toPlay else tr("Good, find the next move", "Bien vu, trouve la suite")) to Arcade.Text
+        PuzzleStage.WRONG -> tr("Not that one", "Pas ce coup-là") to Arcade.RedLight
         PuzzleStage.SOLVED -> when {
-            viewModel.solutionShown -> "Voilà la solution" to Arcade.Text
-            viewModel.failed -> "Trouvé, au deuxième essai" to Arcade.Text
-            else -> "Résolu !" to Arcade.GreenLight
+            viewModel.solutionShown -> tr("Here's the solution", "Voilà la solution") to Arcade.Text
+            viewModel.failed -> tr("Found it, on the second try", "Trouvé, au deuxième essai") to Arcade.Text
+            else -> tr("Solved!", "Résolu !") to Arcade.GreenLight
         }
         PuzzleStage.UNAVAILABLE -> "" to Arcade.Muted
     }
@@ -227,7 +244,11 @@ private fun BottomPanel(viewModel: PuzzleViewModel) {
         PuzzleStage.SOLVED -> {
             Panel(accent = if (viewModel.failed) Arcade.Orange else Arcade.Green) {
                 Text(
-                    if (viewModel.failed) "Rejoue-le dans tes révisions : la position y est déjà." else "Bien joué, tu as trouvé toute la combinaison.",
+                    if (viewModel.failed) {
+                        tr("Replay it in your reviews: the position is already there.", "Rejoue-le dans tes révisions : la position y est déjà.")
+                    } else {
+                        tr("Well played, you found the whole combination.", "Bien joué, tu as trouvé toute la combinaison.")
+                    },
                     style = ArcadeType.Body,
                     color = Arcade.TextSoft,
                 )
@@ -239,33 +260,43 @@ private fun BottomPanel(viewModel: PuzzleViewModel) {
                     }
                 }
                 puzzle?.let {
-                    Text("Puzzle classé ${formatNumber(it.rating)}", style = ArcadeType.Caption, color = Arcade.Muted)
+                    Text(tr("Puzzle rated ${formatNumber(it.rating)}", "Puzzle classé ${formatNumber(it.rating)}"), style = ArcadeType.Caption, color = Arcade.Muted)
                 }
             }
-            ArcadeButton("Puzzle suivant", onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(tr("Next puzzle", "Puzzle suivant"), onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
         }
         PuzzleStage.WRONG -> {
             Panel(accent = Arcade.Red) {
                 Text(
-                    "Ce coup ne marche pas : regarde ce que l'adversaire peut répondre. Tu peux réessayer, le puzzle compte déjà comme raté.",
+                    tr(
+                        "That move doesn't work: look at what your opponent can reply. You can try again, but the puzzle already counts as missed.",
+                        "Ce coup ne marche pas : regarde ce que l'adversaire peut répondre. Tu peux réessayer, le puzzle compte déjà comme raté.",
+                    ),
                     style = ArcadeType.Body,
                     color = Arcade.TextSoft,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ArcadeButton("Réessayer", onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.weight(1f))
-                QuietButton("Solution", onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
+                ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.weight(1f))
+                QuietButton(tr("Solution", "Solution"), onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
             }
         }
         PuzzleStage.LOADING -> Unit
         PuzzleStage.UNAVAILABLE -> Unit
         else -> {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuietButton("Indice", onClick = viewModel::hint, icon = AppIcons.Bulb, modifier = Modifier.weight(1f))
-                QuietButton("Solution", onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
+                QuietButton(tr("Hint", "Indice"), onClick = viewModel::hint, icon = AppIcons.Bulb, modifier = Modifier.weight(1f))
+                QuietButton(tr("Solution", "Solution"), onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
             }
             if (viewModel.hintSquare != null) {
-                Text("Indice : la pièce à jouer est en jaune. Ce puzzle ne compte plus pour ton classement.", style = ArcadeType.Caption, color = Arcade.Muted)
+                Text(
+                    tr(
+                        "Hint: the piece to move is in yellow. This puzzle no longer counts toward your rating.",
+                        "Indice : la pièce à jouer est en jaune. Ce puzzle ne compte plus pour ton classement.",
+                    ),
+                    style = ArcadeType.Caption,
+                    color = Arcade.Muted,
+                )
             }
         }
     }
@@ -275,7 +306,7 @@ private fun BottomPanel(viewModel: PuzzleViewModel) {
 private fun Unavailable() {
     Column(Modifier.padding(16.dp)) {
         Panel {
-            Text("Les puzzles ne sont pas inclus dans cette version de l'app.", style = ArcadeType.Body, color = Arcade.TextSoft)
+            Text(tr("Puzzles aren't included in this version of the app.", "Les puzzles ne sont pas inclus dans cette version de l'app."), style = ArcadeType.Body, color = Arcade.TextSoft)
         }
     }
 }

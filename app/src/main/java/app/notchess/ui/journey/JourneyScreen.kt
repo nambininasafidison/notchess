@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.notchess.core.Language
 import app.notchess.core.course.CourseProgress
 import app.notchess.core.course.Curriculum
 import app.notchess.core.course.Stage
@@ -75,6 +76,7 @@ import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.semanticsLabel
 import app.notchess.ui.i18n.LocalLanguage
+import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 import kotlin.math.sin
@@ -123,7 +125,10 @@ fun JourneyScreen(profile: PlayerProfile) {
                 }
                 item {
                     Text(
-                        "Et après ? Tu rejoues contre Stockfish à pleine puissance.",
+                        tr(
+                            "And then? You play Stockfish again, at full strength.",
+                            "Et après ? Tu rejoues contre Stockfish à pleine puissance.",
+                        ),
                         style = ArcadeType.Caption,
                         color = Arcade.Faint,
                         textAlign = TextAlign.Center,
@@ -154,17 +159,28 @@ private fun Header(profile: PlayerProfile) {
             Text(formatNumber(profile.elo), style = ArcadeType.Display, color = Arcade.Text)
             Text(
                 when {
-                    profile.gamesPlayed == 0 -> "Elo provisoire · joue ta première partie"
-                    profile.isProvisional -> "Elo provisoire · encore ${PlayerProfile.PROVISIONAL_GAMES - profile.ratedGames} parties classées"
-                    else -> "Elo · ${profile.gamesPlayed} parties"
+                    profile.gamesPlayed == 0 -> tr("Provisional Elo · play your first game", "Elo provisoire · joue ta première partie")
+                    profile.isProvisional -> {
+                        val left = PlayerProfile.PROVISIONAL_GAMES - profile.ratedGames
+                        if (left == 1) {
+                            tr("Provisional Elo · 1 more rated game", "Elo provisoire · encore 1 partie classée")
+                        } else {
+                            tr("Provisional Elo · $left more rated games", "Elo provisoire · encore $left parties classées")
+                        }
+                    }
+                    else -> {
+                        val games = formatNumber(profile.gamesPlayed)
+                        tr("Elo · $games games", "Elo · $games parties")
+                    }
                 },
                 style = ArcadeType.Caption,
                 color = Arcade.Muted,
             )
         }
         if (profile.reviewsDue > 0) {
+            val due = formatNumber(profile.reviewsDue)
             Chip(
-                "${profile.reviewsDue} à réviser",
+                tr("$due to review", "$due à réviser"),
                 color = Arcade.Surface,
                 contentColor = Arcade.Text,
                 dot = Arcade.Coral,
@@ -182,7 +198,7 @@ private fun NextStepCard(stage: Stage, world: World, onStart: () -> Unit) {
         color = Arcade.Cobalt,
         shadow = Arcade.CobaltShadow,
         shape = RoundedCornerShape(22.dp),
-        contentDescription = "Prochaine étape : $title",
+        contentDescription = tr("Next stage: $title", "Prochaine étape : $title"),
     ) {
         Row(
             Modifier
@@ -192,7 +208,7 @@ private fun NextStepCard(stage: Stage, world: World, onStart: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Ton coach · prochaine étape", style = ArcadeType.Label, color = Arcade.CobaltTint)
+                Text(tr("Your coach · next stage", "Ton coach · prochaine étape"), style = ArcadeType.Label, color = Arcade.CobaltTint)
                 Text(title, style = ArcadeType.Title, color = Arcade.Text)
                 Text(
                     coachReason(stage, world),
@@ -217,11 +233,22 @@ private fun NextStepCard(stage: Stage, world: World, onStart: () -> Unit) {
 
 @Composable
 private fun coachReason(stage: Stage, world: World): String = when {
-    world.number == 1 && stage == world.stages.first() -> "On commence par les bases, directement sur l'échiquier."
-    stage.kind == StageKind.BOSS -> "Bats Stockfish ${formatNumber(world.bossElo)} pour ouvrir le monde suivant."
-    stage.kind == StageKind.REVIEW -> "Tes erreurs du monde ${world.number}, à rejouer jusqu'à les maîtriser."
-    stage.kind == StageKind.PRACTICE -> "À toi de trouver : ${stage.steps} positions."
-    else -> "Monde ${world.number} · ${world.title(LocalLanguage.current)}"
+    world.number == 1 && stage == world.stages.first() ->
+        tr("We start with the basics, right on the board.", "On commence par les bases, directement sur l'échiquier.")
+    stage.kind == StageKind.BOSS -> {
+        val elo = formatNumber(world.bossElo)
+        tr("Beat Stockfish $elo to open the next world.", "Bats Stockfish $elo pour ouvrir le monde suivant.")
+    }
+    stage.kind == StageKind.REVIEW -> tr(
+        "Your mistakes from world ${world.number}, to replay until you master them.",
+        "Tes erreurs du monde ${world.number}, à rejouer jusqu'à les maîtriser.",
+    )
+    stage.kind == StageKind.PRACTICE ->
+        tr("Over to you: ${stage.steps} positions to solve.", "À toi de trouver : ${stage.steps} positions.")
+    else -> {
+        val worldTitle = world.title(LocalLanguage.current)
+        tr("World ${world.number} · $worldTitle", "Monde ${world.number} · $worldTitle")
+    }
 }
 
 private val NodeSpacing = 92.dp
@@ -244,7 +271,7 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean)
             verticalAlignment = Alignment.Bottom,
         ) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                Text("Monde ${world.number}", style = ArcadeType.Label, color = Arcade.CobaltLight)
+                Text(tr("World ${world.number}", "Monde ${world.number}"), style = ArcadeType.Label, color = Arcade.CobaltLight)
                 Text(world.title(LocalLanguage.current), style = ArcadeType.TitleSmall.copy(fontSize = ArcadeType.Title.fontSize * 0.95f), color = Arcade.Text, maxLines = 1)
             }
             Text("$done / ${world.stages.size}", style = ArcadeType.Caption, color = Arcade.Muted)
@@ -323,8 +350,8 @@ private fun StageMap(world: World, progress: CourseProgress, onStage: (Stage) ->
                     pointerOnLeft = onRight,
                 )
                 stage.kind == StageKind.REVIEW || stage.kind == StageKind.BOSS -> SideLabel(
-                    title = if (stage.kind == StageKind.BOSS) "Boss" else "Révision",
-                    subtitle = if (stage.kind == StageKind.BOSS) "Stockfish ${formatNumber(world.bossElo)}" else "Tes erreurs",
+                    title = kindLabel(stage.kind, LocalLanguage.current),
+                    subtitle = if (stage.kind == StageKind.BOSS) "Stockfish ${formatNumber(world.bossElo)}" else tr("Your mistakes", "Tes erreurs"),
                     color = if (stage.kind == StageKind.BOSS) Arcade.CobaltLight else Arcade.CoralLight,
                     alignEnd = !onRight,
                     modifier = Modifier
@@ -352,10 +379,10 @@ private fun kindIcon(kind: StageKind): ImageVector = when (kind) {
     StageKind.BOSS -> AppIcons.Crown
 }
 
-fun kindLabel(kind: StageKind): String = when (kind) {
-    StageKind.LESSON -> "Leçon"
-    StageKind.PRACTICE -> "Exercices"
-    StageKind.REVIEW -> "Révision"
+fun kindLabel(kind: StageKind, language: Language): String = when (kind) {
+    StageKind.LESSON -> language.pick("Lesson", "Leçon")
+    StageKind.PRACTICE -> language.pick("Practice", "Exercices")
+    StageKind.REVIEW -> language.pick("Review", "Révision")
     StageKind.BOSS -> "Boss"
 }
 
@@ -384,10 +411,13 @@ private fun StageNode(stage: Stage, state: StageState, index: Int, modifier: Mod
     } else {
         -1f
     }
-    val label = "${kindLabel(stage.kind)} ${index + 1} : ${stage.title(LocalLanguage.current)}, " + when (state) {
-        StageState.DONE -> "terminée"
-        StageState.CURRENT -> "à faire maintenant"
-        StageState.LOCKED -> "verrouillée"
+    val language = LocalLanguage.current
+    val kind = "${kindLabel(stage.kind, language)} ${index + 1}"
+    val title = stage.title(language)
+    val label = when (state) {
+        StageState.DONE -> tr("$kind: $title, done", "$kind : $title, terminée")
+        StageState.CURRENT -> tr("$kind: $title, up next", "$kind : $title, à faire maintenant")
+        StageState.LOCKED -> tr("$kind: $title, locked", "$kind : $title, verrouillée")
     }
     val depth = if (state == StageState.CURRENT || isBoss) 7.dp else 6.dp
     Box(modifier.size(width = size, height = size + depth)) {
@@ -445,8 +475,12 @@ private fun CurrentBubble(stage: Stage, index: Int, modifier: Modifier, pointerO
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            val detail = if (stage.kind == StageKind.BOSS) "Partie contre Stockfish" else "${stage.steps} étapes"
-            Text("${kindLabel(stage.kind)} ${index + 1} · $detail", style = ArcadeType.Label, color = Arcade.CoralShadow)
+            val detail = if (stage.kind == StageKind.BOSS) {
+                tr("Game against Stockfish", "Partie contre Stockfish")
+            } else {
+                tr("${stage.steps} steps", "${stage.steps} étapes")
+            }
+            Text("${kindLabel(stage.kind, LocalLanguage.current)} ${index + 1} · $detail", style = ArcadeType.Label, color = Arcade.CoralShadow)
             Text(stage.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = Arcade.Ink)
         }
     }
@@ -521,7 +555,10 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            "Monde ${world.number} · ${kindLabel(s.kind)} ${index + 1}",
+                            run {
+                                val kind = "${kindLabel(s.kind, LocalLanguage.current)} ${index + 1}"
+                                tr("World ${world.number} · $kind", "Monde ${world.number} · $kind")
+                            },
                             style = ArcadeType.Label,
                             color = Arcade.CobaltLight,
                         )
@@ -530,10 +567,25 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                 }
                 Text(
                     when (s.kind) {
-                        StageKind.LESSON -> "${s.steps} positions guidées : le coach te montre, puis tu joues le coup."
-                        StageKind.PRACTICE -> "${s.steps} positions à résoudre seul. Une erreur ? Tu la rejoues plus tard."
-                        StageKind.REVIEW -> "Les positions où tu t'es trompé, jusqu'à ce que le bon coup devienne un réflexe."
-                        StageKind.BOSS -> "Une vraie partie contre Stockfish ${formatNumber(world.bossElo)}. Gagne pour passer au monde suivant."
+                        StageKind.LESSON -> tr(
+                            "${s.steps} guided positions: the coach shows you, then you play the move.",
+                            "${s.steps} positions guidées : le coach te montre, puis tu joues le coup.",
+                        )
+                        StageKind.PRACTICE -> tr(
+                            "${s.steps} positions to solve on your own. A mistake? You'll replay it later.",
+                            "${s.steps} positions à résoudre seul. Une erreur ? Tu la rejoues plus tard.",
+                        )
+                        StageKind.REVIEW -> tr(
+                            "The positions you got wrong, until the right move becomes a reflex.",
+                            "Les positions où tu t'es trompé, jusqu'à ce que le bon coup devienne un réflexe.",
+                        )
+                        StageKind.BOSS -> {
+                            val elo = formatNumber(world.bossElo)
+                            tr(
+                                "A real game against Stockfish $elo. Win to move on to the next world.",
+                                "Une vraie partie contre Stockfish $elo. Gagne pour passer au monde suivant.",
+                            )
+                        }
                     },
                     style = ArcadeType.Body,
                     color = Arcade.TextSoft,
@@ -552,7 +604,12 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                         ) {
                             Icon(AppIcons.Lock, contentDescription = null, tint = Arcade.Faint, modifier = Modifier.size(20.dp))
                             Text(
-                                if (next != null) "S'ouvre après « ${next.title(LocalLanguage.current)} »." else "Verrouillée",
+                                if (next != null) {
+                                    val nextTitle = next.title(LocalLanguage.current)
+                                    tr("Opens after “$nextTitle”.", "S'ouvre après « $nextTitle ».")
+                                } else {
+                                    tr("Locked", "Verrouillée")
+                                },
                                 style = ArcadeType.BodySmall,
                                 color = Arcade.Muted,
                             )
@@ -560,13 +617,16 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                     }
                     else -> {
                         ArcadeButton(
-                            text = "Bientôt disponible",
+                            text = tr("Coming soon", "Bientôt disponible"),
                             onClick = {},
                             enabled = false,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            "Les leçons sur l'échiquier arrivent dans la prochaine version de l'app.",
+                            tr(
+                                "On-board lessons are coming in the next version of the app.",
+                                "Les leçons sur l'échiquier arrivent dans la prochaine version de l'app.",
+                            ),
                             style = ArcadeType.Caption,
                             color = Arcade.Faint,
                             textAlign = TextAlign.Center,

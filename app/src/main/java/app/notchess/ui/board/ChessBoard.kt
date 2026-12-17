@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -58,12 +59,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Piece
 import app.notchess.core.PieceType
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.Squares
+import app.notchess.ui.i18n.LocalLanguage
+import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.Inter
 import kotlin.math.hypot
@@ -81,6 +85,12 @@ data class BoardBadge(val square: Int, val symbol: String, val color: Color, val
 data class SquareTint(val square: Int, val color: Color, val amount: Float)
 
 /**
+ * Whether boards show their coordinates (the player's setting), provided at the root of
+ * the app. A board drawn with `showCoordinates = false` hides them either way.
+ */
+val LocalBoardCoordinates = staticCompositionLocalOf { true }
+
+/**
  * The board: squares, pieces, coordinates, last move, arrows and badges.
  * Played by tapping (from square, then to square) or by dragging the piece.
  */
@@ -95,6 +105,7 @@ fun ChessBoard(
     tints: List<SquareTint> = emptyList(),
     /** Side the player may move; null = read-only board. */
     movableSide: Side? = position.sideToMove,
+    /** False hides the file and rank letters on this board; true leaves it to [LocalBoardCoordinates]. */
     showCoordinates: Boolean = true,
     cornerRadius: Dp = 14.dp,
     onMove: (Move) -> Unit = {},
@@ -103,6 +114,8 @@ fun ChessBoard(
     val textMeasurer = rememberTextMeasurer()
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val coordinates = showCoordinates && LocalBoardCoordinates.current
+    val boardDescription = tr("Chessboard", "Échiquier")
 
     var selected by remember { mutableStateOf<Int?>(null) }
     var dragFrom by remember { mutableStateOf<Int?>(null) }
@@ -154,7 +167,7 @@ fun ChessBoard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(RoundedCornerShape(cornerRadius))
-            .semantics { contentDescription = "Échiquier" },
+            .semantics { contentDescription = boardDescription },
     ) {
         val boardPx = with(density) { maxWidth.toPx() }
         val sq = boardPx / 8f
@@ -258,7 +271,7 @@ fun ChessBoard(
                 }
             }
 
-            if (showCoordinates) drawCoordinates(labels, sq, orientation)
+            if (coordinates) drawCoordinates(labels, sq, orientation)
 
             // Pieces.
             for (square in 0 until 64) {
@@ -331,6 +344,7 @@ private fun PromotionPicker(
     val density = LocalDensity.current
     val sqDp = with(density) { squarePx.toDp() }
     val choices = listOf(PieceType.QUEEN, PieceType.KNIGHT, PieceType.ROOK, PieceType.BISHOP)
+    val language = LocalLanguage.current
     Box(
         Modifier
             .fillMaxSize()
@@ -339,6 +353,7 @@ private fun PromotionPicker(
     ) {
         choices.forEachIndexed { i, type ->
             val y = if (towardBottom) origin.y + i * squarePx else origin.y - i * squarePx
+            val description = language.pick("Promote to ${pieceName(type, language)}", "Promouvoir en ${pieceName(type, language)}")
             Box(
                 Modifier
                     .offset { IntOffset(origin.x.roundToInt(), y.roundToInt()) }
@@ -348,7 +363,7 @@ private fun PromotionPicker(
                     .clip(CircleShape)
                     .background(if (i == 0) Arcade.Coral else Arcade.Text)
                     .clickable { onPick(type) }
-                    .semantics { contentDescription = "Promouvoir en ${frenchName(type)}" },
+                    .semantics { contentDescription = description },
             ) {
                 Canvas(Modifier.fillMaxSize()) {
                     drawPiece(painters.getValue(Piece.of(type, side)), Offset(size.width * 0.06f, size.height * 0.06f), size.width * 0.88f)
@@ -358,13 +373,14 @@ private fun PromotionPicker(
     }
 }
 
-private fun frenchName(type: PieceType) = when (type) {
-    PieceType.QUEEN -> "dame"
-    PieceType.ROOK -> "tour"
-    PieceType.BISHOP -> "fou"
-    PieceType.KNIGHT -> "cavalier"
-    PieceType.KING -> "roi"
-    PieceType.PAWN -> "pion"
+/** Name of a piece, in lower case, in [language]. */
+private fun pieceName(type: PieceType, language: Language) = when (type) {
+    PieceType.QUEEN -> language.pick("queen", "dame")
+    PieceType.ROOK -> language.pick("rook", "tour")
+    PieceType.BISHOP -> language.pick("bishop", "fou")
+    PieceType.KNIGHT -> language.pick("knight", "cavalier")
+    PieceType.KING -> language.pick("king", "roi")
+    PieceType.PAWN -> language.pick("pawn", "pion")
 }
 
 /** Board memory between compositions (outside observed state). */

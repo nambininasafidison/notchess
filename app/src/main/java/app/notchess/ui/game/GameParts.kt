@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.notchess.core.EndReason
+import app.notchess.core.Language
 import app.notchess.core.coach.Emphasis
 import app.notchess.core.coach.MoveQuality
 import app.notchess.core.coach.TextPart
@@ -41,6 +42,7 @@ import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
+import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -79,7 +81,7 @@ internal fun CoachPanel(feedback: Feedback, onRetry: () -> Unit, onContinue: () 
             Column(Modifier.weight(1f)) {
                 Text(feedback.quality.label(language), style = ArcadeType.TitleSmall, color = style.text)
                 val san = feedback.san(language)
-                val caption = if (feedback.stale) "Ton coup précédent : $san" else "Ton coup : $san"
+                val caption = if (feedback.stale) tr("Your previous move: $san", "Ton coup précédent : $san") else tr("Your move: $san", "Ton coup : $san")
                 Text(caption, style = ArcadeType.Caption, color = Arcade.Muted)
             }
             Text(
@@ -90,7 +92,7 @@ internal fun CoachPanel(feedback: Feedback, onRetry: () -> Unit, onContinue: () 
         }
         Text(explanationText(feedback.explanation(language)), style = ArcadeType.Body, color = Arcade.TextSoft)
         if (feedback.pausing) {
-            ButtonPair("Rejouer le coup", AppIcons.Undo, onRetry, "Continuer", onContinue)
+            ButtonPair(tr("Retry move", "Rejouer le coup"), AppIcons.Undo, onRetry, tr("Continue", "Continuer"), onContinue)
         }
     }
 }
@@ -108,19 +110,24 @@ private fun explanationText(parts: List<TextPart>): AnnotatedString = buildAnnot
 /** What is going on when the coach has nothing to say. */
 @Composable
 internal fun StatusPanel(state: SessionState) {
+    // While the engine starts, the game screen shows the loading emblem instead.
     val (title, body) = when (state.phase) {
-        Phase.STARTING -> "Stockfish se prépare" to "Le moteur démarre, la partie commence dans un instant."
-        Phase.JUDGING -> "Le coach regarde ton coup" to "Stockfish vérifie ce que ton coup change."
-        Phase.OPPONENT_TURN -> "Stockfish réfléchit" to "Pendant ce temps, cherche ce que menace son dernier coup."
+        Phase.JUDGING -> tr("The coach is checking your move", "Le coach regarde ton coup") to
+            tr("Stockfish is working out what your move changes.", "Stockfish vérifie ce que ton coup change.")
+        Phase.OPPONENT_TURN -> tr("Stockfish is thinking", "Stockfish réfléchit") to
+            tr("Meanwhile, look for what its last move threatens.", "Pendant ce temps, cherche ce que menace son dernier coup.")
         else -> {
             val hint = state.hint
             when {
-                hint?.move != null -> "Indice" to "La flèche bleue montre le coup à jouer."
-                hint != null -> "Indice" to "La pièce en bleu a le bon coup. Touche encore « Indice » pour voir lequel."
-                state.isPlayerTurn -> "À toi de jouer" to if (state.coachEnabled) {
-                    "Le coach jugera ton coup dès que tu l'auras joué."
+                hint?.move != null -> tr("Hint", "Indice") to tr("The blue arrow shows the move to play.", "La flèche bleue montre le coup à jouer.")
+                hint != null -> tr("Hint", "Indice") to tr(
+                    "The blue piece has the right move. Tap “Hint” again to see which one.",
+                    "La pièce en bleu a le bon coup. Touche encore « Indice » pour voir lequel.",
+                )
+                state.isPlayerTurn -> tr("Your move", "À toi de jouer") to if (state.coachEnabled) {
+                    tr("The coach will judge your move as soon as you play it.", "Le coach jugera ton coup dès que tu l'auras joué.")
                 } else {
-                    "Coach en pause : tu joues seul, Stockfish garde le score."
+                    tr("Coach paused: you play on your own, Stockfish keeps score.", "Coach en pause : tu joues seul, Stockfish garde le score.")
                 }
                 else -> "" to ""
             }
@@ -144,15 +151,16 @@ internal fun EndPanel(
 ) {
     // A retried blunder is no longer in the game, but it still needs review.
     val toReview = maxOf(summary.errors, newReviews)
+    val language = LocalLanguage.current
     val (title, color) = when (summary.playerScore) {
-        1.0 -> "Victoire" to Arcade.GreenLight
-        0.0 -> "Défaite" to Arcade.RedLight
-        else -> "Nulle" to Arcade.CobaltLight
+        1.0 -> tr("Victory", "Victoire") to Arcade.GreenLight
+        0.0 -> tr("Defeat", "Défaite") to Arcade.RedLight
+        else -> tr("Draw", "Nulle") to Arcade.CobaltLight
     }
     Panel(Modifier.testTag("summary"), accent = color) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = ArcadeType.Headline, color = color)
-            Text(reasonText(summary), style = ArcadeType.BodySmall, color = Arcade.Muted)
+            Text(reasonText(summary, language), style = ArcadeType.BodySmall, color = Arcade.Muted)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val elo = when {
@@ -168,11 +176,15 @@ internal fun EndPanel(
                 else -> Arcade.Text
             }
             StatTile(elo, eloChange?.let { "Elo · ${formatNumber(it.after)}" } ?: "Elo", eloColor, Modifier.weight(1f))
-            val accuracy = summary.accuracy?.let { "${kotlin.math.round(it).toInt()}\u00A0%" } ?: "—"
-            StatTile(accuracy, "Précision", Arcade.Text, Modifier.weight(1f))
+            // "87%" in English, "87 %" (no-break space) in French.
+            val accuracy = summary.accuracy?.let {
+                val percent = kotlin.math.round(it).toInt()
+                language.pick("$percent%", "$percent\u00A0%")
+            } ?: "—"
+            StatTile(accuracy, tr("Accuracy", "Précision"), Arcade.Text, Modifier.weight(1f))
             StatTile(
                 toReview.toString(),
-                "à réviser",
+                tr("to review", "à réviser"),
                 if (toReview > 0) Arcade.Orange else Arcade.Text,
                 Modifier.weight(1f),
             )
@@ -180,33 +192,49 @@ internal fun EndPanel(
         val brilliant = summary.count(MoveQuality.BRILLIANT)
         if (brilliant > 0) {
             Text(
-                if (brilliant == 1) "!! 1 coup brillant dans cette partie" else "!! $brilliant coups brillants dans cette partie",
+                if (brilliant == 1) {
+                    tr("!! 1 brilliant move in this game", "!! 1 coup brillant dans cette partie")
+                } else {
+                    tr("!! $brilliant brilliant moves in this game", "!! $brilliant coups brillants dans cette partie")
+                },
                 style = ArcadeType.Label,
                 color = QualityStyle.of(MoveQuality.BRILLIANT).text,
             )
         }
         if (!summary.rated) {
             Text(
-                "Non classée : tu as pris une aide, ton Elo ne bouge pas.",
+                tr("Unrated: you took help, so your Elo stays put.", "Non classée : tu as pris une aide, ton Elo ne bouge pas."),
                 style = ArcadeType.Caption,
                 color = Arcade.Muted,
             )
         }
-        ButtonPair("Nouvelle partie", AppIcons.Restart, onNewGame, "Retour", onBack)
+        ButtonPair(tr("New game", "Nouvelle partie"), AppIcons.Restart, onNewGame, tr("Back", "Retour"), onBack)
     }
 }
 
-private fun reasonText(summary: GameSummary): String {
+private fun reasonText(summary: GameSummary, language: Language): String {
     val won = summary.playerScore == 1.0
     return when (summary.result.reason) {
-        EndReason.CHECKMATE -> if (won) "Tu as maté Stockfish." else "Stockfish t'a maté."
-        EndReason.RESIGNATION -> if (won) "Stockfish abandonne." else "Tu as abandonné."
-        EndReason.STALEMATE -> "Pat : le camp au trait n'a plus de coup légal."
-        EndReason.THREEFOLD_REPETITION -> "La même position est revenue trois fois."
-        EndReason.FIFTY_MOVES -> "Cinquante coups sans prise ni coup de pion."
-        EndReason.INSUFFICIENT_MATERIAL -> "Plus assez de matériel pour mater."
-        EndReason.AGREEMENT -> "Nulle d'un commun accord."
-        EndReason.TIMEOUT -> if (won) "Stockfish a perdu au temps." else "Tu as perdu au temps."
+        EndReason.CHECKMATE -> if (won) {
+            language.pick("You checkmated Stockfish.", "Tu as maté Stockfish.")
+        } else {
+            language.pick("Stockfish checkmated you.", "Stockfish t'a maté.")
+        }
+        EndReason.RESIGNATION -> if (won) {
+            language.pick("Stockfish resigns.", "Stockfish abandonne.")
+        } else {
+            language.pick("You resigned.", "Tu as abandonné.")
+        }
+        EndReason.STALEMATE -> language.pick("Stalemate: the side to move has no legal move.", "Pat : le camp au trait n'a plus de coup légal.")
+        EndReason.THREEFOLD_REPETITION -> language.pick("The same position came up three times.", "La même position est revenue trois fois.")
+        EndReason.FIFTY_MOVES -> language.pick("Fifty moves without a capture or a pawn move.", "Cinquante coups sans prise ni coup de pion.")
+        EndReason.INSUFFICIENT_MATERIAL -> language.pick("Not enough material left to checkmate.", "Plus assez de matériel pour mater.")
+        EndReason.AGREEMENT -> language.pick("Draw by agreement.", "Nulle d'un commun accord.")
+        EndReason.TIMEOUT -> if (won) {
+            language.pick("Stockfish lost on time.", "Stockfish a perdu au temps.")
+        } else {
+            language.pick("You lost on time.", "Tu as perdu au temps.")
+        }
     }
 }
 
@@ -262,13 +290,13 @@ private fun ButtonPair(
 @Composable
 internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
     Panel(accent = Arcade.Red) {
-        Text("Abandonner la partie ?", style = ArcadeType.TitleSmall, color = Arcade.Text)
-        Text("Elle comptera comme une défaite.", style = ArcadeType.BodySmall, color = Arcade.Muted)
+        Text(tr("Resign the game?", "Abandonner la partie ?"), style = ArcadeType.TitleSmall, color = Arcade.Text)
+        Text(tr("It will count as a loss.", "Elle comptera comme une défaite."), style = ArcadeType.BodySmall, color = Arcade.Muted)
         ButtonPair(
-            "Abandonner",
+            tr("Yes, resign", "Abandonner"),
             AppIcons.Flag,
             onResign,
-            "Continuer",
+            tr("Keep playing", "Continuer"),
             onCancel,
             color = Arcade.Red,
             shadow = Color(0xFFA32636),
@@ -281,14 +309,14 @@ internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
 @Composable
 internal fun EngineErrorPanel(error: String?, onRetry: () -> Unit) {
     Panel(accent = Arcade.Orange) {
-        Text("Stockfish ne répond pas", style = ArcadeType.TitleSmall, color = Arcade.Text)
+        Text(tr("Stockfish isn't responding", "Stockfish ne répond pas"), style = ArcadeType.TitleSmall, color = Arcade.Text)
         Text(
-            error ?: "Le moteur s'est arrêté.",
+            error ?: tr("The engine stopped.", "Le moteur s'est arrêté."),
             style = ArcadeType.BodySmall,
             color = Arcade.Muted,
         )
         ArcadeButton(
-            "Relancer Stockfish",
+            tr("Restart Stockfish", "Relancer Stockfish"),
             onClick = onRetry,
             icon = AppIcons.Restart,
             color = Arcade.Cobalt,

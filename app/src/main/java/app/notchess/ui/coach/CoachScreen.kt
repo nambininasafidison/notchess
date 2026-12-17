@@ -48,11 +48,11 @@ fun CoachScreen(profile: PlayerProfile, onOpenJourney: () -> Unit, onOpenSetting
         }
 
         Panel {
-            Text("Classement", style = ArcadeType.Label, color = Arcade.CobaltLight)
+            Text(tr("Rating", "Classement"), style = ArcadeType.Label, color = Arcade.CobaltLight)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(formatNumber(profile.elo), style = ArcadeType.Display, color = Arcade.Text)
                 Text(
-                    if (profile.isProvisional) "provisoire" else "Elo",
+                    if (profile.isProvisional) tr("provisional", "provisoire") else "Elo",
                     style = ArcadeType.Caption,
                     color = Arcade.Muted,
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -62,12 +62,21 @@ fun CoachScreen(profile: PlayerProfile, onOpenJourney: () -> Unit, onOpenSetting
                 if (profile.isProvisional) {
                     val left = PlayerProfile.PROVISIONAL_GAMES - profile.ratedGames
                     if (left == 1) {
-                        "Encore 1 partie classée contre Stockfish pour fixer ton vrai niveau."
+                        tr(
+                            "1 more rated game against Stockfish to pin down your real level.",
+                            "Encore 1 partie classée contre Stockfish pour fixer ton vrai niveau.",
+                        )
                     } else {
-                        "Encore $left parties classées contre Stockfish pour fixer ton vrai niveau."
+                        tr(
+                            "$left more rated games against Stockfish to pin down your real level.",
+                            "Encore $left parties classées contre Stockfish pour fixer ton vrai niveau.",
+                        )
                     }
                 } else {
-                    "Mis à jour après chaque partie classée (sans indice ni coup rejoué)."
+                    tr(
+                        "Updated after every rated game (no hints, no takebacks).",
+                        "Mis à jour après chaque partie classée (sans indice ni coup rejoué).",
+                    )
                 },
                 style = ArcadeType.BodySmall,
                 color = Arcade.Muted,
@@ -75,23 +84,24 @@ fun CoachScreen(profile: PlayerProfile, onOpenJourney: () -> Unit, onOpenSetting
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Stat("Parties", formatNumber(profile.gamesPlayed), Arcade.Text, Modifier.weight(1f))
-            val accuracy = profile.averageAccuracy?.let { "${kotlin.math.round(it).toInt()}\u00A0%" } ?: "—"
-            Stat("Précision", accuracy, Arcade.GreenLight, Modifier.weight(1f))
-            Stat("À réviser", formatNumber(profile.reviewsDue), Arcade.CoralLight, Modifier.weight(1f))
+            Stat(tr("Games", "Parties"), formatNumber(profile.gamesPlayed), Arcade.Text, Modifier.weight(1f))
+            val percent = tr("%", "\u00A0%")
+            val accuracy = profile.averageAccuracy?.let { "${kotlin.math.round(it).toInt()}$percent" } ?: "—"
+            Stat(tr("Accuracy", "Précision"), accuracy, Arcade.GreenLight, Modifier.weight(1f))
+            Stat(tr("To review", "À réviser"), formatNumber(profile.reviewsDue), Arcade.CoralLight, Modifier.weight(1f))
         }
 
         Panel {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Parcours", style = ArcadeType.Label, color = Arcade.CobaltLight)
-                Text("$done / $total étapes", style = ArcadeType.Caption, color = Arcade.Muted)
+                Text(tr("Journey", "Parcours"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+                Text(tr("$done / $total stages", "$done / $total étapes"), style = ArcadeType.Caption, color = Arcade.Muted)
             }
             ProgressBar(done.toFloat() / total)
             if (next != null) {
-                Text("Prochaine étape", style = ArcadeType.Caption, color = Arcade.Muted)
+                Text(tr("Next stage", "Prochaine étape"), style = ArcadeType.Caption, color = Arcade.Muted)
                 Text(next.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = Arcade.Text)
             }
-            ArcadeButton("Voir le parcours", onOpenJourney, icon = AppIcons.Map, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(tr("See the journey", "Voir le parcours"), onOpenJourney, icon = AppIcons.Map, modifier = Modifier.fillMaxWidth())
         }
     }
 }

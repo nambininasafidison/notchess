@@ -34,9 +34,11 @@ import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.Panel
 import app.notchess.ui.game.QualityStyle
 import app.notchess.ui.i18n.LocalLanguage
+import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -60,9 +62,14 @@ fun ReviewsScreen(reviews: List<StoredReview>, onPlay: () -> Unit) {
     ) {
         item {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Révisions", style = ArcadeType.Headline, color = Arcade.Text)
+                Text(tr("Reviews", "Révisions"), style = ArcadeType.Headline, color = Arcade.Text)
+                val count = formatNumber(reviews.size)
                 Text(
-                    if (reviews.size == 1) "1 erreur de tes parties" else "${reviews.size} erreurs de tes parties",
+                    if (reviews.size == 1) {
+                        tr("1 mistake from your games", "1 erreur de tes parties")
+                    } else {
+                        tr("$count mistakes from your games", "$count erreurs de tes parties")
+                    },
                     style = ArcadeType.BodySmall,
                     color = Arcade.Muted,
                 )
@@ -73,7 +80,10 @@ fun ReviewsScreen(reviews: List<StoredReview>, onPlay: () -> Unit) {
         }
         item {
             Text(
-                "Bientôt, chaque carte se rejoue : la position revient jusqu'à ce que tu trouves le bon coup.",
+                tr(
+                    "Soon, every card can be replayed: the position comes back until you find the right move.",
+                    "Bientôt, chaque carte se rejoue : la position revient jusqu'à ce que tu trouves le bon coup.",
+                ),
                 style = ArcadeType.Caption,
                 color = Arcade.Faint,
                 textAlign = TextAlign.Center,
@@ -87,8 +97,11 @@ fun ReviewsScreen(reviews: List<StoredReview>, onPlay: () -> Unit) {
 private fun ReviewCard(review: StoredReview) {
     val position = remember(review.fen) { runCatching { Position.fromFen(review.fen) }.getOrNull() } ?: return
     val style = QualityStyle.of(review.quality)
-    val played = remember(review) { sanOrUci(position, review.played) }
-    val best = remember(review) { sanOrUci(position, review.best) }
+    val notation = LocalLanguage.current.notation
+    val played = remember(review, notation) { sanOrUci(position, review.played, notation) }
+    val best = remember(review, notation) { sanOrUci(position, review.best, notation) }
+    val youPlayed = tr("You played ", "Tu as joué ")
+    val bestWas = tr(". Best was ", ". Il fallait ")
     Panel {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             ChessBoard(
@@ -108,9 +121,9 @@ private fun ReviewCard(review: StoredReview) {
                 Text(review.quality.label(LocalLanguage.current), style = ArcadeType.TitleSmall, color = style.text)
                 Text(
                     buildAnnotatedString {
-                        append("Tu as joué ")
+                        append(youPlayed)
                         withStyle(SpanStyle(color = style.text, fontWeight = FontWeight.Bold)) { append(played) }
-                        append(". Il fallait ")
+                        append(bestWas)
                         withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(best) }
                         append(".")
                     },
@@ -122,8 +135,8 @@ private fun ReviewCard(review: StoredReview) {
     }
 }
 
-private fun sanOrUci(position: Position, move: Move): String =
-    runCatching { position.toSan(move, Notation.FRENCH) }.getOrDefault(move.uci)
+private fun sanOrUci(position: Position, move: Move, notation: Notation): String =
+    runCatching { position.toSan(move, notation) }.getOrDefault(move.uci)
 
 @Composable
 private fun EmptyReviews(onPlay: () -> Unit) {
@@ -136,7 +149,7 @@ private fun EmptyReviews(onPlay: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Révisions", style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.fillMaxWidth())
+        Text(tr("Reviews", "Révisions"), style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.fillMaxWidth())
         ChessBoard(
             position = ExamplePosition,
             movableSide = null,
@@ -146,18 +159,22 @@ private fun EmptyReviews(onPlay: () -> Unit) {
             modifier = Modifier.width(220.dp).padding(top = 8.dp),
         )
         Text(
-            "Aucune erreur à réviser",
+            tr("No mistakes to review", "Aucune erreur à réviser"),
             style = ArcadeType.Title,
             color = Arcade.Text,
             textAlign = TextAlign.Center,
         )
         Text(
-            "Chaque erreur de tes parties devient une carte : la position revient, tu rejoues le bon coup. " +
-                "Elle revient de moins en moins souvent, jusqu'à ce que ce soit un réflexe.",
+            tr(
+                "Every mistake from your games becomes a card: the position comes back and you replay the right move. " +
+                    "It comes back less and less often, until it's a reflex.",
+                "Chaque erreur de tes parties devient une carte : la position revient, tu rejoues le bon coup. " +
+                    "Elle revient de moins en moins souvent, jusqu'à ce que ce soit un réflexe.",
+            ),
             style = ArcadeType.Body,
             color = Arcade.Muted,
             textAlign = TextAlign.Center,
         )
-        ArcadeButton("Jouer une partie", onPlay, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+        ArcadeButton(tr("Play a game", "Jouer une partie"), onPlay, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
     }
 }

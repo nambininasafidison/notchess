@@ -33,6 +33,7 @@ import app.notchess.ui.components.ArcadeSurface
 import app.notchess.ui.components.Chip
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -54,8 +55,8 @@ fun PlayScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Jouer", style = ArcadeType.Headline, color = Arcade.Text)
-            Text("De vraies parties, à ton rythme.", style = ArcadeType.BodySmall, color = Arcade.Muted)
+            Text(tr("Play", "Jouer"), style = ArcadeType.Headline, color = Arcade.Text)
+            Text(tr("Real games, at your pace.", "De vraies parties, à ton rythme."), style = ArcadeType.BodySmall, color = Arcade.Muted)
         }
 
         StockfishCard(profile, savedGame, nextSide, onPlay)
@@ -70,15 +71,15 @@ fun PlayScreen(
                     modifier = Modifier.width(96.dp),
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Échiquier libre", style = ArcadeType.TitleSmall, color = Arcade.Text)
+                    Text(tr("Free board", "Échiquier libre"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                     Text(
-                        "Tu joues les deux camps. Sans chrono, sans limite.",
+                        tr("You play both sides. No clock, no limits.", "Tu joues les deux camps. Sans chrono, sans limite."),
                         style = ArcadeType.BodySmall,
                         color = Arcade.Muted,
                     )
                 }
             }
-            ArcadeButton("Ouvrir l'échiquier", onOpenFreeBoard, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(tr("Open the board", "Ouvrir l'échiquier"), onOpenFreeBoard, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
         }
 
         Panel {
@@ -93,10 +94,14 @@ fun PlayScreen(
                     Icon(AppIcons.Users, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(22.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Contre des humains", style = ArcadeType.TitleSmall, color = Arcade.Text)
-                    Text("En ligne via Lichess. Le coach se tait pendant la partie.", style = ArcadeType.BodySmall, color = Arcade.Muted)
+                    Text(tr("Against humans", "Contre des humains"), style = ArcadeType.TitleSmall, color = Arcade.Text)
+                    Text(
+                        tr("Online via Lichess. The coach stays quiet during the game.", "En ligne via Lichess. Le coach se tait pendant la partie."),
+                        style = ArcadeType.BodySmall,
+                        color = Arcade.Muted,
+                    )
                 }
-                Chip("Bientôt", color = Arcade.Surface2, contentColor = Arcade.Muted)
+                Chip(tr("Soon", "Bientôt"), color = Arcade.Surface2, contentColor = Arcade.Muted)
             }
         }
     }
@@ -129,16 +134,16 @@ private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, n
                     Icon(AppIcons.Engine, contentDescription = null, tint = Arcade.Text, modifier = Modifier.size(24.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Contre Stockfish", style = ArcadeType.Title, color = Arcade.Text)
-                    Text("Adaptatif · toujours un cran au-dessus de toi", style = ArcadeType.Caption, color = Arcade.CobaltTint)
+                    Text(tr("Against Stockfish", "Contre Stockfish"), style = ArcadeType.Title, color = Arcade.Text)
+                    Text(tr("Adaptive · always a notch above you", "Adaptatif · toujours un cran au-dessus de toi"), style = ArcadeType.Caption, color = Arcade.CobaltTint)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Toi ${formatNumber(profile.elo)}", color = Arcade.CobaltShadow, contentColor = Arcade.Text)
+                Chip(tr("You ${formatNumber(profile.elo)}", "Toi ${formatNumber(profile.elo)}"), color = Arcade.CobaltShadow, contentColor = Arcade.Text)
                 val strength = if (EngineSettings.isFullStrength(opponent)) "max" else formatNumber(opponent)
                 Chip("Stockfish $strength", color = Arcade.CobaltShadow, contentColor = Arcade.Text, dot = Arcade.GreenLight)
                 Chip(
-                    if (side == Side.WHITE) "Blancs" else "Noirs",
+                    if (side == Side.WHITE) tr("White", "Blancs") else tr("Black", "Noirs"),
                     color = Arcade.CobaltShadow,
                     contentColor = Arcade.Text,
                     dot = if (side == Side.WHITE) Arcade.Text else Arcade.Ink,
@@ -146,15 +151,22 @@ private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, n
             }
             Text(
                 if (savedGame != null) {
-                    "Ta partie t'attend, au coup ${savedGame.moves.size / 2 + 1}. Le coach reprend là où tu t'es arrêté."
+                    val move = savedGame.moves.size / 2 + 1
+                    tr(
+                        "Your game is waiting, at move $move. The coach picks up where you left off.",
+                        "Ta partie t'attend, au coup $move. Le coach reprend là où tu t'es arrêté.",
+                    )
                 } else {
-                    "Après chaque coup, le coach te montre sur l'échiquier ce qui était mieux. Tes erreurs deviennent des révisions."
+                    tr(
+                        "After each move, the coach shows you on the board what was better. Your mistakes become reviews.",
+                        "Après chaque coup, le coach te montre sur l'échiquier ce qui était mieux. Tes erreurs deviennent des révisions.",
+                    )
                 },
                 style = ArcadeType.BodySmall,
                 color = Arcade.CobaltTint,
             )
             ArcadeButton(
-                if (savedGame != null) "Reprendre la partie" else "Jouer",
+                if (savedGame != null) tr("Resume game", "Reprendre la partie") else tr("Play", "Jouer"),
                 onClick = onPlay,
                 icon = AppIcons.Play,
                 modifier = Modifier.fillMaxWidth(),

@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.notchess.core.Move
 import app.notchess.core.Position
+import app.notchess.core.audio.Sound
 import app.notchess.core.coach.MoveQuality
 import app.notchess.core.play.ReviewItem
 import app.notchess.core.puzzle.Puzzle
@@ -15,6 +16,7 @@ import app.notchess.core.puzzle.PuzzleSession
 import app.notchess.data.EloChange
 import app.notchess.data.ProfileRepository
 import app.notchess.data.PuzzleRepository
+import app.notchess.data.SoundPlayer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -44,6 +46,7 @@ enum class PuzzleStage {
 class PuzzleViewModel(
     private val puzzles: PuzzleRepository,
     private val profiles: ProfileRepository,
+    private val sounds: SoundPlayer = SoundPlayer.SILENT,
 ) : ViewModel() {
     var stage by mutableStateOf(PuzzleStage.LOADING)
         private set
@@ -125,6 +128,7 @@ class PuzzleViewModel(
         delay(SETUP_DELAY_MS)
         position = s.position
         lastMove = s.lastMove
+        sounds.play(Sound.forMove(picked.setup, picked.setupMove))
         stage = PuzzleStage.SOLVING
     }
 
@@ -135,6 +139,7 @@ class PuzzleViewModel(
         wrongMove = null
         when (val answer = s.play(move)) {
             is PuzzleAnswer.Wrong -> {
+                sounds.play(Sound.WRONG)
                 wrongMove = answer.move
                 stage = PuzzleStage.WRONG
                 fail(before, answer.move, answer.expected)
@@ -142,21 +147,15 @@ class PuzzleViewModel(
             is PuzzleAnswer.Correct -> {
                 hintSquare = null
                 found++
-                position = before.play(move)
-                lastMove = move
-                stage = PuzzleStage.REPLYING
-                job = viewModelScope.launch {
-                    delay(REPLY_DELAY_MS)
-                    position = s.position
-                    lastMove = answer.reply
-                    stage = PuzzleStage.SOLVING
-                }
+                playAndReply(s, before, move, answer.reply)
             }
             is PuzzleAnswer.Solved -> {
                 hintSquare = null
                 found++
                 position = s.position
                 lastMove = move
+                // Solved by the player: the success chime replaces the move sound.
+                sounds.play(if (solutionShown) Sound.forMove(before, move) else Sound.SUCCESS)
                 finish()
             }
         }
@@ -179,23 +178,30 @@ class PuzzleViewModel(
         wrongMove = null
         hintSquare = null
         when (val answer = s.showSolution()) {
-            is PuzzleAnswer.Correct -> {
-                position = before.play(expected)
-                lastMove = expected
-                stage = PuzzleStage.REPLYING
-                job = viewModelScope.launch {
-                    delay(REPLY_DELAY_MS)
-                    position = s.position
-                    lastMove = answer.reply
-                    stage = PuzzleStage.SOLVING
-                }
-            }
+            is PuzzleAnswer.Correct -> playAndReply(s, before, expected, answer.reply)
             is PuzzleAnswer.Solved -> {
                 position = s.position
                 lastMove = expected
+                sounds.play(Sound.forMove(before, expected))
                 finish()
             }
             is PuzzleAnswer.Wrong -> Unit
+        }
+    }
+
+    /** Shows [move] played from [before], then the opponent's [reply] a moment later. */
+    private fun playAndReply(s: PuzzleSession, before: Position, move: Move, reply: Move) {
+        val afterMove = before.play(move)
+        position = afterMove
+        lastMove = move
+        sounds.play(Sound.forMove(before, move))
+        stage = PuzzleStage.REPLYING
+        job = viewModelScope.launch {
+            delay(REPLY_DELAY_MS)
+            position = s.position
+            lastMove = reply
+            sounds.play(Sound.forMove(afterMove, reply))
+            stage = PuzzleStage.SOLVING
         }
     }
 

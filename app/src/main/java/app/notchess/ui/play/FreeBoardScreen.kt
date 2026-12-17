@@ -34,22 +34,29 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.EndReason
 import app.notchess.core.GameResult
-import app.notchess.core.Notation
+import app.notchess.core.Language
 import app.notchess.core.Outcome
 import app.notchess.core.PlayedMove
 import app.notchess.core.Side
+import app.notchess.data.SoundPlayer
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.i18n.LocalLanguage
+import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
 /** Full-screen free board: the player plays both sides, without limits. */
 @Composable
-fun FreeBoardScreen(onBack: () -> Unit, viewModel: FreeBoardViewModel = viewModel { FreeBoardViewModel() }) {
+fun FreeBoardScreen(
+    onBack: () -> Unit,
+    sounds: SoundPlayer = SoundPlayer.SILENT,
+    viewModel: FreeBoardViewModel = viewModel { FreeBoardViewModel(sounds) },
+) {
     val state = viewModel.state
     Column(
         Modifier
@@ -96,10 +103,10 @@ private fun TopBar(toMove: Side, over: Boolean, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RoundIconButton(AppIcons.Back, "Retour", onBack)
+        RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
         Column(Modifier.weight(1f)) {
-            Text("Échiquier libre", style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1)
-            Text("Tu joues les deux camps", style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1)
+            Text(tr("Free board", "Échiquier libre"), style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1)
+            Text(tr("You play both sides", "Tu joues les deux camps"), style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1)
         }
         if (!over) {
             Row(
@@ -119,7 +126,7 @@ private fun TopBar(toMove: Side, over: Boolean, onBack: () -> Unit) {
                         .border(1.5.dp, Arcade.Muted, CircleShape),
                 )
                 Text(
-                    if (toMove == Side.WHITE) "Aux Blancs" else "Aux Noirs",
+                    if (toMove == Side.WHITE) tr("White to move", "Aux Blancs") else tr("Black to move", "Aux Noirs"),
                     style = ArcadeType.Label,
                     color = Arcade.TextSoft,
                 )
@@ -128,10 +135,11 @@ private fun TopBar(toMove: Side, over: Boolean, onBack: () -> Unit) {
     }
 }
 
-/** Move list in French notation, the last move highlighted. */
+/** Move list in the player's notation, the last move highlighted. */
 @Composable
 private fun MoveList(moves: List<PlayedMove>) {
     val scroll = rememberScrollState()
+    val notation = LocalLanguage.current.notation
     LaunchedEffect(moves.size) { scroll.animateScrollTo(scroll.maxValue) }
     Row(
         Modifier
@@ -142,7 +150,7 @@ private fun MoveList(moves: List<PlayedMove>) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (moves.isEmpty()) {
-            Text("Touche une pièce, puis sa case d'arrivée. Ou fais-la glisser.", style = ArcadeType.BodySmall, color = Arcade.Muted)
+            Text(tr("Tap a piece, then its target square. Or drag it.", "Touche une pièce, puis sa case d'arrivée. Ou fais-la glisser."), style = ArcadeType.BodySmall, color = Arcade.Muted)
         }
         moves.forEachIndexed { i, pm ->
             if (pm.side == Side.WHITE || i == 0) {
@@ -154,7 +162,7 @@ private fun MoveList(moves: List<PlayedMove>) {
             }
             val last = i == moves.lastIndex
             Text(
-                pm.san(Notation.FRENCH),
+                pm.san(notation),
                 style = ArcadeType.BodySmall.copy(fontWeight = if (last) FontWeight.Bold else FontWeight.Normal),
                 color = if (last) Arcade.Text else Arcade.TextSoft,
                 modifier = if (last) {
@@ -172,32 +180,38 @@ private fun MoveList(moves: List<PlayedMove>) {
 
 @Composable
 private fun ResultPanel(result: GameResult, onRestart: () -> Unit, onUndo: () -> Unit) {
-    val (title, detail) = describe(result)
+    val (title, detail) = describe(result, LocalLanguage.current)
     Panel(accent = if (result.outcome == Outcome.DRAW) Arcade.CobaltLight else Arcade.Coral) {
         Text(title, style = ArcadeType.Title, color = Arcade.Text)
         Text(detail, style = ArcadeType.BodySmall, color = Arcade.Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ArcadeButton("Nouvelle partie", onRestart, icon = AppIcons.Restart, modifier = Modifier.weight(1.3f), height = 46.dp)
-            QuietButton("Annuler", onUndo, modifier = Modifier.weight(1f), height = 46.dp)
+            ArcadeButton(tr("New game", "Nouvelle partie"), onRestart, icon = AppIcons.Restart, modifier = Modifier.weight(1.3f), height = 46.dp)
+            QuietButton(tr("Undo", "Annuler"), onUndo, modifier = Modifier.weight(1f), height = 46.dp)
         }
     }
 }
 
-private fun describe(result: GameResult): Pair<String, String> {
+/** Title and detail of a finished game, in [language]. */
+private fun describe(result: GameResult, language: Language): Pair<String, String> {
+    val t = language::pick
     val winner = when (result.outcome) {
-        Outcome.WHITE_WINS -> "Les Blancs gagnent"
-        Outcome.BLACK_WINS -> "Les Noirs gagnent"
-        Outcome.DRAW -> "Partie nulle"
+        Outcome.WHITE_WINS -> t("White wins", "Les Blancs gagnent")
+        Outcome.BLACK_WINS -> t("Black wins", "Les Noirs gagnent")
+        Outcome.DRAW -> t("Draw", "Partie nulle")
     }
     return when (result.reason) {
-        EndReason.CHECKMATE -> "Échec et mat" to winner
-        EndReason.STALEMATE -> "Pat" to "Le roi n'est pas en échec mais ne peut plus bouger : nulle."
-        EndReason.THREEFOLD_REPETITION -> "Nulle par répétition" to "La même position est revenue trois fois."
-        EndReason.FIFTY_MOVES -> "Règle des 50 coups" to "50 coups sans prise ni coup de pion : nulle."
-        EndReason.INSUFFICIENT_MATERIAL -> "Matériel insuffisant" to "Plus personne ne peut mater : nulle."
-        EndReason.RESIGNATION -> "Abandon" to winner
-        EndReason.AGREEMENT -> "Nulle d'un commun accord" to winner
-        EndReason.TIMEOUT -> "Temps écoulé" to winner
+        EndReason.CHECKMATE -> t("Checkmate", "Échec et mat") to winner
+        EndReason.STALEMATE -> t("Stalemate", "Pat") to
+            t("Not in check, but no legal move: draw.", "Le roi n'est pas en échec mais ne peut plus bouger : nulle.")
+        EndReason.THREEFOLD_REPETITION -> t("Draw by repetition", "Nulle par répétition") to
+            t("The same position came up three times.", "La même position est revenue trois fois.")
+        EndReason.FIFTY_MOVES -> t("50-move rule", "Règle des 50 coups") to
+            t("50 moves without a capture or a pawn move: draw.", "50 coups sans prise ni coup de pion : nulle.")
+        EndReason.INSUFFICIENT_MATERIAL -> t("Insufficient material", "Matériel insuffisant") to
+            t("Neither side can checkmate: draw.", "Plus personne ne peut mater : nulle.")
+        EndReason.RESIGNATION -> t("Resignation", "Abandon") to winner
+        EndReason.AGREEMENT -> t("Draw by agreement", "Nulle d'un commun accord") to winner
+        EndReason.TIMEOUT -> t("Time's up", "Temps écoulé") to winner
     }
 }
 
@@ -211,9 +225,9 @@ private fun ActionBar(canUndo: Boolean, onUndo: () -> Unit, onFlip: () -> Unit, 
     ) {
         HorizontalDivider(thickness = 1.dp, color = Arcade.NavLine)
         Row(Modifier.fillMaxWidth().height(72.dp)) {
-            Action("Annuler", AppIcons.Undo, canUndo, onUndo, Modifier.weight(1f))
-            Action("Tourner", AppIcons.Flip, true, onFlip, Modifier.weight(1f))
-            Action("Recommencer", AppIcons.Restart, canUndo, onRestart, Modifier.weight(1f))
+            Action(tr("Undo", "Annuler"), AppIcons.Undo, canUndo, onUndo, Modifier.weight(1f))
+            Action(tr("Flip", "Tourner"), AppIcons.Flip, true, onFlip, Modifier.weight(1f))
+            Action(tr("Restart", "Recommencer"), AppIcons.Restart, canUndo, onRestart, Modifier.weight(1f))
         }
     }
 }

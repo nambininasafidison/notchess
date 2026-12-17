@@ -60,10 +60,12 @@ import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
+import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
+import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -72,7 +74,7 @@ import app.notchess.ui.theme.ArcadeType
 fun GameScreen(
     services: AppServices,
     onBack: () -> Unit,
-    viewModel: GameViewModel = viewModel { GameViewModel(services.engines, services.profiles) },
+    viewModel: GameViewModel = viewModel { GameViewModel(services.engines, services.profiles, services.sounds) },
 ) {
     LaunchedEffect(Unit) { viewModel.ensureGame() }
     val state = viewModel.state ?: return
@@ -117,24 +119,37 @@ fun GameScreen(
             }
             PlayerRow(state, viewModel.playerElo)
             GameMoveList(state)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                val feedback = state.feedback
-                when {
-                    viewModel.confirmingResign && state.phase != Phase.OVER ->
-                        ResignPanel(onResign = viewModel::resign, onCancel = viewModel::cancelResign)
-                    state.phase == Phase.OVER -> state.summary?.let { summary ->
-                        EndPanel(summary, viewModel.eloChange, viewModel.reviewsThisGame, onNewGame = viewModel::newGame, onBack = onBack)
+            if (state.phase == Phase.STARTING) {
+                // The engine is starting (the first time, its network is unpacked too).
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingEmblem(tr("Stockfish is warming up…", "Stockfish se prépare…"), size = 72.dp)
+                }
+            } else {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val feedback = state.feedback
+                    when {
+                        viewModel.confirmingResign && state.phase != Phase.OVER ->
+                            ResignPanel(onResign = viewModel::resign, onCancel = viewModel::cancelResign)
+                        state.phase == Phase.OVER -> state.summary?.let { summary ->
+                            EndPanel(summary, viewModel.eloChange, viewModel.reviewsThisGame, onNewGame = viewModel::newGame, onBack = onBack)
+                        }
+                        state.phase == Phase.ENGINE_ERROR -> EngineErrorPanel(state.error?.localized(), onRetry = viewModel::retryEngine)
+                        feedback != null && coach -> CoachPanel(feedback, onRetry = viewModel::retry, onContinue = viewModel::continueGame)
+                        else -> StatusPanel(state)
                     }
-                    state.phase == Phase.ENGINE_ERROR -> EngineErrorPanel(state.error?.localized(), onRetry = viewModel::retryEngine)
-                    feedback != null && coach -> CoachPanel(feedback, onRetry = viewModel::retry, onContinue = viewModel::continueGame)
-                    else -> StatusPanel(state)
                 }
             }
             if (state.phase == Phase.OVER) {
@@ -159,12 +174,12 @@ private fun TopBar(state: SessionState, playerElo: Int, onBack: () -> Unit, onTo
     val opponent = state.config.opponentElo
     val gap = opponent - playerElo
     val subtitle = when (state.phase) {
-        Phase.STARTING -> "Se prépare…"
-        Phase.OPPONENT_TURN -> "Réfléchit…"
+        Phase.STARTING -> tr("Warming up…", "Se prépare…")
+        Phase.OPPONENT_TURN -> tr("Thinking…", "Réfléchit…")
         else -> when {
-            EngineSettings.isFullStrength(opponent) -> "Pleine puissance, sans limite"
-            gap >= 0 -> "+$gap sur toi · adaptatif"
-            else -> "${-gap} sous toi · adaptatif"
+            EngineSettings.isFullStrength(opponent) -> tr("Full strength, no limits", "Pleine puissance, sans limite")
+            gap >= 0 -> tr("+$gap above you · adaptive", "+$gap sur toi · adaptatif")
+            else -> tr("${-gap} below you · adaptive", "${-gap} sous toi · adaptatif")
         }
     }
     Row(
@@ -174,7 +189,7 @@ private fun TopBar(state: SessionState, playerElo: Int, onBack: () -> Unit, onTo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RoundIconButton(AppIcons.Back, "Retour", onBack)
+        RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
         Row(
             Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
@@ -196,13 +211,14 @@ private fun TopBar(state: SessionState, playerElo: Int, onBack: () -> Unit, onTo
             }
         }
         val on = state.coachEnabled
+        val coachDescription = if (on) tr("Coach on", "Coach activé") else tr("Coach off", "Coach désactivé")
         Row(
             Modifier
                 .height(36.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(if (on) Arcade.CobaltDeep else Arcade.Surface)
                 .clickable(role = Role.Switch, onClick = onToggleCoach)
-                .semantics { contentDescription = if (on) "Coach activé" else "Coach désactivé" }
+                .semantics { contentDescription = coachDescription }
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -224,12 +240,13 @@ private fun EvalBar(state: SessionState, orientation: Side, modifier: Modifier) 
     val playerWin = state.evaluation?.winPercent() ?: 50.0
     val whiteWin = if (state.config.playerSide == Side.WHITE) playerWin else 100.0 - playerWin
     val fraction by animateFloatAsState((whiteWin / 100.0).toFloat().coerceIn(0.03f, 0.97f), tween(450), label = "eval")
-    val language = LocalLanguage.current
+    val score = state.evaluation?.display(LocalLanguage.current)
+    val description = if (score != null) tr("Evaluation $score", "Évaluation $score") else tr("Evaluation unknown", "Évaluation inconnue")
     Column(
         modifier
             .clip(RoundedCornerShape(6.dp))
             .background(Arcade.Line)
-            .semantics { contentDescription = "Évaluation ${state.evaluation?.display(language) ?: "inconnue"}" },
+            .semantics { contentDescription = description },
     ) {
         if (orientation == Side.WHITE) {
             Spacer(Modifier.weight(1f - fraction).fillMaxWidth())
@@ -263,7 +280,7 @@ private fun PlayerRow(state: SessionState, playerElo: Int) {
             )
         }
         Spacer(Modifier.width(8.dp))
-        Text("Toi · ${formatNumber(playerElo)}", style = ArcadeType.Strong, color = Arcade.Text, modifier = Modifier.weight(1f))
+        Text(tr("You · ${formatNumber(playerElo)}", "Toi · ${formatNumber(playerElo)}"), style = ArcadeType.Strong, color = Arcade.Text, modifier = Modifier.weight(1f))
         val evaluation = state.evaluation
         if (state.coachEnabled && evaluation != null && state.phase != Phase.OVER) {
             Text(evaluation.display(LocalLanguage.current), style = ArcadeType.Number, color = Arcade.Muted)
@@ -274,6 +291,7 @@ private fun PlayerRow(state: SessionState, playerElo: Int) {
 @Composable
 private fun GameMoveList(state: SessionState) {
     val scroll = rememberScrollState()
+    val notation = LocalLanguage.current.notation
     LaunchedEffect(state.moves.size) { scroll.animateScrollTo(scroll.maxValue) }
     Row(
         Modifier
@@ -285,7 +303,11 @@ private fun GameMoveList(state: SessionState) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (state.moves.isEmpty() && state.phase != Phase.OVER) {
-            val text = if (state.config.playerSide == Side.WHITE) "Tu as les Blancs : à toi d'ouvrir." else "Tu as les Noirs : Stockfish ouvre."
+            val text = if (state.config.playerSide == Side.WHITE) {
+                tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.")
+            } else {
+                tr("You have Black: Stockfish moves first.", "Tu as les Noirs : Stockfish ouvre.")
+            }
             Text(text, style = ArcadeType.BodySmall, color = Arcade.Muted)
         }
         state.moves.forEachIndexed { i, pm ->
@@ -301,7 +323,7 @@ private fun GameMoveList(state: SessionState) {
             val marked = quality?.takeIf { it.isError || it == MoveQuality.BRILLIANT }
             val mark = marked?.symbol.orEmpty()
             val last = i == state.moves.lastIndex
-            val text = pm.san(app.notchess.core.Notation.FRENCH) + mark
+            val text = pm.san(notation) + mark
             if (last) {
                 val chip = marked?.let { QualityStyle.of(it) }
                 Text(
@@ -342,10 +364,10 @@ private fun ActionBar(
     ) {
         HorizontalDivider(thickness = 1.dp, color = Arcade.NavLine)
         Row(Modifier.fillMaxWidth().height(72.dp)) {
-            Action("Indice", AppIcons.Bulb, state.isPlayerTurn, onHint, Modifier.weight(1f), highlight = if (hintActive) Arcade.Yellow else null)
-            Action("Annuler", AppIcons.Undo, state.canUndo, onUndo, Modifier.weight(1f))
-            Action("Tourner", AppIcons.Flip, true, onFlip, Modifier.weight(1f))
-            Action("Abandon", AppIcons.Flag, playing, onResign, Modifier.weight(1f))
+            Action(tr("Hint", "Indice"), AppIcons.Bulb, state.isPlayerTurn, onHint, Modifier.weight(1f), highlight = if (hintActive) Arcade.Yellow else null)
+            Action(tr("Undo", "Annuler"), AppIcons.Undo, state.canUndo, onUndo, Modifier.weight(1f))
+            Action(tr("Flip", "Tourner"), AppIcons.Flip, true, onFlip, Modifier.weight(1f))
+            Action(tr("Resign", "Abandon"), AppIcons.Flag, playing, onResign, Modifier.weight(1f))
         }
     }
 }

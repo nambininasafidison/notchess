@@ -10,6 +10,8 @@ import app.notchess.core.Move
 import app.notchess.core.PlayedMove
 import app.notchess.core.Position
 import app.notchess.core.Side
+import app.notchess.core.audio.Sound
+import app.notchess.data.SoundPlayer
 
 /** What the free board screen shows. */
 data class FreeBoardState(
@@ -22,8 +24,8 @@ data class FreeBoardState(
     val canUndo: Boolean get() = moves.isNotEmpty()
 }
 
-/** Free game: the player plays both sides. Survives configuration changes. */
-class FreeBoardViewModel : ViewModel() {
+/** Free game: the player plays both sides. Survives configuration changes. Each move makes its board sound. */
+class FreeBoardViewModel(private val sounds: SoundPlayer = SoundPlayer.SILENT) : ViewModel() {
     private var game = Game()
     private var orientation = Side.WHITE
 
@@ -31,7 +33,11 @@ class FreeBoardViewModel : ViewModel() {
         private set
 
     fun play(move: Move) {
-        if (game.play(move)) publish()
+        val before = game.position
+        if (game.play(move)) {
+            sounds.play(Sound.forMove(before, move))
+            publish()
+        }
     }
 
     fun undo() {

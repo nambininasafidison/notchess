@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.notchess.core.LocalizedText
 import app.notchess.data.AppServices
+import app.notchess.ui.board.LocalBoardCoordinates
 import app.notchess.ui.coach.CoachScreen
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.game.GameScreen
@@ -70,9 +71,12 @@ fun NotchessApp(services: AppServices) {
     val profile = services.profiles.profile
     // Players from before the welcome screen existed go straight to their journey.
     val firstLaunch = !settings.onboarded && profile.gamesPlayed == 0 && profile.progress.completed.isEmpty()
-    CompositionLocalProvider(LocalLanguage provides settings.language) {
+    CompositionLocalProvider(
+        LocalLanguage provides settings.language,
+        LocalBoardCoordinates provides settings.showCoordinates,
+    ) {
         if (firstLaunch) {
-            OnboardingScreen(settings, services.puzzles) { placement ->
+            OnboardingScreen(settings, services.puzzles, services.sounds) { placement ->
                 services.profiles.applyPlacement(placement.gameElo)
                 services.puzzles.applyPlacement(placement.puzzleRating)
                 settings.completeOnboarding()
@@ -112,7 +116,7 @@ private fun AppContent(services: AppServices) {
             label = "screen",
         ) { shown ->
             when (shown) {
-                Overlay.FREE_BOARD -> FreeBoardScreen(onBack = { overlay = Overlay.NONE })
+                Overlay.FREE_BOARD -> FreeBoardScreen(onBack = { overlay = Overlay.NONE }, sounds = services.sounds)
                 Overlay.GAME -> GameScreen(services, onBack = { overlay = Overlay.NONE })
                 Overlay.SETTINGS -> SettingsScreen(
                     services.settings,
@@ -132,7 +136,7 @@ private fun AppContent(services: AppServices) {
                                 onPlay = { overlay = Overlay.GAME },
                                 onOpenFreeBoard = { overlay = Overlay.FREE_BOARD },
                             )
-                            Tab.TACTICS -> PuzzleScreen(services.puzzles, profiles)
+                            Tab.TACTICS -> PuzzleScreen(services.puzzles, profiles, services.sounds)
                             Tab.REVIEWS -> ReviewsScreen(profile.reviews, onPlay = { tab = Tab.PLAY })
                             Tab.COACH -> CoachScreen(
                                 profile,

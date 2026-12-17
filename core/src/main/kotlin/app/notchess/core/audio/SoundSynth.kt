@@ -1,5 +1,7 @@
 package app.notchess.core.audio
 
+import app.notchess.core.Move
+import app.notchess.core.Position
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -24,6 +26,16 @@ enum class Sound {
 
     /** A puzzle solved, a stage cleared, a game won. */
     SUCCESS,
+    ;
+
+    companion object {
+        /** The board sound for [move] played from [before]: check, else capture, else a plain move. */
+        fun forMove(before: Position, move: Move): Sound = when {
+            before.play(move).inCheck -> CHECK
+            before.isCapture(move) -> CAPTURE
+            else -> MOVE
+        }
+    }
 }
 
 /**
