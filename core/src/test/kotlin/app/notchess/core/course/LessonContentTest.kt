@@ -62,10 +62,17 @@ class LessonContentTest {
                 lesson.steps.forEachIndexed { i, step ->
                     val where = "${lesson.stageId} step ${i + 1}"
                     when (step) {
-                        is LessonStep.FindMove -> problems += checkLine(engine, step).map { "$where: $it" }
+                        // A quick search settles most steps; a doubtful one is searched again
+                        // deeper before it counts as wrong (two threads do not always agree at depth 14).
+                        is LessonStep.FindMove -> {
+                            val quick = checkLine(engine, step, DEPTH)
+                            val found = if (quick.isEmpty()) quick else checkLine(engine, step, DEEP_DEPTH)
+                            problems += found.map { "$where: $it" }
+                        }
                         is LessonStep.PlayOut -> {
-                            val value = evaluate(engine, Position.fromFen(step.fen))
+                            val start = Position.fromFen(step.fen)
                             val needed = if (step.goal == PlayGoal.DRAW) -150 else 300
+                            val value = evaluate(engine, start, DEPTH).takeIf { it >= needed } ?: evaluate(engine, start, DEEP_DEPTH)
                             if (value < needed) problems += "$where: ${step.goal} from a position worth $value for the player"
                         }
                         else -> Unit
@@ -148,25 +155,69 @@ class LessonContentTest {
     }
 
     /** Breadth-first search: can the stars all be taken, the other side never moving? */
-    private fun collectable(start: Position, targets: Set<Int>, maxMoves: Int): Boolean {
+    private fun collectable(start: Position, targets: Set<Int>, maxMoves: Int): Boolean =
+        collectPath(start, targets, maxMoves) != null
+
+    /** The shortest way to take all the stars, the other side never moving; null if none. */
+    private fun collectPath(start: Position, targets: Set<Int>, maxMoves: Int): List<Move>? {
         data class State(val board: String, val left: Set<Int>)
-        var frontier = listOf(start to targets)
+        data class Node(val position: Position, val left: Set<Int>, val path: List<Move>)
+        var frontier = listOf(Node(start, targets, emptyList()))
         val seen = HashSet<State>()
         repeat(maxMoves) {
-            val next = mutableListOf<Pair<Position, Set<Int>>>()
-            for ((p, left) in frontier) {
-                for (move in p.legalMoves) {
-                    val after = p.play(move)
+            val next = mutableListOf<Node>()
+            for (node in frontier) {
+                for (move in node.position.legalMoves) {
+                    val after = node.position.play(move)
                     if (after.inCheck) continue
-                    val remaining = left - move.to
-                    if (remaining.isEmpty()) return true
+                    val remaining = node.left - move.to
+                    if (remaining.isEmpty()) return node.path + move
                     val back = after.passTurn()
-                    if (seen.add(State(back.toFen().substringBefore(' '), remaining))) next += back to remaining
+                    if (seen.add(State(back.toFen().substringBefore(' '), remaining))) next += Node(back, remaining, node.path + move)
                 }
             }
             frontier = next
         }
-        return false
+        return null
+    }
+
+    // ---- played through, as the app plays them ----
+
+    @Test
+    fun everyStepCanBeCompleted() {
+        val problems = mutableListOf<String>()
+        for (lesson in Lessons.all) {
+            lesson.steps.forEachIndexed { i, step ->
+                val where = "${lesson.stageId} step ${i + 1}"
+                val session = LessonSession(Lesson(lesson.stageId, listOf(step)))
+                when (step) {
+                    is LessonStep.Show -> if (session.phase != StepPhase.WATCH) problems += "$where: a Show step opens in ${session.phase}"
+                    is LessonStep.FindMove -> {
+                        var moves = 0
+                        while (session.phase == StepPhase.PLAY && moves++ < step.line.size) {
+                            val move = checkNotNull(session.expected)
+                            val answer = session.play(move)
+                            if (answer !is LessonAnswer.Right && answer !is LessonAnswer.Solved) problems += "$where: ${move.uci} answered $answer"
+                        }
+                        if (session.phase != StepPhase.DONE) problems += "$where: the line ends in ${session.phase}"
+                    }
+                    is LessonStep.Collect -> {
+                        val path = collectPath(Position.fromFen(step.fen), step.targets.map(Squares::parse).toSet(), step.maxMoves)
+                        if (path == null) {
+                            problems += "$where: the stars cannot all be taken"
+                        } else {
+                            path.forEach { session.play(it) }
+                            if (session.phase != StepPhase.DONE) problems += "$where: ${path.joinToString(" ") { it.uci }} ends in ${session.phase}"
+                        }
+                    }
+                    is LessonStep.PlayOut -> {
+                        val game = session.playOut
+                        if (game == null || session.phase != StepPhase.PLAY || !game.isPlayerTurn) problems += "$where: the play-out does not start on the player's move"
+                    }
+                }
+            }
+        }
+        assertTrue(problems.isEmpty(), problems.joinToString("\n"))
     }
 
     // ---- engine ----
@@ -200,29 +251,29 @@ class LessonContentTest {
     }
 
     /** Value of [position] for its side to move. */
-    private suspend fun evaluate(engine: ChessEngine, position: Position): Int = when {
+    private suspend fun evaluate(engine: ChessEngine, position: Position, depth: Int): Int = when {
         position.isCheckmate -> -MATE
         position.isStalemate -> 0
-        else -> value(engine.search(SearchRequest(position.toFen(), emptyList(), SearchLimits(depth = DEPTH))).score)
+        else -> value(engine.search(SearchRequest(position.toFen(), emptyList(), SearchLimits(depth = depth))).score)
     }
 
     /** Value of playing [move] in [position], for the side that plays it. */
-    private suspend fun valueOf(engine: ChessEngine, position: Position, move: Move): Int {
-        val v = -evaluate(engine, position.play(move))
+    private suspend fun valueOf(engine: ChessEngine, position: Position, move: Move, depth: Int): Int {
+        val v = -evaluate(engine, position.play(move), depth)
         return if (abs(v) > MATE / 2) v - Integer.signum(v) else v
     }
 
     private fun margin(v: Int) = max(50, abs(v) * 15 / 100)
 
-    private suspend fun checkLine(engine: ChessEngine, step: LessonStep.FindMove): List<String> {
+    private suspend fun checkLine(engine: ChessEngine, step: LessonStep.FindMove, depth: Int): List<String> {
         val problems = mutableListOf<String>()
         var position = Position.fromFen(step.fen)
         for ((i, uci) in step.line.withIndex()) {
             val move = Move.fromUci(uci)
-            val result = engine.search(SearchRequest(position.toFen(), emptyList(), SearchLimits(depth = DEPTH)))
+            val result = engine.search(SearchRequest(position.toFen(), emptyList(), SearchLimits(depth = depth)))
             val lines = result.lines.filter { it.firstMove != null }
             val best = value(result.score)
-            val played = lines.firstOrNull { it.firstMove == move }?.let { value(it.score) } ?: valueOf(engine, position, move)
+            val played = lines.firstOrNull { it.firstMove == move }?.let { value(it.score) } ?: valueOf(engine, position, move, depth)
             if (i % 2 == 0) {
                 val accepted = setOf(move) + if (i == 0) step.alsoAccepted.map(Move::fromUci) else emptyList()
                 val good = when {
@@ -259,6 +310,7 @@ class LessonContentTest {
         const val MAX_PROMPT = 90
         const val MATE = 100_000
         const val DEPTH = 14
+        const val DEEP_DEPTH = 22
         const val LINES = 4
         const val REPERTOIRE_MARGIN = 60
         const val SYSTEM_STOCKFISH = "/usr/games/stockfish"
