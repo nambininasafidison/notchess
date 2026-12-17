@@ -223,8 +223,16 @@ class LessonContentTest {
             val played = lines.firstOrNull { it.firstMove == move }?.let { value(it.score) } ?: valueOf(engine, position, move)
             if (i % 2 == 0) {
                 val accepted = setOf(move) + if (i == 0) step.alsoAccepted.map(Move::fromUci) else emptyList()
-                val good = if (best > MATE / 2) played >= best else played >= best - margin(best)
+                val good = when {
+                    step.repertoire -> played >= best - REPERTOIRE_MARGIN
+                    best > MATE / 2 -> played >= best
+                    else -> played >= best - margin(best)
+                }
                 if (!good) problems += "move ${i + 1} ($uci) is worth $played, the best (${result.bestMove?.uci}) $best"
+                if (step.repertoire) {
+                    position = position.play(move)
+                    continue
+                }
                 for (line in lines) {
                     val alt = line.firstMove!!
                     if (alt in accepted) continue
@@ -250,6 +258,7 @@ class LessonContentTest {
         const val MATE = 100_000
         const val DEPTH = 14
         const val LINES = 4
+        const val REPERTOIRE_MARGIN = 60
         const val SYSTEM_STOCKFISH = "/usr/games/stockfish"
     }
 }

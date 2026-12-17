@@ -46,6 +46,12 @@ sealed interface LessonStep {
         val hint: LocalizedText? = null,
         /** Other first moves just as good (they end the step successfully too). */
         val alsoAccepted: List<String> = emptyList(),
+        /**
+         * An opening line to learn by heart: only the line's moves count (another good
+         * move is answered with the repertoire move), and they need only be sound, not
+         * the single best.
+         */
+        val repertoire: Boolean = false,
     ) : LessonStep
 
     /**
