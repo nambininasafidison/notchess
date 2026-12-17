@@ -8,43 +8,50 @@ révisions**. À ton rythme, sans limite.
 
 Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 
-## Ce qui marche aujourd'hui (étapes 1 et 2)
+## Ce que fait l'app
 
-- Moteur de règles complet et testé : coups légaux, roque, prise en passant,
-  promotion, échec et mat, pat, répétition, 50 coups, matériel insuffisant,
-  FEN, notation algébrique **française** (C, F, T, D, R) et anglaise, PGN.
-  Validé par perft jusqu'à ~5 millions de positions par test.
-- Logique du coach : chances de gain, classement des coups (meilleur,
-  excellent, bon, imprécision, erreur, gaffe), précision, Elo, réglages de
-  Stockfish selon le niveau, lecture du protocole UCI.
-- L'app : design « Arcade nocturne », parcours de 10 mondes (108 étapes), échiquier
-  jouable au toucher ou en glissant (animations, promotion, flèches, pastilles),
-  échiquier libre, écrans Jouer, Révisions et Coach.
-- **Parties contre Stockfish 19**, embarqué dans l'app (hors ligne). L'adversaire
-  joue un peu au-dessus de ton Elo (+60), de ~200 jusqu'à 3190, puis à pleine
-  puissance, sans limite. Après chaque coup, le coach montre sur l'échiquier la
-  qualité du coup (du coup brillant !!, un sacrifice que Stockfish approuve, à la
-  gaffe ??), le meilleur coup (flèche verte) et la menace adverse (flèche orange). Sur une imprécision, une erreur ou une gaffe,
-  il s'arrête : « Rejouer le coup » ou « Continuer ». Indice en deux temps (la
-  pièce, puis le coup), annuler, tourner l'échiquier, abandonner.
-- **Précision du coach** : Stockfish à pleine force analyse la position pendant
-  que tu réfléchis (jusqu'à 30 s, aussi profond que possible). Avant d'annoncer
-  une erreur ou un coup brillant, il recompte plus profond (profondeur 22) :
-  pas de fausse alerte sur une analyse trop rapide.
+- **Parcours arcade** : 10 mondes, 108 étapes, des règles jusqu'à la maîtrise.
+  Chaque étape se joue sur l'échiquier, pas de blabla :
+  - **leçons** : le coach montre (flèches, cases), puis tu trouves le coup,
+    tu ramasses des cibles, ou tu joues la position jusqu'au mat, à la
+    promotion ou à la nulle contre Stockfish ;
+  - **séries d'entraînement** : des puzzles du thème de l'étape, à ton niveau ;
+  - **révisions** : tes propres erreurs, rejouées ;
+  - **boss** à la fin de chaque monde : une partie contre Stockfish. Tu vas
+    vite ? Défie le boss suivant en avance et le monde s'ouvre tout de suite.
+- **Plan du jour** : une étape, des révisions, des puzzles et une partie
+  classée, dosés selon tes 14 derniers jours.
+- **Test de placement** au premier lancement : 8 puzzles pour fixer ton niveau
+  de départ (ou choisis-le toi-même).
+- **Parties contre Stockfish 19**, embarqué dans l'app (hors ligne).
+  L'adversaire joue un peu au-dessus de ton Elo (+60), de ~200 jusqu'à 3190,
+  puis à pleine puissance, sans limite. Après chaque coup, le coach montre sur
+  l'échiquier la qualité du coup (du coup brillant !! à la gaffe ??), le meilleur
+  coup (flèche verte) et la menace adverse (flèche orange). Sur une imprécision,
+  une erreur ou une gaffe, il s'arrête : « Rejouer le coup » ou « Continuer ».
+  Indice en deux temps (la pièce, puis le coup), annuler, tourner, abandonner.
+- **Précision du coach** : Stockfish à pleine force analyse pendant que tu
+  réfléchis (jusqu'à 30 s). Avant d'annoncer une erreur ou un coup brillant, il
+  recompte plus profond (profondeur 22) : pas de fausse alerte.
 - **Stratégie invisible du coach** : rien ne s'affiche, mais le rythme suit le
-  tien. Tu progresses vite : dès la 2e victoire classée d'affilée, chaque victoire
-  relève l'adversaire de +100, sans plafond, et l'Elo monte plus vite ; tu
-  rattrapes ton vrai niveau en quelques dizaines de parties au lieu de centaines.
-  Tu progresses lentement ou tu bloques : l'adversaire reste au-dessus de toi
-  (jamais moins de +30), pour te tirer vers le haut, mais sans mur : les parties
-  restent gagnables.
-- **Tactiques** : des puzzles Lichess (licence CC0) choisis un cran au-dessus de
-  ton classement de puzzles, par thème (fourchette, clouage, enfilade, mat du
-  couloir…). Un coup faux : réessayer ou voir la solution, et la position part
-  en révision.
-- Une partie est **classée** seulement si tu n'as pris aucune aide : elle seule
-  fait bouger ton Elo. Tes erreurs vont dans **Révisions**. La partie en cours
-  est sauvegardée et se reprend après fermeture de l'app.
+  tien. Tu progresses vite : dès la 2e victoire classée d'affilée, chaque
+  victoire relève l'adversaire de +100, sans plafond, et l'Elo monte plus vite.
+  Tu progresses lentement : l'adversaire reste au-dessus de toi (jamais moins de
+  +30) pour te tirer vers le haut, mais les parties restent gagnables.
+- **Bilan de partie** : la courbe d'évaluation, ta précision, chaque erreur avec
+  le meilleur coup. Chaque erreur devient une **révision** (répétition espacée :
+  elle revient de plus en plus tard tant que tu la réussis).
+- **Tactiques** : des puzzles Lichess (licence CC0) un cran au-dessus de ton
+  classement de puzzles, par thème.
+- **Import de tes parties** chess.com et Lichess : Stockfish les analyse sur le
+  téléphone et tes erreurs partent en révision.
+- **Jeu en ligne sur Lichess** (connexion OAuth sur lichess.org) : parties
+  amicales ou classées contre des humains, coach éteint pendant la partie
+  (fair-play), puis « Trouver mes erreurs » à la fin.
+- Sons, rappel quotidien, coordonnées de l'échiquier, **anglais ou français**
+  (anglais par défaut) dans les Réglages.
+- Une partie est **classée** seulement si tu n'as pris aucune aide. Tout est
+  enregistré sur le téléphone ; la partie en cours se reprend après fermeture.
 
 ## Installer l'app
 
@@ -88,15 +95,15 @@ Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src
 ## Feuille de route
 
 1. **Base** : règles, échiquier, design, CI. ✅
-2. **Parties contre Stockfish** : moteur embarqué, adversaire adaptatif, le
-   coach commente chaque coup sur l'échiquier (flèches, meilleur coup, menace). ✅
-3. **Revue de partie** et **révisions** : chaque erreur devient une carte à
-   rejouer (répétition espacée), sauvegarde sur le téléphone.
-4. **Leçons interactives** : le moteur de leçons et le contenu des mondes 1 à 3.
-5. **Tactiques** (base de problèmes Lichess), **finales**, **ouvertures**
-   (répertoire personnel).
-6. Import de tes parties chess.com / Lichess, plan du jour, jeu en ligne via
-   Lichess (coach désactivé pendant les parties contre des humains).
+2. **Parties contre Stockfish** : moteur embarqué, adversaire adaptatif, coach
+   coup par coup. ✅
+3. **Bilan de partie** et **révisions espacées**. ✅
+4. **Leçons interactives**, séries, boss et contenu des 10 mondes. ✅
+5. **Tactiques** Lichess, placement, plan du jour. ✅
+6. **Import** chess.com / Lichess et **jeu en ligne** via Lichess. ✅
+7. **Play Store** : fiche, captures et règles prêtes dans
+   [docs/PLAY_STORE.md](docs/PLAY_STORE.md) ; la publication demande ton propre
+   compte développeur Google.
 
 ## Licence
 

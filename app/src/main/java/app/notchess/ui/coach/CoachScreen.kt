@@ -27,6 +27,7 @@ import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.report.RecentGames
+import app.notchess.ui.online.ImportGamesCard
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -40,6 +41,7 @@ fun CoachScreen(
     recentGames: List<GameRecord> = emptyList(),
     /** Opens a game's report. */
     onOpenGame: (Long) -> Unit = {},
+    onImportGames: (() -> Unit)? = null,
 ) {
     val total = Curriculum.allStages.size
     val done = profile.progress.completed.size
@@ -115,6 +117,8 @@ fun CoachScreen(
             }
             ArcadeButton(tr("See the journey", "Voir le parcours"), onOpenJourney, icon = AppIcons.Map, modifier = Modifier.fillMaxWidth())
         }
+
+        if (onImportGames != null) ImportGamesCard(onImportGames)
     }
 }
 

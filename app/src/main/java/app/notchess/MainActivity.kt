@@ -1,5 +1,6 @@
 package app.notchess
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -33,10 +34,27 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         val services = AndroidServices.get(applicationContext)
+        // Started by the browser at the end of the Lichess login (the app had been closed).
+        if (savedInstanceState == null) handleLoginRedirect(intent)
         setContent {
             NotchessTheme {
                 NotchessApp(services)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLoginRedirect(intent)
+    }
+
+    /** The browser comes back from the Lichess login on notchess://oauth?code=…&state=…. */
+    private fun handleLoginRedirect(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "notchess" || uri.host != "oauth") return
+        // Reopened from the recent apps: this answer was already used.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        AndroidServices.get(applicationContext).lichessLogin.handleRedirect(uri.toString())
     }
 }

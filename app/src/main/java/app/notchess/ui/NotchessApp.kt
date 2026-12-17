@@ -48,10 +48,13 @@ import app.notchess.ui.game.BossChallenge
 import app.notchess.ui.game.GameScreen
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
+import app.notchess.ui.importing.ImportScreen
 import app.notchess.ui.journey.JourneyScreen
 import app.notchess.ui.lesson.DrillScreen
 import app.notchess.ui.lesson.LessonScreen
 import app.notchess.ui.onboarding.OnboardingScreen
+import app.notchess.ui.online.AccountsSection
+import app.notchess.ui.online.OnlineScreen
 import app.notchess.ui.play.FreeBoardScreen
 import app.notchess.ui.play.PlayScreen
 import app.notchess.ui.puzzles.PuzzleScreen
@@ -82,6 +85,12 @@ enum class Overlay {
 
     /** A world's boss game. */
     BOSS,
+
+    /** Importing games from chess.com or Lichess. */
+    IMPORT,
+
+    /** A game against a human on Lichess. */
+    ONLINE,
 }
 
 /** App root: four tabs, with the free board or the game full screen on top. */
@@ -118,6 +127,8 @@ private fun AppContent(services: AppServices) {
     // (fixed at launch: winning changes the progress, not the challenge).
     var stageId by rememberSaveable { mutableStateOf<String?>(null) }
     var bossEarly by rememberSaveable { mutableStateOf(false) }
+    // The import opened from the settings goes back to them.
+    var importFromSettings by rememberSaveable { mutableStateOf(false) }
     val profiles = services.profiles
     val profile = profiles.profile
 
@@ -136,7 +147,10 @@ private fun AppContent(services: AppServices) {
     }
 
     PlatformBackHandler(enabled = overlay != Overlay.NONE) {
-        overlay = if (overlay == Overlay.ABOUT) Overlay.SETTINGS else Overlay.NONE
+        overlay = when {
+            overlay == Overlay.ABOUT || (overlay == Overlay.IMPORT && importFromSettings) -> Overlay.SETTINGS
+            else -> Overlay.NONE
+        }
     }
     PlatformBackHandler(enabled = overlay == Overlay.NONE && tab != Tab.JOURNEY) { tab = Tab.JOURNEY }
 
@@ -165,6 +179,12 @@ private fun AppContent(services: AppServices) {
                     services.reminders,
                     onBack = { overlay = Overlay.NONE },
                     onOpenAbout = { overlay = Overlay.ABOUT },
+                    accounts = {
+                        AccountsSection(services.accounts, services.lichessLogin) {
+                            importFromSettings = true
+                            overlay = Overlay.IMPORT
+                        }
+                    },
                 )
                 Overlay.ABOUT -> AboutScreen(services.version, onBack = { overlay = Overlay.SETTINGS })
                 Overlay.STAGE -> {
@@ -190,6 +210,22 @@ private fun AppContent(services: AppServices) {
                         )
                     }
                 }
+                Overlay.IMPORT -> ImportScreen(
+                    services,
+                    onBack = { overlay = if (importFromSettings) Overlay.SETTINGS else Overlay.NONE },
+                    onOpenReviews = {
+                        tab = Tab.REVIEWS
+                        overlay = Overlay.NONE
+                    },
+                )
+                Overlay.ONLINE -> OnlineScreen(
+                    services,
+                    onBack = { overlay = Overlay.NONE },
+                    onOpenReviews = {
+                        tab = Tab.REVIEWS
+                        overlay = Overlay.NONE
+                    },
+                )
                 Overlay.NONE -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
@@ -212,6 +248,7 @@ private fun AppContent(services: AppServices) {
                                 nextSide = profiles.nextSide(),
                                 onPlay = { overlay = Overlay.GAME },
                                 onOpenFreeBoard = { overlay = Overlay.FREE_BOARD },
+                                onPlayOnline = { overlay = Overlay.ONLINE },
                             )
                             Tab.TACTICS -> PuzzleScreen(services.puzzles, profiles, services.sounds)
                             Tab.REVIEWS -> ReviewsScreen(profiles, services.sounds, onPlay = { tab = Tab.PLAY })
@@ -221,6 +258,10 @@ private fun AppContent(services: AppServices) {
                                 onOpenSettings = { overlay = Overlay.SETTINGS },
                                 recentGames = services.history.games,
                                 onOpenGame = openReport,
+                                onImportGames = {
+                                    importFromSettings = false
+                                    overlay = Overlay.IMPORT
+                                },
                             )
                         }
                     }
