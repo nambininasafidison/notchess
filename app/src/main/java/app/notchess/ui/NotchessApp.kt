@@ -47,6 +47,7 @@ import app.notchess.ui.onboarding.OnboardingScreen
 import app.notchess.ui.play.FreeBoardScreen
 import app.notchess.ui.play.PlayScreen
 import app.notchess.ui.puzzles.PuzzleScreen
+import app.notchess.ui.report.GameReportScreen
 import app.notchess.ui.reviews.ReviewsScreen
 import app.notchess.ui.settings.AboutScreen
 import app.notchess.ui.settings.SettingsScreen
@@ -62,7 +63,7 @@ enum class Tab(val label: LocalizedText, val icon: ImageVector) {
 }
 
 /** Full-screen view shown on top of the tabs. */
-enum class Overlay { NONE, FREE_BOARD, GAME, SETTINGS, ABOUT }
+enum class Overlay { NONE, FREE_BOARD, GAME, SETTINGS, ABOUT, REPORT }
 
 /** App root: four tabs, with the free board or the game full screen on top. */
 @Composable
@@ -91,6 +92,9 @@ fun NotchessApp(services: AppServices) {
 private fun AppContent(services: AppServices) {
     var tab by rememberSaveable { mutableStateOf(Tab.JOURNEY) }
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    // The finished game whose report is open (its id in the history).
+    var reportId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val openReport = { id: Long -> reportId = id; overlay = Overlay.REPORT }
     val profiles = services.profiles
     val profile = profiles.profile
 
@@ -117,7 +121,8 @@ private fun AppContent(services: AppServices) {
         ) { shown ->
             when (shown) {
                 Overlay.FREE_BOARD -> FreeBoardScreen(onBack = { overlay = Overlay.NONE }, sounds = services.sounds)
-                Overlay.GAME -> GameScreen(services, onBack = { overlay = Overlay.NONE })
+                Overlay.GAME -> GameScreen(services, onBack = { overlay = Overlay.NONE }, onOpenReport = openReport)
+                Overlay.REPORT -> GameReportScreen(reportId?.let(services.history::get), onBack = { overlay = Overlay.NONE })
                 Overlay.SETTINGS -> SettingsScreen(
                     services.settings,
                     services.reminders,
@@ -137,11 +142,13 @@ private fun AppContent(services: AppServices) {
                                 onOpenFreeBoard = { overlay = Overlay.FREE_BOARD },
                             )
                             Tab.TACTICS -> PuzzleScreen(services.puzzles, profiles, services.sounds)
-                            Tab.REVIEWS -> ReviewsScreen(profile.reviews, onPlay = { tab = Tab.PLAY })
+                            Tab.REVIEWS -> ReviewsScreen(profiles, services.sounds, onPlay = { tab = Tab.PLAY })
                             Tab.COACH -> CoachScreen(
                                 profile,
                                 onOpenJourney = { tab = Tab.JOURNEY },
                                 onOpenSettings = { overlay = Overlay.SETTINGS },
+                                recentGames = services.history.games,
+                                onOpenGame = openReport,
                             )
                         }
                     }

@@ -18,8 +18,10 @@ import app.notchess.core.play.SessionListener
 import app.notchess.core.play.SessionSnapshot
 import app.notchess.core.play.SessionState
 import app.notchess.data.EloChange
+import app.notchess.data.GameHistoryRepository
 import app.notchess.data.ProfileRepository
 import app.notchess.data.SoundPlayer
+import app.notchess.ui.report.GameRecorder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -32,6 +34,8 @@ class GameViewModel(
     private val engines: EngineFactory,
     private val profiles: ProfileRepository,
     private val sounds: SoundPlayer = SoundPlayer.SILENT,
+    /** Where finished games are saved for their report; null to keep none. */
+    private val history: GameHistoryRepository? = null,
 ) : ViewModel() {
     private var session: GameSession? = null
     private var collector: Job? = null
@@ -57,6 +61,11 @@ class GameViewModel(
         private set
     private val reviewed = HashSet<String>()
 
+    /** Id of the finished game in the history, for its report. */
+    var reportId by mutableStateOf<Long?>(null)
+        private set
+    private val recorder = GameRecorder()
+
     /** The resign prompt is waiting for confirmation. */
     var confirmingResign by mutableStateOf(false)
         private set
@@ -65,6 +74,7 @@ class GameViewModel(
         override fun onReview(item: ReviewItem) {
             if (reviewed.add("${item.fen}|${item.played.uci}")) reviewsThisGame++
             profiles.addReview(item)
+            recorder.onReview(item)
         }
 
         override fun onProgress(snapshot: SessionSnapshot) = profiles.saveGame(snapshot)
@@ -73,6 +83,7 @@ class GameViewModel(
             eloChange = profiles.recordGame(summary)
             profiles.saveGame(null)
             if (summary.playerScore == 1.0) sounds.play(Sound.SUCCESS)
+            saveToHistory(summary)
         }
     }
 
@@ -139,6 +150,7 @@ class GameViewModel(
         )
         playerElo = profiles.profile.elo
         eloChange = null
+        reportId = null
         reviewsThisGame = 0
         reviewed.clear()
         confirmingResign = false
@@ -147,6 +159,7 @@ class GameViewModel(
         if (saved == null) profiles.saveGame(s.snapshot())
         session = s
         state = s.state.value
+        recorder.reset(s.state.value)
         // A restored game starts silent: only the moves played from now on are heard.
         heardMoves = s.state.value.moves.size
         collector?.cancel()
@@ -161,7 +174,18 @@ class GameViewModel(
             sounds.play(Sound.forMove(last.before, last.move))
         }
         heardMoves = moves.size
+        recorder.observe(next)
         state = next
+    }
+
+    /** The finished game goes to the history, with what the coach knew of each move. */
+    private fun saveToHistory(summary: GameSummary) {
+        val h = history ?: return
+        val final = session?.state?.value ?: return
+        // A game resigned before any move has nothing to report.
+        if (final.moves.isEmpty()) return
+        recorder.observe(final)
+        reportId = h.add(recorder.record(final, summary, profiles.now(), profiles.profile.reviews)).id
     }
 
     override fun onCleared() {

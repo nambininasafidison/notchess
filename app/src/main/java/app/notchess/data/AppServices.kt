@@ -12,4 +12,6 @@ class AppServices(
     val reminders: Reminders = Reminders.NONE,
     /** Version shown in "About". */
     val version: String = "dev",
+    /** The last finished games, for their reports. */
+    val history: GameHistoryRepository = GameHistoryRepository(InMemoryStore()),
 )

@@ -74,7 +74,9 @@ import app.notchess.ui.theme.ArcadeType
 fun GameScreen(
     services: AppServices,
     onBack: () -> Unit,
-    viewModel: GameViewModel = viewModel { GameViewModel(services.engines, services.profiles, services.sounds) },
+    /** Opens the report of the finished game (its id in the history). */
+    onOpenReport: ((Long) -> Unit)? = null,
+    viewModel: GameViewModel = viewModel { GameViewModel(services.engines, services.profiles, services.sounds, history = services.history) },
 ) {
     LaunchedEffect(Unit) { viewModel.ensureGame() }
     val state = viewModel.state ?: return
@@ -144,7 +146,11 @@ fun GameScreen(
                         viewModel.confirmingResign && state.phase != Phase.OVER ->
                             ResignPanel(onResign = viewModel::resign, onCancel = viewModel::cancelResign)
                         state.phase == Phase.OVER -> state.summary?.let { summary ->
-                            EndPanel(summary, viewModel.eloChange, viewModel.reviewsThisGame, onNewGame = viewModel::newGame, onBack = onBack)
+                            val reportId = viewModel.reportId
+                            EndPanel(
+                                summary, viewModel.eloChange, viewModel.reviewsThisGame, onNewGame = viewModel::newGame, onBack = onBack,
+                                onReport = if (onOpenReport != null && reportId != null) ({ onOpenReport(reportId) }) else null,
+                            )
                         }
                         state.phase == Phase.ENGINE_ERROR -> EngineErrorPanel(state.error?.localized(), onRetry = viewModel::retryEngine)
                         feedback != null && coach -> CoachPanel(feedback, onRetry = viewModel::retry, onContinue = viewModel::continueGame)

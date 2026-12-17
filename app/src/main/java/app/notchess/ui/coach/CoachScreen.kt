@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.notchess.core.course.Curriculum
+import app.notchess.core.review.GameRecord
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
@@ -25,12 +26,21 @@ import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
+import app.notchess.ui.report.RecentGames
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
 /** "Coach" tab: where the player stands, and what comes next. */
 @Composable
-fun CoachScreen(profile: PlayerProfile, onOpenJourney: () -> Unit, onOpenSettings: () -> Unit) {
+fun CoachScreen(
+    profile: PlayerProfile,
+    onOpenJourney: () -> Unit,
+    onOpenSettings: () -> Unit,
+    /** The last finished games, newest first. */
+    recentGames: List<GameRecord> = emptyList(),
+    /** Opens a game's report. */
+    onOpenGame: (Long) -> Unit = {},
+) {
     val total = Curriculum.allStages.size
     val done = profile.progress.completed.size
     val next = profile.progress.currentStage
@@ -90,6 +100,8 @@ fun CoachScreen(profile: PlayerProfile, onOpenJourney: () -> Unit, onOpenSetting
             Stat(tr("Accuracy", "Précision"), accuracy, Arcade.GreenLight, Modifier.weight(1f))
             Stat(tr("To review", "À réviser"), formatNumber(profile.reviewsDue), Arcade.CoralLight, Modifier.weight(1f))
         }
+
+        RecentGames(recentGames, onOpenGame)
 
         Panel {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

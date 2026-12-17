@@ -5,6 +5,10 @@ import app.notchess.core.coach.Elo
 import app.notchess.core.coach.MoveQuality
 import app.notchess.core.coach.Rating
 import app.notchess.core.course.CourseProgress
+import app.notchess.core.review.ReviewDrill
+import app.notchess.core.review.ReviewSchedule
+import app.notchess.core.review.ReviewStatus
+import app.notchess.core.review.SpacedRepetition
 
 /** What the app knows about the player; saved on the phone. */
 data class PlayerProfile(
@@ -27,8 +31,20 @@ data class PlayerProfile(
     val recentAccuracy: List<Double> = emptyList(),
     val progress: CourseProgress = CourseProgress(),
     val reviews: List<StoredReview> = emptyList(),
+    /**
+     * The player's recent review answers (true = right), the latest last. Internal:
+     * it sets the pace of the reviews (see [SpacedRepetition.pace]), never displayed.
+     */
+    val reviewAnswers: List<Boolean> = emptyList(),
 ) {
-    val reviewsDue: Int get() = reviews.size
+    /** Reviews due now (by the phone's clock). */
+    val reviewsDue: Int get() = reviewsDueAt(System.currentTimeMillis())
+
+    fun reviewsDueAt(now: Long): Int = reviews.count { it.schedule.isDue(now) }
+
+    /** The due reviews in drill order: the longest overdue first. */
+    fun dueReviews(now: Long): List<StoredReview> =
+        ReviewDrill.order(reviews.filter { it.schedule.isDue(now) }, { it.schedule }, { it.createdAt })
 
     val rating: Rating get() = Rating(elo, ratedGames, winStreak, momentum)
 
@@ -43,11 +59,23 @@ data class PlayerProfile(
     }
 }
 
-/** A game mistake to review. */
+/**
+ * A mistake to review: a game mistake, or a missed puzzle. The player has to find
+ * [best] in [fen]; [schedule] says when the position comes back.
+ */
 data class StoredReview(
     val fen: String,
-    val played: Move,
+    /** The move played instead; null when the player asked for a puzzle's solution without playing. */
+    val played: Move?,
     val best: Move,
     val quality: MoveQuality,
     val createdAt: Long,
-)
+    val schedule: ReviewSchedule = SpacedRepetition.new(createdAt),
+) {
+    /** The same question, whatever the move counters. */
+    val key: String get() = ReviewDrill.positionKey(fen)
+
+    val isLearned: Boolean get() = schedule.isLearned
+
+    fun status(now: Long): ReviewStatus = schedule.status(now)
+}

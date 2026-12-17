@@ -3,6 +3,7 @@ package app.notchess.platform
 import android.content.Context
 import android.content.SharedPreferences
 import app.notchess.data.AppServices
+import app.notchess.data.GameHistoryRepository
 import app.notchess.data.KeyValueStore
 import app.notchess.data.ProfileRepository
 import app.notchess.data.PuzzleRepository
@@ -29,6 +30,7 @@ object AndroidServices {
                 sounds = AndroidSounds(settings),
                 reminders = AndroidReminders(app),
                 version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?",
+                history = GameHistoryRepository(store),
             )
         }.also { instance = it }
     }

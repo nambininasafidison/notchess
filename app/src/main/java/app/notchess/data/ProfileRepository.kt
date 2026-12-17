@@ -12,6 +12,9 @@ import app.notchess.core.course.Stage
 import app.notchess.core.play.GameSummary
 import app.notchess.core.play.ReviewItem
 import app.notchess.core.play.SessionSnapshot
+import app.notchess.core.review.ReviewResult
+import app.notchess.core.review.ReviewSchedule
+import app.notchess.core.review.SpacedRepetition
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.StoredReview
 import java.util.Locale
@@ -52,15 +55,50 @@ class ProfileRepository(
         store.put(KEY_GAME, snapshot?.encode())
     }
 
+    /** Current time, by the repository's clock (the one that schedules the reviews). */
+    fun now(): Long = clock()
+
     /** A game mistake becomes a review. */
-    fun addReview(item: ReviewItem) {
-        val review = StoredReview(item.fen, item.played, item.best, item.quality, clock())
-        val others = profile.reviews.filterNot { it.fen == review.fen && it.played == review.played }
-        update(profile.copy(reviews = (others + review).takeLast(MAX_REVIEWS)))
+    fun addReview(item: ReviewItem) = addReview(item.fen, item.played, item.best, item.quality)
+
+    /**
+     * A position to review: due at once. The same position again (the same mistake made
+     * again, even if it was learned) goes back to the first box.
+     */
+    fun addReview(fen: String, played: Move?, best: Move, quality: MoveQuality) {
+        val now = clock()
+        val fresh = StoredReview(fen, played, best, quality, now)
+        val existing = profile.reviews.firstOrNull { it.key == fresh.key }
+        val review = if (existing != null && existing.schedule.answers > 0) {
+            fresh.copy(schedule = SpacedRepetition.relapse(existing.schedule, now))
+        } else {
+            fresh
+        }
+        val others = profile.reviews.filterNot { it.key == review.key }
+        val all = SpacedRepetition.trim(others + review, MAX_REVIEWS, { it.schedule }, { it.createdAt })
+        update(profile.copy(reviews = all))
+    }
+
+    /**
+     * The player's answer in the review drill: right moves the position up the schedule,
+     * wrong sends it back to the first box. Returns the review as it is now.
+     */
+    fun answerReview(review: StoredReview, correct: Boolean): StoredReview {
+        val p = profile
+        val current = p.reviews.firstOrNull { it.key == review.key } ?: review
+        val pace = SpacedRepetition.pace(p.reviewAnswers)
+        val answered = current.copy(schedule = SpacedRepetition.answer(current.schedule, correct, clock(), pace))
+        update(
+            p.copy(
+                reviews = p.reviews.map { if (it.key == answered.key) answered else it },
+                reviewAnswers = (p.reviewAnswers + correct).takeLast(SpacedRepetition.PACE_WINDOW),
+            ),
+        )
+        return answered
     }
 
     fun removeReview(review: StoredReview) {
-        update(profile.copy(reviews = profile.reviews - review))
+        update(profile.copy(reviews = profile.reviews.filterNot { it.key == review.key }))
     }
 
     /** End of game: result, accuracy and, if rated, the new Elo. */
@@ -112,7 +150,10 @@ class ProfileRepository(
             losses = int(KEY_LOSSES, 0),
             recentAccuracy = store.get(KEY_ACCURACY).orEmpty().split(',').mapNotNull { it.toDoubleOrNull() },
             progress = CourseProgress(store.get(KEY_STAGES).orEmpty().split(',').filter { it.isNotBlank() }.toSet()),
-            reviews = store.get(KEY_REVIEWS).orEmpty().lines().mapNotNull(::decodeReview),
+            // One review per position (older saves could hold several): the latest stays.
+            reviews = store.get(KEY_REVIEWS).orEmpty().lines().mapNotNull(::decodeReview)
+                .asReversed().distinctBy { it.key }.asReversed(),
+            reviewAnswers = store.get(KEY_REVIEW_ANSWERS).orEmpty().map { it == '1' },
         )
     }
 
@@ -128,15 +169,51 @@ class ProfileRepository(
         store.put(KEY_ACCURACY, p.recentAccuracy.joinToString(",") { String.format(Locale.ROOT, "%.1f", it) })
         store.put(KEY_STAGES, p.progress.completed.sorted().joinToString(","))
         store.put(KEY_REVIEWS, p.reviews.joinToString("\n", transform = ::encodeReview))
+        store.put(KEY_REVIEW_ANSWERS, p.reviewAnswers.joinToString("") { if (it) "1" else "0" })
     }
 
-    private fun encodeReview(r: StoredReview) = listOf(r.fen, r.played.uci, r.best.uci, r.quality.name, r.createdAt).joinToString("|")
+    /**
+     * One line per review: fen|played|best|quality|created|box|due|last result|last review|answers|lapses.
+     * The played move is empty for a puzzle whose solution was shown.
+     */
+    private fun encodeReview(r: StoredReview): String {
+        val s = r.schedule
+        val last = when (s.lastResult) {
+            ReviewResult.RIGHT -> "R"
+            ReviewResult.WRONG -> "W"
+            null -> ""
+        }
+        return listOf(
+            r.fen, r.played?.uci.orEmpty(), r.best.uci, r.quality.name, r.createdAt,
+            s.box, s.dueAt, last, s.lastReviewedAt ?: "", s.answers, s.lapses,
+        ).joinToString("|")
+    }
 
+    /** Reads a review line; the old 5-field lines (before the schedule) become due now. */
     private fun decodeReview(line: String): StoredReview? {
         val parts = line.split('|')
-        if (parts.size != 5) return null
+        if (parts.size != 5 && parts.size < 11) return null
         return runCatching {
-            StoredReview(parts[0], Move.fromUci(parts[1]), Move.fromUci(parts[2]), MoveQuality.valueOf(parts[3]), parts[4].toLong())
+            val played = parts[1].takeIf { it.isNotEmpty() }?.let(Move::fromUci)
+            val review = StoredReview(parts[0], played, Move.fromUci(parts[2]), MoveQuality.valueOf(parts[3]), parts[4].toLong())
+            if (parts.size == 5) {
+                review.copy(schedule = SpacedRepetition.new(minOf(review.createdAt, clock())))
+            } else {
+                review.copy(
+                    schedule = ReviewSchedule(
+                        box = parts[5].toInt().coerceIn(0, SpacedRepetition.LEARNED_BOX),
+                        dueAt = parts[6].toLong(),
+                        lastResult = when (parts[7]) {
+                            "R" -> ReviewResult.RIGHT
+                            "W" -> ReviewResult.WRONG
+                            else -> null
+                        },
+                        lastReviewedAt = parts[8].toLongOrNull(),
+                        answers = parts[9].toInt(),
+                        lapses = parts[10].toInt(),
+                    ),
+                )
+            }
         }.getOrNull()
     }
 
@@ -153,6 +230,7 @@ class ProfileRepository(
         private const val KEY_ACCURACY = "accuracy"
         private const val KEY_STAGES = "stages"
         private const val KEY_REVIEWS = "reviews"
+        private const val KEY_REVIEW_ANSWERS = "review_answers"
         private const val KEY_GAME = "game"
         private const val KEY_COACH = "coach"
         private const val KEY_LAST_SIDE = "last_side"
