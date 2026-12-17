@@ -341,12 +341,12 @@ internal val world3Lessons: List<Lesson> = listOf(
                 arrows = listOf("e4a8", "e1e8"),
             ),
             FindMove(
-                fen = "4k3/ppq2ppp/8/4B3/8/8/PP3PPP/4R1K1 w - - 0 1",
+                fen = "4k3/pp3ppp/3q4/4B3/8/8/PP3PPP/4R1K1 w - - 0 1",
                 prompt = t("Win the queen with a discovered check.", "Gagne la dame avec un échec à la découverte."),
-                line = listOf("e5c7"),
+                line = listOf("e5d6"),
                 explanation = t(
-                    "Any bishop move gives check from the rook on e1. So the bishop simply takes the queen: Bxc7+.",
-                    "Tout coup du fou donne échec par la tour e1. Le fou prend donc simplement la dame : Fxc7+.",
+                    "Any bishop move gives check from the rook on e1. So the bishop simply takes the queen: Bxd6+.",
+                    "Tout coup du fou donne échec par la tour e1. Le fou prend donc simplement la dame : Fxd6+.",
                 ),
             ),
             FindMove(
