@@ -1,4 +1,4 @@
-# Chess Coach
+# Notchess
 
 Un coach d'échecs Android qui te guide pas à pas, sur l'échiquier, jusqu'au
 plus haut niveau : un **parcours arcade** (règles, tactiques, ouvertures,
@@ -50,11 +50,11 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 
 Chaque push sur `main` construit l'APK et le publie dans la release
 [**latest**](../../releases/tag/latest). Sur le téléphone : télécharger
-`chess-coach.apk`, l'ouvrir, autoriser l'installation. Les versions suivantes
+`notchess.apk`, l'ouvrir, autoriser l'installation. Les versions suivantes
 s'installent par-dessus (même clé de signature).
 
 Chaque branche a aussi son APK dans l'onglet **Actions** (artefact
-`chess-coach-apk`).
+`notchess-apk`).
 
 ## Développer
 
@@ -83,7 +83,7 @@ partie et résout des puzzles sur un émulateur Android 14 et joint les captures
 | `app/` | L'app Android (Compose). |
 | `tools/` | Compilation de Stockfish, pièces SVG et script qui génère `PieceVectors.kt`. |
 
-Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src/main/java/app/chesscoach/ui/board/PieceVectors.kt`.
+Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src/main/java/app/notchess/ui/board/PieceVectors.kt`.
 
 ## Feuille de route
 
@@ -100,7 +100,7 @@ Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src
 
 ## Licence
 
-Chess Coach est un logiciel libre sous **GNU GPL v3** (voir [LICENSE](LICENSE)) :
+Notchess est un logiciel libre sous **GNU GPL v3** (voir [LICENSE](LICENSE)) :
 tu peux l'utiliser, l'étudier, le modifier et le redistribuer, à condition de
 garder la même licence et de fournir le code source. C'est aussi la licence de
 Stockfish, embarqué dans l'app.

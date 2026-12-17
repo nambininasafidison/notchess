@@ -2,7 +2,7 @@
 # Run by CI once the emulator is up: instrumented tests (real Stockfish,
 # a game played by touch), then collects the screenshots and the log.
 set -uo pipefail
-PKG="io.github.nambininasafidison.chesscoach"
+PKG="io.github.nambininasafidison.notchess"
 OUT="build/emulator"
 mkdir -p "$OUT"
 

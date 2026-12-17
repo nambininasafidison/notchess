@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "app.chesscoach"
+    namespace = "app.notchess"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "io.github.nambininasafidison.chesscoach"
+        applicationId = "io.github.nambininasafidison.notchess"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

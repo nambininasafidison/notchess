@@ -99,7 +99,7 @@ jobs:
       - name: Attach the APK to the run
         uses: actions/upload-artifact@v4
         with:
-          name: chess-coach-apk
+          name: notchess-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Attach the test reports
@@ -114,10 +114,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk chess-coach.apk
+          cp app/build/outputs/apk/debug/app-debug.apk notchess.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest chess-coach.apk \
-            --title "Chess Coach · dernière version" \
+          gh release create latest notchess.apk \
+            --title "Notchess · latest" \
             --notes "APK construit automatiquement depuis main (${GITHUB_SHA::7})." \
             --prerelease
 

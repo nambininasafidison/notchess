@@ -1,0 +1,102 @@
+package app.notchess.ui.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.notchess.core.Language
+import app.notchess.data.SettingsRepository
+import app.notchess.ui.components.AppIcons
+import app.notchess.ui.components.Panel
+import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.i18n.tr
+import app.notchess.ui.theme.Arcade
+import app.notchess.ui.theme.ArcadeType
+
+/** The player's settings. */
+@Composable
+fun SettingsScreen(settings: SettingsRepository, onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Arcade.Background)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+            Text(tr("Settings", "Réglages"), style = ArcadeType.Headline, color = Arcade.Text)
+        }
+
+        Panel {
+            Text(tr("Language", "Langue"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            for (language in Language.entries) {
+                LanguageOption(
+                    language = language,
+                    selected = language == settings.language,
+                    onSelect = { settings.selectLanguage(language) },
+                )
+            }
+            Text(
+                tr(
+                    "Moves are written with the pieces' letters of the chosen language.",
+                    "Les coups s'écrivent avec les lettres des pièces de la langue choisie.",
+                ),
+                style = ArcadeType.Caption,
+                color = Arcade.Muted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LanguageOption(language: Language, selected: Boolean, onSelect: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(shape)
+            .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
+            .border(1.dp, if (selected) Arcade.Cobalt else Arcade.Line, shape)
+            .semantics { this.selected = selected }
+            .clickable(role = Role.RadioButton, onClick = onSelect)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(language.nativeName, style = ArcadeType.Strong, color = Arcade.Text, modifier = Modifier.weight(1f))
+        Text(
+            if (language == Language.FRENCH) "Cf3" else "Nf3",
+            style = ArcadeType.Label,
+            color = Arcade.Muted,
+        )
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            if (selected) Icon(AppIcons.Check, contentDescription = null, tint = Arcade.GreenLight, modifier = Modifier.size(20.dp))
+        }
+    }
+}

@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ChessCoach"
+rootProject.name = "Notchess"
 
 include(":core")
 include(":app")

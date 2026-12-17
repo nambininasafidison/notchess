@@ -1,0 +1,279 @@
+package app.notchess.ui.puzzles
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.notchess.core.Side
+import app.notchess.core.puzzle.PuzzleThemes
+import app.notchess.data.ProfileRepository
+import app.notchess.data.PuzzleRepository
+import app.notchess.ui.board.BoardArrow
+import app.notchess.ui.board.BoardBadge
+import app.notchess.ui.board.ChessBoard
+import app.notchess.ui.board.SquareTint
+import app.notchess.ui.components.AppIcons
+import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.Chip
+import app.notchess.ui.components.Panel
+import app.notchess.ui.components.QuietButton
+import app.notchess.ui.components.formatNumber
+import app.notchess.ui.theme.Arcade
+import app.notchess.ui.theme.ArcadeType
+
+/** Themes offered for targeted training, in this order. */
+private val trainingThemes = listOf(
+    "fork", "pin", "skewer", "discoveredAttack", "doubleCheck", "hangingPiece", "trappedPiece",
+    "capturingDefender", "deflection", "attraction", "sacrifice", "intermezzo", "quietMove",
+    "mateIn1", "mateIn2", "mateIn3", "backRankMate", "smotheredMate", "promotion", "zugzwang",
+    "endgame", "rookEndgame", "pawnEndgame",
+)
+
+/** Tactics tab: puzzles one after the other, with the coach. */
+@Composable
+fun PuzzleScreen(
+    puzzles: PuzzleRepository,
+    profiles: ProfileRepository,
+    viewModel: PuzzleViewModel = viewModel { PuzzleViewModel(puzzles, profiles) },
+) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Arcade.Background)
+            .statusBarsPadding(),
+    ) {
+        val boardSize = min(maxWidth - 32.dp, maxHeight - 330.dp).coerceAtLeast(200.dp)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .testTag("puzzles")
+                .semantics { stateDescription = "${viewModel.stage.name}:${viewModel.puzzle?.id ?: "-"}" },
+        ) {
+            Header(viewModel, puzzles)
+            ThemeRow(viewModel.theme, onSelect = viewModel::selectTheme)
+            when (viewModel.stage) {
+                PuzzleStage.UNAVAILABLE -> Unavailable()
+                else -> {
+                    Prompt(viewModel)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center) {
+                        val puzzle = viewModel.puzzle
+                        ChessBoard(
+                            position = viewModel.position,
+                            orientation = puzzle?.playerSide ?: Side.WHITE,
+                            lastMove = viewModel.lastMove,
+                            arrows = arrows(viewModel),
+                            badges = badges(viewModel),
+                            tints = viewModel.hintSquare?.let { listOf(SquareTint(it, Arcade.Yellow, 0.55f)) }.orEmpty(),
+                            movableSide = if (viewModel.stage == PuzzleStage.SOLVING || viewModel.stage == PuzzleStage.WRONG) puzzle?.playerSide else null,
+                            onMove = viewModel::play,
+                            modifier = Modifier.size(boardSize),
+                        )
+                    }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        BottomPanel(viewModel)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(viewModel: PuzzleViewModel, puzzles: PuzzleRepository) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 16.dp, top = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Tactiques", style = ArcadeType.Headline, color = Arcade.Text)
+            Text(
+                if (puzzles.solvedToday > 0) "${puzzles.solvedToday} résolus aujourd'hui" else "Trouve le coup qui gagne",
+                style = ArcadeType.BodySmall,
+                color = Arcade.Muted,
+            )
+        }
+        val change = viewModel.ratingChange
+        Chip(
+            buildString {
+                append(formatNumber(puzzles.rating.elo))
+                if (change != null && change.delta != 0) append(if (change.delta > 0) "  +${change.delta}" else "  −${-change.delta}")
+            },
+            color = Arcade.Surface2,
+            contentColor = when {
+                change == null || change.delta == 0 -> Arcade.Text
+                change.delta > 0 -> Arcade.GreenLight
+                else -> Arcade.RedLight
+            },
+            dot = Arcade.Yellow,
+        )
+    }
+}
+
+@Composable
+private fun ThemeRow(selected: String?, onSelect: (String?) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ThemeChip("Tous", selected == null) { onSelect(null) }
+        for (theme in trainingThemes) {
+            val label = PuzzleThemes.label(theme) ?: continue
+            ThemeChip(label, selected == theme) { onSelect(theme) }
+        }
+    }
+}
+
+@Composable
+private fun ThemeChip(label: String, active: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        style = ArcadeType.Label,
+        color = if (active) Arcade.OnCoral else Arcade.TextSoft,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (active) Arcade.Coral else Arcade.Surface2)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun Prompt(viewModel: PuzzleViewModel) {
+    val side = viewModel.puzzle?.playerSide
+    val sideName = if (side == Side.BLACK) "Noirs" else "Blancs"
+    val (text, color) = when (viewModel.stage) {
+        PuzzleStage.LOADING -> "Puzzle suivant…" to Arcade.Muted
+        PuzzleStage.REPLYING ->
+            if (viewModel.found == 0) "L'adversaire joue…" to Arcade.Muted else "Bien vu ! L'adversaire répond…" to Arcade.GreenLight
+        PuzzleStage.SOLVING ->
+            (if (viewModel.found == 0) "Aux $sideName de jouer" else "Bien vu, trouve la suite") to Arcade.Text
+        PuzzleStage.WRONG -> "Pas ce coup-là" to Arcade.RedLight
+        PuzzleStage.SOLVED -> when {
+            viewModel.solutionShown -> "Voilà la solution" to Arcade.Text
+            viewModel.failed -> "Trouvé, au deuxième essai" to Arcade.Text
+            else -> "Résolu !" to Arcade.GreenLight
+        }
+        PuzzleStage.UNAVAILABLE -> "" to Arcade.Muted
+    }
+    Text(
+        text,
+        style = ArcadeType.Title,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+    )
+}
+
+private fun arrows(viewModel: PuzzleViewModel): List<BoardArrow> {
+    val wrong = viewModel.wrongMove ?: return emptyList()
+    return listOf(BoardArrow(wrong.from, wrong.to, Arcade.Red))
+}
+
+private fun badges(viewModel: PuzzleViewModel): List<BoardBadge> {
+    val last = viewModel.lastMove
+    return when {
+        viewModel.stage == PuzzleStage.SOLVED && last != null && !viewModel.failed ->
+            listOf(BoardBadge(last.to, "✓", Arcade.Green))
+        viewModel.stage == PuzzleStage.WRONG && viewModel.wrongMove != null ->
+            listOf(BoardBadge(viewModel.wrongMove!!.to, "✗", Arcade.Red))
+        else -> emptyList()
+    }
+}
+
+@Composable
+private fun BottomPanel(viewModel: PuzzleViewModel) {
+    val puzzle = viewModel.puzzle
+    when (viewModel.stage) {
+        PuzzleStage.SOLVED -> {
+            Panel(accent = if (viewModel.failed) Arcade.Orange else Arcade.Green) {
+                Text(
+                    if (viewModel.failed) "Rejoue-le dans tes révisions : la position y est déjà." else "Bien joué, tu as trouvé toute la combinaison.",
+                    style = ArcadeType.Body,
+                    color = Arcade.TextSoft,
+                )
+                val labels = puzzle?.let { PuzzleThemes.labels(it.themes) }.orEmpty()
+                if (labels.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        for (label in labels) Chip(label, color = Arcade.Surface2, contentColor = Arcade.Text)
+                    }
+                }
+                puzzle?.let {
+                    Text("Puzzle classé ${formatNumber(it.rating)}", style = ArcadeType.Caption, color = Arcade.Muted)
+                }
+            }
+            ArcadeButton("Puzzle suivant", onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+        }
+        PuzzleStage.WRONG -> {
+            Panel(accent = Arcade.Red) {
+                Text(
+                    "Ce coup ne marche pas : regarde ce que l'adversaire peut répondre. Tu peux réessayer, le puzzle compte déjà comme raté.",
+                    style = ArcadeType.Body,
+                    color = Arcade.TextSoft,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ArcadeButton("Réessayer", onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.weight(1f))
+                QuietButton("Solution", onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
+            }
+        }
+        PuzzleStage.LOADING -> Unit
+        PuzzleStage.UNAVAILABLE -> Unit
+        else -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuietButton("Indice", onClick = viewModel::hint, icon = AppIcons.Bulb, modifier = Modifier.weight(1f))
+                QuietButton("Solution", onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
+            }
+            if (viewModel.hintSquare != null) {
+                Text("Indice : la pièce à jouer est en jaune. Ce puzzle ne compte plus pour ton classement.", style = ArcadeType.Caption, color = Arcade.Muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Unavailable() {
+    Column(Modifier.padding(16.dp)) {
+        Panel {
+            Text("Les puzzles ne sont pas inclus dans cette version de l'app.", style = ArcadeType.Body, color = Arcade.TextSoft)
+        }
+    }
+}
