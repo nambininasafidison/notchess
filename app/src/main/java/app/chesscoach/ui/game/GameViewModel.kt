@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.chesscoach.core.Move
 import app.chesscoach.core.Side
-import app.chesscoach.core.coach.AdaptiveOpponent
 import app.chesscoach.core.engine.EngineFactory
 import app.chesscoach.core.play.GameConfig
 import app.chesscoach.core.play.GameSession
@@ -127,7 +126,7 @@ class GameViewModel(
         val saved = profiles.savedGame
         val config = saved?.config ?: GameConfig(
             playerSide = profiles.nextSide(),
-            opponentElo = AdaptiveOpponent.targetElo(profiles.profile.elo),
+            opponentElo = profiles.profile.rating.nextOpponent,
             coachEnabled = profiles.coachEnabled,
         )
         playerElo = profiles.profile.elo

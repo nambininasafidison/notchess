@@ -66,24 +66,21 @@ class ProfileRepository(
     /** Fin de partie : résultat, précision et, si elle est classée, nouvel Elo. */
     fun recordGame(summary: GameSummary): EloChange {
         val p = profile
-        val after = if (summary.rated) {
-            Elo.update(p.elo, summary.opponentElo, summary.playerScore, p.ratedGames)
-        } else {
-            p.elo
-        }
+        val rating = if (summary.rated) p.rating.after(summary.opponentElo, summary.playerScore) else p.rating
         val accuracy = summary.accuracy
         update(
             p.copy(
-                elo = after,
+                elo = rating.elo,
                 gamesPlayed = p.gamesPlayed + 1,
-                ratedGames = p.ratedGames + if (summary.rated) 1 else 0,
+                ratedGames = rating.ratedGames,
+                winStreak = rating.winStreak,
                 wins = p.wins + if (summary.playerScore == 1.0) 1 else 0,
                 draws = p.draws + if (summary.playerScore == 0.5) 1 else 0,
                 losses = p.losses + if (summary.playerScore == 0.0) 1 else 0,
                 recentAccuracy = if (accuracy == null) p.recentAccuracy else (p.recentAccuracy + accuracy).takeLast(PlayerProfile.RECENT_GAMES),
             ),
         )
-        return EloChange(p.elo, after, summary.rated)
+        return EloChange(p.elo, rating.elo, summary.rated)
     }
 
     fun completeStage(stage: Stage) {
@@ -101,6 +98,7 @@ class ProfileRepository(
             elo = int(KEY_ELO, Elo.INITIAL),
             gamesPlayed = int(KEY_GAMES, 0),
             ratedGames = int(KEY_RATED, 0),
+            winStreak = int(KEY_STREAK, 0),
             wins = int(KEY_WINS, 0),
             draws = int(KEY_DRAWS, 0),
             losses = int(KEY_LOSSES, 0),
@@ -114,6 +112,7 @@ class ProfileRepository(
         store.put(KEY_ELO, p.elo.toString())
         store.put(KEY_GAMES, p.gamesPlayed.toString())
         store.put(KEY_RATED, p.ratedGames.toString())
+        store.put(KEY_STREAK, p.winStreak.toString())
         store.put(KEY_WINS, p.wins.toString())
         store.put(KEY_DRAWS, p.draws.toString())
         store.put(KEY_LOSSES, p.losses.toString())
@@ -137,6 +136,7 @@ class ProfileRepository(
         private const val KEY_ELO = "elo"
         private const val KEY_GAMES = "games"
         private const val KEY_RATED = "rated_games"
+        private const val KEY_STREAK = "win_streak"
         private const val KEY_WINS = "wins"
         private const val KEY_DRAWS = "draws"
         private const val KEY_LOSSES = "losses"

@@ -23,7 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.chesscoach.core.Position
 import app.chesscoach.core.Side
-import app.chesscoach.core.coach.AdaptiveOpponent
 import app.chesscoach.core.coach.EngineSettings
 import app.chesscoach.core.play.SessionSnapshot
 import app.chesscoach.ui.PlayerProfile
@@ -105,7 +104,7 @@ fun PlayScreen(
 
 @Composable
 private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, nextSide: Side, onPlay: () -> Unit) {
-    val opponent = savedGame?.config?.opponentElo ?: AdaptiveOpponent.targetElo(profile.elo)
+    val opponent = savedGame?.config?.opponentElo ?: profile.rating.nextOpponent
     val side = savedGame?.config?.playerSide ?: nextSide
     ArcadeSurface(
         onClick = null,

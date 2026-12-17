@@ -168,14 +168,17 @@ interface SessionListener {
 
 /** Profondeurs et délais ; les valeurs par défaut sont pensées pour un téléphone. */
 data class SessionTiming(
-    /** Analyse pendant que tu réfléchis. */
-    val preDepth: Int = 16,
-    val preTimeMs: Int = 2_500,
+    /** Analyse pendant que tu réfléchis : elle creuse jusqu'à ton coup (30 s au plus). */
+    val preDepth: Int = 30,
+    val preTimeMs: Int = 30_000,
     /** Profondeur minimale pour juger un coup. */
-    val minDepth: Int = 10,
+    val minDepth: Int = 14,
     /** Analyse de la position après ton coup. */
-    val afterDepth: Int = 14,
-    val afterTimeMs: Int = 1_200,
+    val afterDepth: Int = 16,
+    val afterTimeMs: Int = 1_500,
+    /** Contre-vérification, plus profonde, avant d'annoncer une erreur ou un coup brillant. */
+    val verifyDepth: Int = 22,
+    val verifyTimeMs: Int = 3_000,
     /** Stockfish ne répond jamais plus vite, pour qu'on voie son coup arriver. */
     val minReplyMs: Long = 600,
 )
@@ -383,27 +386,32 @@ class GameSession(
     }
 
     private suspend fun judgeAndContinue(before: Position, movesBefore: List<String>, key: String, move: Move) {
-        val pre = analysisBefore(key, movesBefore)
-        val scoreBefore = pre?.score ?: Score.Centipawns(0)
+        var pre = analysisBefore(key, movesBefore)
         val ply = game.moves.size - 1
         val after = game.position
         val result = game.result
         val judgement = if (result != null) {
-            MoveJudge.judgeFinal(move, scoreBefore, pre?.bestMove, result.scoreFor(config.playerSide))
+            MoveJudge.judgeFinal(move, pre?.score ?: Score.Centipawns(0), pre?.bestMove, result.scoreFor(config.playerSide))
         } else {
             val moves = game.uciMoves()
             val analysis = withEngine { it.search(analysisRequest(moves, timing.afterDepth, timing.afterTimeMs)) }
             analyses[keyOf(moves)] = analysis
-            val plain = MoveJudge.judge(move, scoreBefore, pre?.bestMove, analysis.score ?: Score.Centipawns(0), analysis.bestMove)
-            val brilliant = Brilliance.isBrilliant(
-                before = before,
-                judgement = plain,
-                scoreBefore = scoreBefore,
-                reply = analysis.best?.moves.orEmpty(),
-                alternatives = pre?.lines.orEmpty().map { it.moves },
-            )
-            if (brilliant) plain.copy(quality = MoveQuality.BRILLIANT) else plain
+            val first = verdict(before, move, pre, analysis)
+            if (first.quality.isError || first.quality == MoveQuality.BRILLIANT) {
+                // Le coach ne crie pas à l'erreur (ni au génie) sur une analyse rapide :
+                // il recompte plus profond avant de parler.
+                if (pre == null || pre.depth < timing.verifyDepth) {
+                    pre = withEngine { it.search(analysisRequest(movesBefore, timing.verifyDepth, timing.verifyTimeMs, multiPv = 2)) }
+                    analyses[key] = pre
+                }
+                val deep = withEngine { it.search(analysisRequest(moves, timing.verifyDepth, timing.verifyTimeMs)) }
+                analyses[keyOf(moves)] = deep
+                verdict(before, move, pre, deep)
+            } else {
+                first
+            }
         }
+        val scoreBefore = pre?.score ?: Score.Centipawns(0)
         judged[ply] = JudgedMove(judgement.quality, judgement.accuracy)
         evaluation = judgement.scoreAfter
         val best = pre?.bestMove
@@ -512,6 +520,20 @@ class GameSession(
         val deeper = withEngine { it.search(analysisRequest(moves, timing.minDepth + 2, timing.afterTimeMs, multiPv = 2)) }
         analyses[key] = deeper
         return deeper
+    }
+
+    /** Jugement d'un coup à partir des analyses avant et après lui. */
+    private fun verdict(before: Position, move: Move, pre: SearchResult?, analysis: SearchResult): MoveJudgement {
+        val scoreBefore = pre?.score ?: Score.Centipawns(0)
+        val plain = MoveJudge.judge(move, scoreBefore, pre?.bestMove, analysis.score ?: Score.Centipawns(0), analysis.bestMove)
+        val brilliant = Brilliance.isBrilliant(
+            before = before,
+            judgement = plain,
+            scoreBefore = scoreBefore,
+            reply = analysis.best?.moves.orEmpty(),
+            alternatives = pre?.lines.orEmpty().map { it.moves },
+        )
+        return if (brilliant) plain.copy(quality = MoveQuality.BRILLIANT) else plain
     }
 
     private fun takeBack(plies: Int) {
