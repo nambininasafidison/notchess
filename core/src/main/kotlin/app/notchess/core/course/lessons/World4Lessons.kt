@@ -206,11 +206,11 @@ internal val world4Lessons: List<Lesson> = listOf(
                 t("Black to play: stop Scholar's mate.", "Aux Noirs : pare le coup du berger."),
                 listOf("g7g6"),
                 t(
-                    "g6 blocks the queen's path to f7 and hits the queen. Qe7 or Qf6 also hold. Never Nf6?? Qxf7#.",
-                    "g6 coupe la route de la dame vers f7 et l'attaque. De7 ou Df6 tiennent aussi. Jamais Cf6 ?? Dxf7#.",
+                    "g6 blocks the queen's path to f7 and hits the queen. Qe7, Qf6 or Nh6 also hold. Never Nf6?? Qxf7#.",
+                    "g6 coupe la route de la dame vers f7 et l'attaque. De7, Df6 ou Ch6 tiennent aussi. Jamais Cf6 ?? Dxf7#.",
                 ),
                 hint = t("Block the queen's diagonal or guard f7.", "Coupe la diagonale de la dame ou protège f7."),
-                alsoAccepted = listOf("d8e7", "d8f6"),
+                alsoAccepted = listOf("d8e7", "d8f6", "g8h6"),
             ),
             FindMove(
                 "r1bq1b1r/ppp2kpp/2n5/3np3/2B5/8/PPPP1PPP/RNBQK2R w KQ - 0 7",

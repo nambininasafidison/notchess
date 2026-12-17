@@ -401,14 +401,14 @@ internal val world6Lessons: List<Lesson> = listOf(
                 hint = t("Check and offer the trade at the same time.", "Fais échec et propose l'échange en même temps."),
             ),
             Show(
-                "8/8/4k1p1/3b3p/2B4P/3K2P1/P7/8 w - - 0 1",
+                "8/8/4k1p1/3b3p/2B4P/4K3/P7/8 w - - 0 1",
                 t(
                     "Before you trade into a pawn ending, look ahead: will your king or a passed pawn be faster? Here the answer is yes for White.",
                     "Avant d'échanger vers une finale de pions, regarde plus loin : ton roi ou un pion passé sera-t-il plus rapide ? Ici, la réponse est oui pour les Blancs.",
                 ),
             ),
             FindMove(
-                "8/8/4k1p1/3b3p/2B4P/3K2P1/P7/8 w - - 0 1",
+                "8/8/4k1p1/3b3p/2B4P/4K3/P7/8 w - - 0 1",
                 t("White to play: trade into the winning pawn ending.", "Aux Blancs : échange vers la finale de pions gagnante."),
                 listOf("c4d5"),
                 t(
