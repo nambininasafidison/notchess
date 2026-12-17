@@ -42,8 +42,11 @@ import app.notchess.ui.components.AppIcons
 import app.notchess.ui.game.GameScreen
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
+import app.notchess.ui.importing.ImportScreen
 import app.notchess.ui.journey.JourneyScreen
 import app.notchess.ui.onboarding.OnboardingScreen
+import app.notchess.ui.online.AccountsSection
+import app.notchess.ui.online.OnlineScreen
 import app.notchess.ui.play.FreeBoardScreen
 import app.notchess.ui.play.PlayScreen
 import app.notchess.ui.puzzles.PuzzleScreen
@@ -62,7 +65,7 @@ enum class Tab(val label: LocalizedText, val icon: ImageVector) {
 }
 
 /** Full-screen view shown on top of the tabs. */
-enum class Overlay { NONE, FREE_BOARD, GAME, SETTINGS, ABOUT }
+enum class Overlay { NONE, FREE_BOARD, GAME, SETTINGS, ABOUT, IMPORT, ONLINE }
 
 /** App root: four tabs, with the free board or the game full screen on top. */
 @Composable
@@ -91,11 +94,16 @@ fun NotchessApp(services: AppServices) {
 private fun AppContent(services: AppServices) {
     var tab by rememberSaveable { mutableStateOf(Tab.JOURNEY) }
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    // The import opened from the settings goes back to them.
+    var importFromSettings by rememberSaveable { mutableStateOf(false) }
     val profiles = services.profiles
     val profile = profiles.profile
 
     PlatformBackHandler(enabled = overlay != Overlay.NONE) {
-        overlay = if (overlay == Overlay.ABOUT) Overlay.SETTINGS else Overlay.NONE
+        overlay = when {
+            overlay == Overlay.ABOUT || (overlay == Overlay.IMPORT && importFromSettings) -> Overlay.SETTINGS
+            else -> Overlay.NONE
+        }
     }
     PlatformBackHandler(enabled = overlay == Overlay.NONE && tab != Tab.JOURNEY) { tab = Tab.JOURNEY }
 
@@ -123,8 +131,30 @@ private fun AppContent(services: AppServices) {
                     services.reminders,
                     onBack = { overlay = Overlay.NONE },
                     onOpenAbout = { overlay = Overlay.ABOUT },
+                    accounts = {
+                        AccountsSection(services.accounts, services.lichessLogin) {
+                            importFromSettings = true
+                            overlay = Overlay.IMPORT
+                        }
+                    },
                 )
                 Overlay.ABOUT -> AboutScreen(services.version, onBack = { overlay = Overlay.SETTINGS })
+                Overlay.IMPORT -> ImportScreen(
+                    services,
+                    onBack = { overlay = if (importFromSettings) Overlay.SETTINGS else Overlay.NONE },
+                    onOpenReviews = {
+                        tab = Tab.REVIEWS
+                        overlay = Overlay.NONE
+                    },
+                )
+                Overlay.ONLINE -> OnlineScreen(
+                    services,
+                    onBack = { overlay = Overlay.NONE },
+                    onOpenReviews = {
+                        tab = Tab.REVIEWS
+                        overlay = Overlay.NONE
+                    },
+                )
                 Overlay.NONE -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
@@ -135,6 +165,7 @@ private fun AppContent(services: AppServices) {
                                 nextSide = profiles.nextSide(),
                                 onPlay = { overlay = Overlay.GAME },
                                 onOpenFreeBoard = { overlay = Overlay.FREE_BOARD },
+                                onPlayOnline = { overlay = Overlay.ONLINE },
                             )
                             Tab.TACTICS -> PuzzleScreen(services.puzzles, profiles, services.sounds)
                             Tab.REVIEWS -> ReviewsScreen(profile.reviews, onPlay = { tab = Tab.PLAY })
@@ -142,6 +173,10 @@ private fun AppContent(services: AppServices) {
                                 profile,
                                 onOpenJourney = { tab = Tab.JOURNEY },
                                 onOpenSettings = { overlay = Overlay.SETTINGS },
+                                onImportGames = {
+                                    importFromSettings = false
+                                    overlay = Overlay.IMPORT
+                                },
                             )
                         }
                     }

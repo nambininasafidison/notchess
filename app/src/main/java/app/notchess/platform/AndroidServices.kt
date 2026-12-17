@@ -2,6 +2,7 @@ package app.notchess.platform
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.notchess.data.AccountsRepository
 import app.notchess.data.AppServices
 import app.notchess.data.KeyValueStore
 import app.notchess.data.ProfileRepository
@@ -21,6 +22,7 @@ object AndroidServices {
             val app = context.applicationContext
             val store = PreferencesStore(app.getSharedPreferences("notchess", Context.MODE_PRIVATE))
             val settings = SettingsRepository(store)
+            val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
             AppServices(
                 engines = AndroidStockfish(app),
                 profiles = ProfileRepository(store),
@@ -28,7 +30,10 @@ object AndroidServices {
                 settings = settings,
                 sounds = AndroidSounds(settings),
                 reminders = AndroidReminders(app),
-                version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?",
+                version = version,
+                http = AndroidHttp(userAgent = "Notchess/$version (Android chess coach)"),
+                accounts = AccountsRepository(store),
+                browser = AndroidUrlOpener(app),
             )
         }.also { instance = it }
     }

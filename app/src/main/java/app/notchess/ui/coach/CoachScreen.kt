@@ -25,12 +25,18 @@ import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
+import app.notchess.ui.online.ImportGamesCard
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
 /** "Coach" tab: where the player stands, and what comes next. */
 @Composable
-fun CoachScreen(profile: PlayerProfile, onOpenJourney: () -> Unit, onOpenSettings: () -> Unit) {
+fun CoachScreen(
+    profile: PlayerProfile,
+    onOpenJourney: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onImportGames: (() -> Unit)? = null,
+) {
     val total = Curriculum.allStages.size
     val done = profile.progress.completed.size
     val next = profile.progress.currentStage
@@ -103,6 +109,8 @@ fun CoachScreen(profile: PlayerProfile, onOpenJourney: () -> Unit, onOpenSetting
             }
             ArcadeButton(tr("See the journey", "Voir le parcours"), onOpenJourney, icon = AppIcons.Map, modifier = Modifier.fillMaxWidth())
         }
+
+        if (onImportGames != null) ImportGamesCard(onImportGames)
     }
 }
 

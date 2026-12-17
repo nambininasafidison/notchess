@@ -34,6 +34,7 @@ import app.notchess.ui.components.Chip
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.tr
+import app.notchess.ui.online.OnlineCard
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -45,6 +46,7 @@ fun PlayScreen(
     nextSide: Side,
     onPlay: () -> Unit,
     onOpenFreeBoard: () -> Unit,
+    onPlayOnline: () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -82,28 +84,7 @@ fun PlayScreen(
             ArcadeButton(tr("Open the board", "Ouvrir l'échiquier"), onOpenFreeBoard, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
         }
 
-        Panel {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Arcade.Surface2),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(AppIcons.Users, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(22.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Against humans", "Contre des humains"), style = ArcadeType.TitleSmall, color = Arcade.Text)
-                    Text(
-                        tr("Online via Lichess. The coach stays quiet during the game.", "En ligne via Lichess. Le coach se tait pendant la partie."),
-                        style = ArcadeType.BodySmall,
-                        color = Arcade.Muted,
-                    )
-                }
-                Chip(tr("Soon", "Bientôt"), color = Arcade.Surface2, contentColor = Arcade.Muted)
-            }
-        }
+        OnlineCard(onPlayOnline)
     }
 }
 

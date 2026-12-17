@@ -50,6 +50,8 @@ fun SettingsScreen(
     reminders: Reminders,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
+    /** The "Accounts" section (Lichess, chess.com). */
+    accounts: @Composable () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -129,6 +131,8 @@ fun SettingsScreen(
                 )
             }
         }
+
+        accounts()
 
         Panel {
             Row(
