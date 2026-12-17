@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.notchess.core.Side
 import app.notchess.core.Squares
@@ -65,8 +64,6 @@ internal fun StageTopBar(stage: Stage, progress: Float, count: String, onClose: 
                     stage.title(LocalLanguage.current),
                     style = ArcadeType.Label,
                     color = Arcade.Muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Text(count, style = ArcadeType.Label, color = Arcade.TextSoft)

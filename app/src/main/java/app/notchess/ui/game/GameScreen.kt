@@ -43,8 +43,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -61,6 +61,7 @@ import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.LoadingEmblem
+import app.notchess.ui.components.MoveListHint
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
@@ -219,7 +220,7 @@ private fun TopBar(state: SessionState, playerElo: Int, boss: BossChallenge?, on
             Column {
                 val strength = if (EngineSettings.isFullStrength(opponent)) "max" else formatNumber(opponent)
                 Text("Stockfish · $strength", style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = ArcadeType.Caption, color = Arcade.CobaltLight)
             }
         }
         val on = state.coachEnabled
@@ -302,6 +303,15 @@ private fun PlayerRow(state: SessionState, playerElo: Int) {
 
 @Composable
 private fun GameMoveList(state: SessionState) {
+    if (state.moves.isEmpty()) {
+        val text = when {
+            state.phase == Phase.OVER -> ""
+            state.config.playerSide == Side.WHITE -> tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.")
+            else -> tr("You have Black: Stockfish moves first.", "Tu as les Noirs : Stockfish ouvre.")
+        }
+        MoveListHint(text, minHeight = 40.dp, modifier = Modifier.padding(horizontal = 16.dp))
+        return
+    }
     val scroll = rememberScrollState()
     val notation = LocalLanguage.current.notation
     LaunchedEffect(state.moves.size) { scroll.animateScrollTo(scroll.maxValue) }
@@ -314,14 +324,6 @@ private fun GameMoveList(state: SessionState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (state.moves.isEmpty() && state.phase != Phase.OVER) {
-            val text = if (state.config.playerSide == Side.WHITE) {
-                tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.")
-            } else {
-                tr("You have Black: Stockfish moves first.", "Tu as les Noirs : Stockfish ouvre.")
-            }
-            Text(text, style = ArcadeType.BodySmall, color = Arcade.Muted)
-        }
         state.moves.forEachIndexed { i, pm ->
             if (pm.side == Side.WHITE || i == 0) {
                 Text(

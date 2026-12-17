@@ -150,7 +150,7 @@ private fun Header(record: GameRecord, onBack: () -> Unit) {
     ) {
         RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
         Column(Modifier.weight(1f)) {
-            Text(tr("Game report", "Bilan de la partie"), style = ArcadeType.Title, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tr("Game report", "Bilan de la partie"), style = ArcadeType.Title, color = Arcade.Text)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(result, style = ArcadeType.Label, color = color, maxLines = 1)
                 Text(
@@ -220,7 +220,7 @@ private fun MoveNavigator(
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (selected < 0) {
                 Text(tr("Start", "Départ"), style = ArcadeType.Strong, color = Arcade.Text)
-                Text(tr("Tap a move to see it", "Touche un coup pour le voir"), style = ArcadeType.Caption, color = Arcade.Muted, maxLines = 1)
+                Text(tr("Tap a move to see it", "Touche un coup pour le voir"), style = ArcadeType.Caption, color = Arcade.Muted)
             } else {
                 val quality = record.notes[selected]?.quality?.takeIf { record.isPlayerMove(selected) }
                 Text(

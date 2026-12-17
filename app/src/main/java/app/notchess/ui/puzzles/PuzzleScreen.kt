@@ -2,11 +2,13 @@ package app.notchess.ui.puzzles
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,16 +18,24 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -35,6 +45,7 @@ import app.notchess.core.puzzle.PuzzleThemes
 import app.notchess.data.ProfileRepository
 import app.notchess.data.PuzzleRepository
 import app.notchess.data.SoundPlayer
+import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
@@ -45,6 +56,7 @@ import app.notchess.ui.components.Chip
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
+import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
@@ -73,6 +85,7 @@ fun PuzzleScreen(
             .background(Arcade.Background)
             .statusBarsPadding(),
     ) {
+        var themesOpen by rememberSaveable { mutableStateOf(false) }
         val boardSize = min(maxWidth - 32.dp, maxHeight - 330.dp).coerceAtLeast(200.dp)
         Column(
             Modifier
@@ -81,7 +94,7 @@ fun PuzzleScreen(
                 .semantics { stateDescription = "${viewModel.stage.name}:${viewModel.puzzle?.id ?: "-"}" },
         ) {
             Header(viewModel, puzzles)
-            ThemeRow(viewModel.theme, onSelect = viewModel::selectTheme)
+            ThemeRow(viewModel.theme, onOpen = { themesOpen = true })
             when {
                 viewModel.stage == PuzzleStage.UNAVAILABLE -> Unavailable()
                 // First load (the pack is read once); between puzzles the board stays.
@@ -120,6 +133,16 @@ fun PuzzleScreen(
                 }
             }
         }
+        if (themesOpen) {
+            ThemePicker(
+                viewModel.theme,
+                onSelect = {
+                    viewModel.selectTheme(it)
+                    themesOpen = false
+                },
+                onDismiss = { themesOpen = false },
+            )
+        }
     }
 }
 
@@ -157,20 +180,82 @@ private fun Header(viewModel: PuzzleViewModel, puzzles: PuzzleRepository) {
     }
 }
 
+/** The theme being trained, on one line: a tap opens the [ThemePicker]. */
 @Composable
-private fun ThemeRow(selected: String?, onSelect: (String?) -> Unit) {
+private fun ThemeRow(selected: String?, onOpen: () -> Unit) {
+    val current = themeName(selected)
+    val description = tr("Theme: $current", "Thème : $current")
     Row(
         Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Arcade.Surface2)
+            .clickable(onClickLabel = tr("Choose a theme", "Choisir un thème"), onClick = onOpen)
+            .semantics { contentDescription = description }
+            .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ThemeChip(tr("All", "Tous"), selected == null) { onSelect(null) }
-        for (theme in trainingThemes) {
-            val label = PuzzleThemes.label(theme, LocalLanguage.current) ?: continue
-            ThemeChip(label, selected == theme) { onSelect(theme) }
+        Text(tr("Theme", "Thème"), style = ArcadeType.Label, color = Arcade.Muted)
+        Text(current, style = ArcadeType.Label, color = Arcade.Text)
+        Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.TextSoft, modifier = Modifier.size(18.dp).rotate(90f))
+    }
+}
+
+@Composable
+private fun themeName(theme: String?): String =
+    theme?.let { PuzzleThemes.label(it, LocalLanguage.current) } ?: tr("All themes", "Tous les thèmes")
+
+/**
+ * Every theme, over the screen: the chips wrap onto as many lines as needed (nothing scrolls
+ * sideways) and the board below does not move. A tap outside or Back closes it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThemePicker(selected: String?, onSelect: (String?) -> Unit, onDismiss: () -> Unit) {
+    PlatformBackHandler(enabled = true, onBack = onDismiss)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+    ) {
+        Column(
+            Modifier
+                .padding(16.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Arcade.Surface)
+                // Taps inside the panel stay inside.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Choose a theme", "Choisis un thème"), style = ArcadeType.TitleSmall, color = Arcade.Text, modifier = Modifier.weight(1f))
+                RoundIconButton(AppIcons.Close, tr("Close", "Fermer"), onDismiss)
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ThemeChip(tr("All", "Tous"), selected == null) { onSelect(null) }
+                for (theme in trainingThemes) {
+                    val label = PuzzleThemes.label(theme, LocalLanguage.current) ?: continue
+                    ThemeChip(label, selected == theme) { onSelect(theme) }
+                }
+            }
         }
+    }
+}
+
+/** The puzzle's themes, wrapped onto several lines when needed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThemeChips(labels: List<String>) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (label in labels) Chip(label, color = Arcade.Surface2, contentColor = Arcade.Text)
     }
 }
 
@@ -215,8 +300,6 @@ private fun Prompt(viewModel: PuzzleViewModel) {
         text,
         style = ArcadeType.Title,
         color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
     )
 }
@@ -255,9 +338,7 @@ private fun BottomPanel(viewModel: PuzzleViewModel) {
                 val language = LocalLanguage.current
                 val labels = puzzle?.let { PuzzleThemes.labels(it.themes, language) }.orEmpty()
                 if (labels.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                        for (label in labels) Chip(label, color = Arcade.Surface2, contentColor = Arcade.Text)
-                    }
+                    ThemeChips(labels)
                 }
                 puzzle?.let {
                     Text(tr("Puzzle rated ${formatNumber(it.rating)}", "Puzzle classé ${formatNumber(it.rating)}"), style = ArcadeType.Caption, color = Arcade.Muted)

@@ -42,6 +42,7 @@ import app.notchess.data.SoundPlayer
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.MoveListHint
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
@@ -105,8 +106,8 @@ private fun TopBar(toMove: Side, over: Boolean, onBack: () -> Unit) {
     ) {
         RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
         Column(Modifier.weight(1f)) {
-            Text(tr("Free board", "Échiquier libre"), style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1)
-            Text(tr("You play both sides", "Tu joues les deux camps"), style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1)
+            Text(tr("Free board", "Échiquier libre"), style = ArcadeType.Strong, color = Arcade.Text)
+            Text(tr("You play both sides", "Tu joues les deux camps"), style = ArcadeType.Caption, color = Arcade.CobaltLight)
         }
         if (!over) {
             Row(
@@ -138,6 +139,10 @@ private fun TopBar(toMove: Side, over: Boolean, onBack: () -> Unit) {
 /** Move list in the player's notation, the last move highlighted. */
 @Composable
 private fun MoveList(moves: List<PlayedMove>) {
+    if (moves.isEmpty()) {
+        MoveListHint(tr("Tap a piece, then its target square. Or drag it.", "Touche une pièce, puis sa case d'arrivée. Ou fais-la glisser."), minHeight = 34.dp)
+        return
+    }
     val scroll = rememberScrollState()
     val notation = LocalLanguage.current.notation
     LaunchedEffect(moves.size) { scroll.animateScrollTo(scroll.maxValue) }
@@ -149,9 +154,6 @@ private fun MoveList(moves: List<PlayedMove>) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (moves.isEmpty()) {
-            Text(tr("Tap a piece, then its target square. Or drag it.", "Touche une pièce, puis sa case d'arrivée. Ou fais-la glisser."), style = ArcadeType.BodySmall, color = Arcade.Muted)
-        }
         moves.forEachIndexed { i, pm ->
             if (pm.side == Side.WHITE || i == 0) {
                 Text(

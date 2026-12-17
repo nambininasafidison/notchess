@@ -54,6 +54,7 @@ import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.MoveListHint
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
@@ -269,6 +270,14 @@ fun formatClock(ms: Long, language: Language): String {
 
 @Composable
 private fun OnlineMoveList(game: OnlineGame) {
+    if (game.moves.isEmpty()) {
+        MoveListHint(
+            if (game.me == Side.WHITE) tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.") else tr("You have Black.", "Tu as les Noirs."),
+            minHeight = 40.dp,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        return
+    }
     val scroll = rememberScrollState()
     val notation = LocalLanguage.current.notation
     LaunchedEffect(game.moves.size) { scroll.animateScrollTo(scroll.maxValue) }
@@ -281,13 +290,6 @@ private fun OnlineMoveList(game: OnlineGame) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (game.moves.isEmpty()) {
-            Text(
-                if (game.me == Side.WHITE) tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.") else tr("You have Black.", "Tu as les Noirs."),
-                style = ArcadeType.BodySmall,
-                color = Arcade.Muted,
-            )
-        }
         game.moves.forEachIndexed { i, pm ->
             if (pm.side == Side.WHITE || i == 0) {
                 Text(if (pm.side == Side.WHITE) "${pm.moveNumber}." else "${pm.moveNumber}…", style = ArcadeType.BodySmall, color = Arcade.Faint)
