@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.chesscoach.core.Side
+import app.chesscoach.core.coach.EngineSettings
+import app.chesscoach.core.coach.MoveQuality
 import app.chesscoach.core.play.Phase
 import app.chesscoach.core.play.SessionState
 import app.chesscoach.data.AppServices
@@ -157,7 +159,11 @@ private fun TopBar(state: SessionState, playerElo: Int, onBack: () -> Unit, onTo
     val subtitle = when (state.phase) {
         Phase.STARTING -> "Se prépare…"
         Phase.OPPONENT_TURN -> "Réfléchit…"
-        else -> if (gap >= 0) "+$gap sur toi · adaptatif" else "${-gap} sous toi · adaptatif"
+        else -> when {
+            EngineSettings.isFullStrength(opponent) -> "Pleine puissance, sans limite"
+            gap >= 0 -> "+$gap sur toi · adaptatif"
+            else -> "${-gap} sous toi · adaptatif"
+        }
     }
     Row(
         Modifier
@@ -182,7 +188,8 @@ private fun TopBar(state: SessionState, playerElo: Int, onBack: () -> Unit, onTo
                 Icon(AppIcons.Engine, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Column {
-                Text("Stockfish · ${formatNumber(opponent)}", style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val strength = if (EngineSettings.isFullStrength(opponent)) "max" else formatNumber(opponent)
+                Text("Stockfish · $strength", style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -287,11 +294,13 @@ private fun GameMoveList(state: SessionState) {
                 )
             }
             val quality = state.judged[i]?.quality
-            val mark = quality?.takeIf { it.isError }?.symbol.orEmpty()
+            // Dans la liste, on ne marque que ce qui compte : les erreurs et les coups brillants.
+            val marked = quality?.takeIf { it.isError || it == MoveQuality.BRILLIANT }
+            val mark = marked?.symbol.orEmpty()
             val last = i == state.moves.lastIndex
             val text = pm.san(app.chesscoach.core.Notation.FRENCH) + mark
             if (last) {
-                val chip = quality?.takeIf { it.isError }?.let { QualityStyle.of(it) }
+                val chip = marked?.let { QualityStyle.of(it) }
                 Text(
                     text,
                     style = ArcadeType.BodySmall.copy(fontWeight = FontWeight.Bold),
@@ -305,7 +314,7 @@ private fun GameMoveList(state: SessionState) {
                 Text(
                     text,
                     style = ArcadeType.BodySmall.copy(fontWeight = if (mark.isNotEmpty()) FontWeight.Bold else FontWeight.Normal),
-                    color = quality?.takeIf { it.isError }?.let { QualityStyle.of(it).text } ?: Arcade.TextSoft,
+                    color = marked?.let { QualityStyle.of(it).text } ?: Arcade.TextSoft,
                 )
             }
         }

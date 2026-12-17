@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import app.chesscoach.core.Position
 import app.chesscoach.core.Side
 import app.chesscoach.core.coach.AdaptiveOpponent
+import app.chesscoach.core.coach.EngineSettings
 import app.chesscoach.core.play.SessionSnapshot
 import app.chesscoach.ui.PlayerProfile
 import app.chesscoach.ui.board.ChessBoard
@@ -135,7 +136,8 @@ private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, n
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Toi ${formatNumber(profile.elo)}", color = Arcade.CobaltShadow, contentColor = Arcade.Text)
-                Chip("Stockfish ${formatNumber(opponent)}", color = Arcade.CobaltShadow, contentColor = Arcade.Text, dot = Arcade.GreenLight)
+                val strength = if (EngineSettings.isFullStrength(opponent)) "max" else formatNumber(opponent)
+                Chip("Stockfish $strength", color = Arcade.CobaltShadow, contentColor = Arcade.Text, dot = Arcade.GreenLight)
                 Chip(
                     if (side == Side.WHITE) "Blancs" else "Noirs",
                     color = Arcade.CobaltShadow,

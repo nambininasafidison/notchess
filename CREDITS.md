@@ -12,5 +12,5 @@ Sources de Stockfish utilisées : <https://github.com/official-stockfish/Stockfi
 tag `sf_19`, commit `edb0d9db6731067ec50ce619ff372b463bc4dd5d`, compilées sans
 modification. Le réseau vient de <https://tests.stockfishchess.org/api/nn/nn-1a298aa575a0.nnue>.
 
-Stockfish est sous GPL v3 : une app qui l'embarque et qui est distribuée doit
-l'être sous une licence compatible GPL v3, avec son code source.
+Stockfish est sous GPL v3 : l'app qui l'embarque l'est aussi (voir [LICENSE](LICENSE)),
+et son code source complet est dans ce dépôt.

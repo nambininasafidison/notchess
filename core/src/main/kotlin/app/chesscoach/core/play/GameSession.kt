@@ -8,6 +8,7 @@ import app.chesscoach.core.PlayedMove
 import app.chesscoach.core.Position
 import app.chesscoach.core.Side
 import app.chesscoach.core.coach.Accuracy
+import app.chesscoach.core.coach.Brilliance
 import app.chesscoach.core.coach.AdaptiveOpponent
 import app.chesscoach.core.coach.Candidate
 import app.chesscoach.core.coach.CoachText
@@ -367,7 +368,7 @@ class GameSession(
             preKey = key
             preJob = scope.async {
                 try {
-                    val result = withEngine { it.search(analysisRequest(moves, timing.preDepth, timing.preTimeMs), stop) }
+                    val result = withEngine { it.search(analysisRequest(moves, timing.preDepth, timing.preTimeMs, multiPv = 2), stop) }
                     analyses[key] = result
                     if (keyOf(game.uciMoves()) == key && phase == Phase.PLAYER_TURN) {
                         evaluation = result.score
@@ -393,7 +394,15 @@ class GameSession(
             val moves = game.uciMoves()
             val analysis = withEngine { it.search(analysisRequest(moves, timing.afterDepth, timing.afterTimeMs)) }
             analyses[keyOf(moves)] = analysis
-            MoveJudge.judge(move, scoreBefore, pre?.bestMove, analysis.score ?: Score.Centipawns(0), analysis.bestMove)
+            val plain = MoveJudge.judge(move, scoreBefore, pre?.bestMove, analysis.score ?: Score.Centipawns(0), analysis.bestMove)
+            val brilliant = Brilliance.isBrilliant(
+                before = before,
+                judgement = plain,
+                scoreBefore = scoreBefore,
+                reply = analysis.best?.moves.orEmpty(),
+                alternatives = pre?.lines.orEmpty().map { it.moves },
+            )
+            if (brilliant) plain.copy(quality = MoveQuality.BRILLIANT) else plain
         }
         judged[ply] = JudgedMove(judgement.quality, judgement.accuracy)
         evaluation = judgement.scoreAfter
@@ -500,7 +509,7 @@ class GameSession(
             }
             if (partial != null && partial.depth >= timing.minDepth && partial.bestMove != null) return partial
         }
-        val deeper = withEngine { it.search(analysisRequest(moves, timing.minDepth + 2, timing.afterTimeMs)) }
+        val deeper = withEngine { it.search(analysisRequest(moves, timing.minDepth + 2, timing.afterTimeMs, multiPv = 2)) }
         analyses[key] = deeper
         return deeper
     }
@@ -518,11 +527,15 @@ class GameSession(
         startPlayerTurn()
     }
 
-    private fun analysisRequest(moves: List<String>, depth: Int, timeMs: Int) = SearchRequest(
+    /**
+     * Analyse à pleine force. Avant ton coup, deux variantes : la deuxième dit si un
+     * sacrifice était un choix ou une perte forcée (coup brillant).
+     */
+    private fun analysisRequest(moves: List<String>, depth: Int, timeMs: Int, multiPv: Int = 1) = SearchRequest(
         startFen = config.startFen,
         moves = moves,
         limits = SearchLimits(depth = depth, moveTimeMs = timeMs),
-        options = EngineSettings.analysis(multiPv = 1),
+        options = EngineSettings.analysis(multiPv = multiPv),
     )
 
     private suspend fun ensureEngine(): ChessEngine = engineLock.withLock {

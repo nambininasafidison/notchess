@@ -21,9 +21,10 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   jouable au toucher ou en glissant (animations, promotion, flèches, pastilles),
   échiquier libre, écrans Jouer, Révisions et Coach.
 - **Parties contre Stockfish 19**, embarqué dans l'app (hors ligne). L'adversaire
-  joue un peu au-dessus de ton Elo (+75). Après chaque coup, le coach montre
-  sur l'échiquier la qualité du coup, le meilleur coup (flèche verte) et la
-  menace adverse (flèche orange). Sur une imprécision, une erreur ou une gaffe,
+  joue un peu au-dessus de ton Elo (+75), de ~200 jusqu'à 3190, puis à pleine
+  puissance, sans limite. Après chaque coup, le coach montre sur l'échiquier la
+  qualité du coup (du coup brillant !!, un sacrifice que Stockfish approuve, à la
+  gaffe ??), le meilleur coup (flèche verte) et la menace adverse (flèche orange). Sur une imprécision, une erreur ou une gaffe,
   il s'arrête : « Rejouer le coup » ou « Continuer ». Indice en deux temps (la
   pièce, puis le coup), annuler, tourner l'échiquier, abandonner.
 - Une partie est **classée** seulement si tu n'as pris aucune aide : elle seule
@@ -78,6 +79,13 @@ Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src
    (répertoire personnel).
 6. Import de tes parties chess.com / Lichess, plan du jour, jeu en ligne via
    Lichess (coach désactivé pendant les parties contre des humains).
+
+## Licence
+
+Chess Coach est un logiciel libre sous **GNU GPL v3** (voir [LICENSE](LICENSE)) :
+tu peux l'utiliser, l'étudier, le modifier et le redistribuer, à condition de
+garder la même licence et de fournir le code source. C'est aussi la licence de
+Stockfish, embarqué dans l'app.
 
 ## Crédits
 

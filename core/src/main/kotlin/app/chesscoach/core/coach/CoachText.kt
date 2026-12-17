@@ -25,6 +25,10 @@ object CoachText {
         val best = judgement.bestMove?.takeIf { before.isLegal(it) }
         val played = judgement.played
         return when (judgement.quality) {
+            MoveQuality.BRILLIANT -> listOf(
+                TextPart("Sacrifice brillant ! ", Emphasis.GOOD),
+                TextPart("Tu donnes du matériel, et Stockfish confirme que c'est le bon choix."),
+            )
             MoveQuality.BEST -> listOf(TextPart("C'est le coup de Stockfish."))
             MoveQuality.EXCELLENT -> if (best != null && best != played && judgement.winPercentLoss < 0.5) {
                 listOf(TextPart("Aussi fort que "), good(before, best), TextPart(", le choix de Stockfish."))

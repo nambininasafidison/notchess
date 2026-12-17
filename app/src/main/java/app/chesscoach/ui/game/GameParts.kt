@@ -47,6 +47,7 @@ import app.chesscoach.ui.theme.ArcadeType
 data class QualityStyle(val color: Color, val ink: Color, val text: Color) {
     companion object {
         fun of(quality: MoveQuality): QualityStyle = when (quality) {
+            MoveQuality.BRILLIANT -> QualityStyle(Arcade.Cyan, Color.White, Color(0xFF6FE0F5))
             MoveQuality.BEST, MoveQuality.EXCELLENT -> QualityStyle(Arcade.Green, Color.White, Arcade.GreenLight)
             MoveQuality.GOOD -> QualityStyle(Arcade.CobaltLight, Arcade.Ink, Arcade.CobaltLight)
             MoveQuality.INACCURACY -> QualityStyle(Arcade.Yellow, Arcade.OnYellow, Arcade.Yellow)
@@ -171,6 +172,14 @@ internal fun EndPanel(
                 "à réviser",
                 if (toReview > 0) Arcade.Orange else Arcade.Text,
                 Modifier.weight(1f),
+            )
+        }
+        val brilliant = summary.count(MoveQuality.BRILLIANT)
+        if (brilliant > 0) {
+            Text(
+                if (brilliant == 1) "!! 1 coup brillant dans cette partie" else "!! $brilliant coups brillants dans cette partie",
+                style = ArcadeType.Label,
+                color = QualityStyle.of(MoveQuality.BRILLIANT).text,
             )
         }
         if (!summary.rated) {

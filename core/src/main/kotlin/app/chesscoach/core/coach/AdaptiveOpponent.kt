@@ -8,6 +8,7 @@ import kotlin.random.Random
 /**
  * Réglages du moteur pour une force donnée.
  *
+ * Au-delà de 3190 Elo, plus de limite : c'est Stockfish à pleine puissance.
  * Au-dessus de 1320 Elo, Stockfish sait se limiter lui-même (UCI_LimitStrength / UCI_Elo).
  * En dessous, on réduit la profondeur et on tire au sort parmi plusieurs coups (MultiPV),
  * en favorisant les meilleurs : le moteur fait alors des fautes humaines, y compris
@@ -38,8 +39,22 @@ data class EngineSettings(
         const val STOCKFISH_MIN_ELO = 1320
         const val STOCKFISH_MAX_ELO = 3190
 
+        /** Vrai si cette force dépasse ce que Stockfish sait simuler : il joue alors sans limite. */
+        fun isFullStrength(elo: Int): Boolean = elo > STOCKFISH_MAX_ELO
+
         fun forElo(elo: Int): EngineSettings {
-            val target = elo.coerceIn(200, STOCKFISH_MAX_ELO)
+            if (isFullStrength(elo)) {
+                return EngineSettings(
+                    targetElo = elo,
+                    limitStrength = false,
+                    uciElo = null,
+                    depth = null,
+                    moveTimeMs = 1_500,
+                    multiPv = 1,
+                    samplingTemperatureCp = 0.0,
+                )
+            }
+            val target = elo.coerceAtLeast(200)
             if (target >= STOCKFISH_MIN_ELO) {
                 return EngineSettings(
                     targetElo = target,
