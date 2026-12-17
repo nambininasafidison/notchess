@@ -21,7 +21,7 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   jouable au toucher ou en glissant (animations, promotion, flèches, pastilles),
   échiquier libre, écrans Jouer, Révisions et Coach.
 - **Parties contre Stockfish 19**, embarqué dans l'app (hors ligne). L'adversaire
-  joue un peu au-dessus de ton Elo (+75), de ~200 jusqu'à 3190, puis à pleine
+  joue un peu au-dessus de ton Elo (+60), de ~200 jusqu'à 3190, puis à pleine
   puissance, sans limite. Après chaque coup, le coach montre sur l'échiquier la
   qualité du coup (du coup brillant !!, un sacrifice que Stockfish approuve, à la
   gaffe ??), le meilleur coup (flèche verte) et la menace adverse (flèche orange). Sur une imprécision, une erreur ou une gaffe,
@@ -31,11 +31,17 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   que tu réfléchis (jusqu'à 30 s, aussi profond que possible). Avant d'annoncer
   une erreur ou un coup brillant, il recompte plus profond (profondeur 22) :
   pas de fausse alerte sur une analyse trop rapide.
-- **Stratégie invisible du coach** : rien ne s'affiche, mais chaque victoire
-  classée d'affilée relève l'adversaire suivant (+100 par victoire, jusqu'à
-  +575) et fait monter l'Elo plus vite. Si tu es plus fort que ton classement,
-  tu le rattrapes en quelques dizaines de parties au lieu de centaines ; une
-  défaite remet l'écart à +75.
+- **Stratégie invisible du coach** : rien ne s'affiche, mais le rythme suit le
+  tien. Tu progresses vite : dès la 2e victoire classée d'affilée, chaque victoire
+  relève l'adversaire de +100, sans plafond, et l'Elo monte plus vite ; tu
+  rattrapes ton vrai niveau en quelques dizaines de parties au lieu de centaines.
+  Tu progresses lentement ou tu bloques : l'adversaire reste au-dessus de toi
+  (jamais moins de +30), pour te tirer vers le haut, mais sans mur : les parties
+  restent gagnables.
+- **Tactiques** : des puzzles Lichess (licence CC0) choisis un cran au-dessus de
+  ton classement de puzzles, par thème (fourchette, clouage, enfilade, mat du
+  couloir…). Un coup faux : réessayer ou voir la solution, et la position part
+  en révision.
 - Une partie est **classée** seulement si tu n'as pris aucune aide : elle seule
   fait bouger ton Elo. Tes erreurs vont dans **Révisions**. La partie en cours
   est sauvegardée et se reprend après fermeture de l'app.
@@ -57,7 +63,8 @@ Prérequis : JDK 17 et le SDK Android avec le NDK (Android Studio suffit).
 ```sh
 tools/build-stockfish.sh         # Stockfish 19 pour Android + son réseau NNUE (une fois)
 tools/build-stockfish.sh --host  # Stockfish pour cet ordinateur, pour les tests de :core
-./gradlew :core:test             # tests du moteur d'échecs et du coach
+tools/build-puzzles.sh           # pack de puzzles depuis la base Lichess (zstd et python3 requis)
+./gradlew :core:test             # tests du moteur d'échecs, du coach et des puzzles
 ./gradlew :app:assembleDebug     # APK dans app/build/outputs/apk/debug/
 ./gradlew :app:connectedDebugAndroidTest  # sur un émulateur : vrai Stockfish, partie au doigt
 ```
@@ -65,8 +72,10 @@ tools/build-stockfish.sh --host  # Stockfish pour cet ordinateur, pour les tests
 Le script télécharge les sources officielles de Stockfish à un commit fixé et
 vérifie l'empreinte SHA-256 du réseau. Sans lui, l'app se construit quand même
 mais l'écran de partie affiche « Stockfish n'est pas inclus dans cette version ».
-La CI fait tout cela à chaque push, puis joue une partie sur un émulateur
-Android 14 et joint les captures (artefact `emulateur`).
+De même, sans `tools/build-puzzles.sh`, l'onglet Tactiques indique que les
+puzzles ne sont pas inclus. La CI fait tout cela à chaque push, puis joue une
+partie et résout des puzzles sur un émulateur Android 14 et joint les captures
+(artefact `emulateur`).
 
 | Dossier | Contenu |
 | --- | --- |

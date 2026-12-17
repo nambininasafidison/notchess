@@ -18,6 +18,8 @@ data class PlayerProfile(
      * each one raises the next opponent and speeds up the Elo climb.
      */
     val winStreak: Int = 0,
+    /** Recent overperformance (see [Rating.momentum]); internal too. */
+    val momentum: Double = 0.0,
     val wins: Int = 0,
     val draws: Int = 0,
     val losses: Int = 0,
@@ -28,7 +30,7 @@ data class PlayerProfile(
 ) {
     val reviewsDue: Int get() = reviews.size
 
-    val rating: Rating get() = Rating(elo, ratedGames, winStreak)
+    val rating: Rating get() = Rating(elo, ratedGames, winStreak, momentum)
 
     /** The rating stays provisional during the first rated games. */
     val isProvisional: Boolean get() = ratedGames < PROVISIONAL_GAMES

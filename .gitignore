@@ -16,3 +16,6 @@ captures/
 app/src/main/jniLibs/
 app/src/main/assets/nnue/
 app/src/main/assets/licenses/stockfish-COPYING.txt
+
+# Puzzle pack built by tools/build-puzzles.sh (Lichess, CC0)
+app/src/main/assets/puzzles/

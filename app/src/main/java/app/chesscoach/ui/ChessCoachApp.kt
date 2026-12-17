@@ -40,6 +40,7 @@ import app.chesscoach.ui.game.GameScreen
 import app.chesscoach.ui.journey.JourneyScreen
 import app.chesscoach.ui.play.FreeBoardScreen
 import app.chesscoach.ui.play.PlayScreen
+import app.chesscoach.ui.puzzles.PuzzleScreen
 import app.chesscoach.ui.reviews.ReviewsScreen
 import app.chesscoach.ui.theme.Arcade
 import app.chesscoach.ui.theme.ArcadeType
@@ -47,6 +48,7 @@ import app.chesscoach.ui.theme.ArcadeType
 enum class Tab(val label: String, val icon: ImageVector) {
     JOURNEY("Parcours", AppIcons.Map),
     PLAY("Jouer", AppIcons.Board),
+    TACTICS("Tactiques", AppIcons.Target),
     REVIEWS("Révisions", AppIcons.Review),
     COACH("Coach", AppIcons.Trend),
 }
@@ -95,6 +97,7 @@ fun ChessCoachApp(services: AppServices) {
                                 onPlay = { overlay = Overlay.GAME },
                                 onOpenFreeBoard = { overlay = Overlay.FREE_BOARD },
                             )
+                            Tab.TACTICS -> PuzzleScreen(services.puzzles, profiles)
                             Tab.REVIEWS -> ReviewsScreen(profile.reviews, onPlay = { tab = Tab.PLAY })
                             Tab.COACH -> CoachScreen(profile, onOpenJourney = { tab = Tab.JOURNEY })
                         }

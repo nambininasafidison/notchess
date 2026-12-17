@@ -14,17 +14,29 @@ class RatingTest {
         assertEquals(24, Elo.kFactor(30, winStreak = 0))
         assertEquals(40, Elo.kFactor(30, winStreak = 1))
         assertEquals(80, Elo.kFactor(30, winStreak = 2))
-        assertEquals(Elo.MAX_STREAK_K, Elo.kFactor(30, winStreak = 7))
+        assertEquals(160, Elo.kFactor(30, winStreak = 4))
+        assertEquals(Elo.MAX_K, Elo.kFactor(30, winStreak = 9))
         assertEquals(80, Elo.kFactor(0, winStreak = 1))
+        assertEquals(24, Elo.kFactor(30, momentum = -0.3), "a slump does not slow the rating down further")
+        assertEquals(174, Elo.kFactor(30, momentum = 0.3))
     }
 
     @Test
     fun opponentIsRaisedByTheStreak() {
-        assertEquals(1259, AdaptiveOpponent.targetElo(1184))
-        assertEquals(1359, AdaptiveOpponent.targetElo(1184, winStreak = 1))
-        assertEquals(1759, AdaptiveOpponent.targetElo(1184, winStreak = 5))
-        assertEquals(1759, AdaptiveOpponent.targetElo(1184, winStreak = 12))
-        assertEquals(1459, Rating(elo = 1184, winStreak = 2).nextOpponent)
+        assertEquals(1244, AdaptiveOpponent.targetElo(1184))
+        assertEquals(1244, AdaptiveOpponent.targetElo(1184, winStreak = 1), "one win is not a trend yet")
+        assertEquals(1344, AdaptiveOpponent.targetElo(1184, winStreak = 2))
+        assertEquals(1644, AdaptiveOpponent.targetElo(1184, winStreak = 5))
+        assertEquals(2344, AdaptiveOpponent.targetElo(1184, winStreak = 12), "no cap on the streak")
+        assertEquals(1424, AdaptiveOpponent.targetElo(1184, momentum = 0.3))
+        assertEquals(1344, Rating(elo = 1184, winStreak = 2).nextOpponent)
+    }
+
+    @Test
+    fun aSlumpSoftensThePullWithoutStoppingIt() {
+        assertEquals(1229, AdaptiveOpponent.targetElo(1184, momentum = -0.1))
+        assertEquals(1214, AdaptiveOpponent.targetElo(1184, momentum = -0.3), "never less than a notch above")
+        assertEquals(1214, AdaptiveOpponent.targetElo(1184, momentum = -0.9))
     }
 
     @Test
@@ -68,6 +80,65 @@ class RatingTest {
                 career(strength, 300, seed).indexOfFirst { it >= strength - 100 }.let { if (it < 0) 999 else it + 1 }
             }
             assertTrue(median(needed) <= maxGames, "level $strength reached in ${median(needed)} games (median)")
+        }
+    }
+
+    /** Like [career], for a player whose real strength grows by [perGame] each game. */
+    private fun fastCareer(perGame: Int, games: Int, seed: Int): List<Int> {
+        val random = Random(seed)
+        var rating = Rating()
+        return List(games) { game ->
+            val strength = minOf(2800, 800 + perGame * game)
+            val opponent = rating.nextOpponent
+            val p = Elo.expectedScore(strength, opponent)
+            val draws = 0.4 * minOf(p, 1 - p)
+            val x = random.nextDouble()
+            val score = when {
+                x < p - draws / 2 -> 1.0
+                x < p + draws / 2 -> 0.5
+                else -> 0.0
+            }
+            rating = rating.after(opponent, score)
+            strength - rating.elo
+        }
+    }
+
+    @Test
+    fun aFastImproverIsFollowedWithoutBeingHeldBack() {
+        for ((perGame, maxLag) in listOf(15 to 150, 30 to 110)) {
+            val lag = (0 until 100).map { seed -> fastCareer(perGame, 160, seed).subList(40, 120).average() }.average()
+            assertTrue(lag < maxLag, "+$perGame per game: the rating trails by $lag")
+        }
+    }
+
+    /** Average expected score against the opponents met by a player improving by [perGame]. */
+    private fun comfort(perGame: Int, games: Int, seed: Int): Pair<Double, Double> {
+        val random = Random(seed)
+        var rating = Rating()
+        val gaps = mutableListOf<Int>()
+        val odds = mutableListOf<Double>()
+        repeat(games) { game ->
+            val strength = 800 + perGame * game
+            val opponent = rating.nextOpponent
+            val p = Elo.expectedScore(strength, opponent)
+            val score = if (random.nextDouble() < p) 1.0 else 0.0
+            rating = rating.after(opponent, score)
+            if (game >= 40) {
+                gaps += opponent - strength
+                odds += p
+            }
+        }
+        return gaps.average() to odds.average()
+    }
+
+    @Test
+    fun aSlowLearnerIsPulledUpWithoutBeingForced() {
+        for (perGame in listOf(0, 1, 3)) {
+            val runs = (0 until 100).map { seed -> comfort(perGame, 160, seed) }
+            val gap = runs.map { it.first }.average()
+            val odds = runs.map { it.second }.average()
+            assertTrue(gap > 30, "+$perGame per game: the opponent stays above the player's real level ($gap)")
+            assertTrue(odds > 0.36, "+$perGame per game: games stay winnable (expected score $odds)")
         }
     }
 

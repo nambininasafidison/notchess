@@ -92,26 +92,48 @@ data class EngineSettings(
 /** A candidate move proposed by the engine, with its evaluation (from the side to move). */
 data class Candidate(val move: Move, val score: Score)
 
-/** The adaptive opponent: always a little stronger than the player, to pull them up. */
+/**
+ * The adaptive opponent: always a little stronger than the player, to pull them up at
+ * whatever their pace is. A fast learner gets a much stronger opponent as soon as the
+ * results show it; a slow one still meets someone a little above them, but never so
+ * far above that the games turn into a wall.
+ */
 object AdaptiveOpponent {
-    /** Target gap above the player's rating. */
-    const val STRETCH = 75
+    /** Usual gap above the player's rating. */
+    const val STRETCH = 60
 
-    /** What each consecutive win adds to the gap. */
-    const val STREAK_STEP = 100
+    /** Smallest gap, during a slump: the pull never stops, it only gets gentler. */
+    const val MIN_STRETCH = 30
 
-    /** Number of consecutive wins taken into account (maximum gap: +575). */
-    const val MAX_STREAK_STEPS = 5
+    /** How much a slump narrows the gap per point of negative momentum. */
+    const val SLUMP_STEP = 150
 
     /**
-     * Opponent Elo: one notch above the player, plus one more notch for each consecutive
-     * rated win, so the player climbs as fast as their play allows.
+     * What each consecutive win adds to the gap, from the second one on (a single win
+     * is not a trend yet), with no cap.
      */
-    fun targetElo(playerElo: Int, winStreak: Int = 0): Int =
-        (playerElo + STRETCH + STREAK_STEP * winStreak.coerceIn(0, MAX_STREAK_STEPS)).coerceAtLeast(200)
+    const val STREAK_STEP = 100
 
-    fun settingsFor(playerElo: Int, winStreak: Int = 0): EngineSettings =
-        EngineSettings.forElo(targetElo(playerElo, winStreak))
+    /** Gap added per point of positive momentum (a momentum of 0.3 adds 180). */
+    const val MOMENTUM_STEP = 600
+
+    /**
+     * Opponent Elo: one notch above the player; more while the player keeps winning or
+     * beating expectations, with no cap, up to Stockfish at full strength; a little less
+     * (but still above) while the player is struggling.
+     */
+    fun targetElo(playerElo: Int, winStreak: Int = 0, momentum: Double = 0.0): Int {
+        val pull = if (momentum < 0) {
+            (STRETCH + SLUMP_STEP * momentum).toInt().coerceAtLeast(MIN_STRETCH)
+        } else {
+            STRETCH + (MOMENTUM_STEP * momentum).toInt()
+        }
+        val streak = STREAK_STEP * (winStreak - 1).coerceAtLeast(0)
+        return (playerElo + pull + streak).coerceAtLeast(200)
+    }
+
+    fun settingsFor(playerElo: Int, winStreak: Int = 0, momentum: Double = 0.0): EngineSettings =
+        EngineSettings.forElo(targetElo(playerElo, winStreak, momentum))
 
     /**
      * Picks a move among the MultiPV candidates: usually the best one, sometimes a

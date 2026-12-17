@@ -22,6 +22,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.chesscoach.core.Side
+import app.chesscoach.core.Squares
+import app.chesscoach.core.puzzle.PuzzleLibrary
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,8 +33,9 @@ import java.io.File
 
 /**
  * A real game against Stockfish, played by touch: move, engine reply, coach feedback,
- * resignation, summary, then the review. Screenshots go to the app's external folder
- * (CI collects them).
+ * resignation, summary, then the review. Then puzzles from the real pack: a wrong
+ * move, the solution found, the next puzzle. Screenshots go to the app's external
+ * folder (CI collects them).
  */
 @RunWith(AndroidJUnit4::class)
 class GameFlowTest {
@@ -86,6 +90,70 @@ class GameFlowTest {
         }
     }
 
+    @Test
+    fun solvePuzzlesFromThePack() {
+        context.getSharedPreferences("chess_coach", Context.MODE_PRIVATE).edit().clear().commit()
+        val pack = context.assets.open("puzzles/puzzles.csv").bufferedReader().useLines { PuzzleLibrary.parse(it) }
+        assertTrue("the puzzle pack is in the APK", pack.size > 10_000)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            compose.onNodeWithText("Tactiques").performClick()
+            var solved = 0
+            var wrongShown = false
+            repeat(6) { attempt ->
+                if (solved == 2) return@repeat
+                val id = waitStage("SOLVING").substringAfter(':')
+                val puzzle = pack.puzzles.first { it.id == id }
+                val black = puzzle.playerSide == Side.BLACK
+                if (attempt == 0) shot("11-tactics")
+                if (puzzle.solution.any { it.promotion != null }) {
+                    // Promotions go through a piece picker: let the app play this one.
+                    while (waitStage("SOLVING", "SOLVED").startsWith("SOLVING")) press("Solution")
+                } else {
+                    val wrong = puzzle.start.legalMoves.firstOrNull {
+                        it != puzzle.solution.first() && it.promotion == null && !puzzle.start.play(it).isCheckmate
+                    }
+                    if (!wrongShown && wrong != null) {
+                        tap(Squares.name(wrong.from), black); tap(Squares.name(wrong.to), black)
+                        waitStage("WRONG")
+                        shot("12-tactics-wrong")
+                        press("Réessayer")
+                        wrongShown = true
+                    }
+                    for (i in puzzle.solution.indices step 2) {
+                        waitStage("SOLVING")
+                        val move = puzzle.solution[i]
+                        tap(Squares.name(move.from), black); tap(Squares.name(move.to), black)
+                    }
+                    waitStage("SOLVED")
+                    solved++
+                    shot("13-tactics-solved-$solved")
+                }
+                press("Puzzle suivant")
+            }
+            assertTrue("two puzzles solved by touch", solved == 2)
+        }
+    }
+
+    private fun stage(): String = runCatching {
+        compose.onNodeWithTag("puzzles").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+    }.getOrNull() ?: "?"
+
+    /** Waits for one of the puzzle stages and returns "STAGE:id". */
+    private fun waitStage(vararg expected: String, timeoutMs: Long = 20_000): String {
+        var seen = ""
+        try {
+            compose.waitUntil(timeoutMs) {
+                seen = stage()
+                expected.any { seen.startsWith("$it:") }
+            }
+        } catch (e: Throwable) {
+            shot("failure-tactics-${expected.first()}")
+            throw AssertionError("expected stage ${expected.joinToString(" or ")}, seen: $seen", e)
+        }
+        return seen
+    }
+
     /** Taps a button, scrolling it on screen first if it is in a scrolling area. */
     private fun press(text: String) {
         val button = compose.onNode(hasText(text) and hasClickAction() and !isSelectable())
@@ -121,14 +189,16 @@ class GameFlowTest {
         }
     }
 
-    /** Taps a square (White at the bottom). */
-    private fun tap(square: String) {
+    /** Taps a square (White at the bottom, unless [flipped]). */
+    private fun tap(square: String, flipped: Boolean = false) {
         val board = compose.onNodeWithContentDescription("Échiquier")
         val size = board.fetchSemanticsNode().size
         val sq = size.width / 8f
         val file = square[0] - 'a'
         val rank = square[1] - '1'
-        board.performTouchInput { click(Offset(file * sq + sq / 2, (7 - rank) * sq + sq / 2)) }
+        val col = if (flipped) 7 - file else file
+        val row = if (flipped) rank else 7 - rank
+        board.performTouchInput { click(Offset(col * sq + sq / 2, row * sq + sq / 2)) }
         compose.waitForIdle()
     }
 

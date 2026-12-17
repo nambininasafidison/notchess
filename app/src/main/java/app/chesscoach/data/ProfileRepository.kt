@@ -74,6 +74,7 @@ class ProfileRepository(
                 gamesPlayed = p.gamesPlayed + 1,
                 ratedGames = rating.ratedGames,
                 winStreak = rating.winStreak,
+                momentum = rating.momentum,
                 wins = p.wins + if (summary.playerScore == 1.0) 1 else 0,
                 draws = p.draws + if (summary.playerScore == 0.5) 1 else 0,
                 losses = p.losses + if (summary.playerScore == 0.0) 1 else 0,
@@ -99,6 +100,7 @@ class ProfileRepository(
             gamesPlayed = int(KEY_GAMES, 0),
             ratedGames = int(KEY_RATED, 0),
             winStreak = int(KEY_STREAK, 0),
+            momentum = store.get(KEY_MOMENTUM)?.toDoubleOrNull() ?: 0.0,
             wins = int(KEY_WINS, 0),
             draws = int(KEY_DRAWS, 0),
             losses = int(KEY_LOSSES, 0),
@@ -113,6 +115,7 @@ class ProfileRepository(
         store.put(KEY_GAMES, p.gamesPlayed.toString())
         store.put(KEY_RATED, p.ratedGames.toString())
         store.put(KEY_STREAK, p.winStreak.toString())
+        store.put(KEY_MOMENTUM, String.format(Locale.ROOT, "%.4f", p.momentum))
         store.put(KEY_WINS, p.wins.toString())
         store.put(KEY_DRAWS, p.draws.toString())
         store.put(KEY_LOSSES, p.losses.toString())
@@ -137,6 +140,7 @@ class ProfileRepository(
         private const val KEY_GAMES = "games"
         private const val KEY_RATED = "rated_games"
         private const val KEY_STREAK = "win_streak"
+        private const val KEY_MOMENTUM = "momentum"
         private const val KEY_WINS = "wins"
         private const val KEY_DRAWS = "draws"
         private const val KEY_LOSSES = "losses"

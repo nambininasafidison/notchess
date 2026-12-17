@@ -20,6 +20,8 @@ env:
     app/src/main/assets/nnue
     app/src/main/assets/licenses/stockfish-COPYING.txt
     build/stockfish-host
+  # What tools/build-puzzles.sh produces from the Lichess puzzle database (CC0).
+  PUZZLE_PATHS: app/src/main/assets/puzzles
 
 jobs:
   build:
@@ -56,20 +58,40 @@ jobs:
           path: ${{ env.STOCKFISH_PATHS }}
           key: stockfish-${{ hashFiles('tools/build-stockfish.sh') }}
 
-      - name: Chess engine and coach tests (with the real Stockfish)
+      - name: Restore the puzzle pack from cache
+        id: puzzles
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.PUZZLE_PATHS }}
+          key: puzzles-${{ hashFiles('tools/build-puzzles.sh', 'tools/build_puzzles.py') }}
+
+      - name: Build the puzzle pack (Lichess, CC0)
+        if: steps.puzzles.outputs.cache-hit != 'true'
+        run: tools/build-puzzles.sh
+
+      - name: Save the puzzle pack to cache
+        if: steps.puzzles.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.PUZZLE_PATHS }}
+          key: puzzles-${{ hashFiles('tools/build-puzzles.sh', 'tools/build_puzzles.py') }}
+
+      - name: Chess engine, coach and puzzle tests (real Stockfish, real pack)
         env:
           REQUIRE_STOCKFISH: "1"
+          REQUIRE_PUZZLES: "1"
         run: ./gradlew :core:test
 
       - name: Build the APK
         run: ./gradlew :app:assembleDebug
 
-      - name: Check that Stockfish is in the APK
+      - name: Check that Stockfish and the puzzles are in the APK
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -l "$apk" > contents.txt
           for f in lib/arm64-v8a/libstockfish.so lib/armeabi-v7a/libstockfish.so lib/x86_64/libstockfish.so \
-                   assets/nnue/nn-1a298aa575a0.nnue assets/licenses/stockfish-COPYING.txt; do
+                   assets/nnue/nn-1a298aa575a0.nnue assets/licenses/stockfish-COPYING.txt \
+                   assets/puzzles/puzzles.csv assets/puzzles/SOURCE.txt; do
             grep -q " $f\$" contents.txt || { echo "Missing from the APK: $f"; exit 1; }
           done
           ls -lh "$apk"
@@ -118,6 +140,13 @@ jobs:
         with:
           path: ${{ env.STOCKFISH_PATHS }}
           key: stockfish-${{ hashFiles('tools/build-stockfish.sh') }}
+          fail-on-cache-miss: true
+
+      - name: Restore the puzzle pack from cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.PUZZLE_PATHS }}
+          key: puzzles-${{ hashFiles('tools/build-puzzles.sh', 'tools/build_puzzles.py') }}
           fail-on-cache-miss: true
 
       - name: Enable KVM
