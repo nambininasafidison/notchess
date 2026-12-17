@@ -4,6 +4,12 @@ import app.chesscoach.core.EndReason
 import app.chesscoach.core.Move
 import app.chesscoach.core.Side
 import app.chesscoach.core.coach.Emphasis
+import app.chesscoach.core.coach.Score
+import app.chesscoach.core.engine.ChessEngine
+import app.chesscoach.core.engine.PvLine
+import app.chesscoach.core.engine.SearchRequest
+import app.chesscoach.core.engine.SearchResult
+import app.chesscoach.core.engine.StopSignal
 import app.chesscoach.core.coach.MoveQuality
 import app.chesscoach.core.engine.EngineException
 import app.chesscoach.core.engine.EngineFactory
@@ -44,6 +50,73 @@ class GameSessionTest {
         engine: MaterialChessEngine = MaterialChessEngine(),
         restore: SessionSnapshot? = null,
     ) = GameSession(EngineFactory { engine }, config, this, recorder, Random(1), restore = restore)
+
+    /**
+     * Moteur à deux avis : le moteur matériel en recherche rapide, et, aux profondeurs
+     * de contre-vérification, un avis profond sur la position après le coup ([deepAfter],
+     * du point de vue des Noirs) quand il est donné.
+     */
+    private class SecondOpinion(private val deepAfter: Score?) : ChessEngine {
+        private val inner = MaterialChessEngine()
+        val depths = mutableListOf<Int?>()
+        override val name = "Deux avis"
+        override suspend fun search(request: SearchRequest, stop: StopSignal?): SearchResult {
+            depths += request.limits.depth
+            val quick = inner.search(request, stop)
+            val deep = (request.limits.depth ?: 0) >= SessionTiming().verifyDepth
+            val blackToMove = request.moves.size % 2 == 1
+            if (!deep) return quick
+            return if (deepAfter != null && blackToMove) {
+                SearchResult(quick.bestMove, listOf(PvLine(1, 22, deepAfter, listOfNotNull(quick.bestMove))))
+            } else {
+                SearchResult(quick.bestMove, quick.lines.map { it.copy(depth = 22) })
+            }
+        }
+        override suspend fun newGame() {}
+        override fun close() {}
+    }
+
+    @Test
+    fun uneGaffeEstRecompteeEnProfondeurAvantDEtreAnnoncee() = runTest {
+        val engine = SecondOpinion(deepAfter = null)
+        val recorder = Recorder()
+        val s = GameSession(EngineFactory { engine }, GameConfig(Side.WHITE, 1500, startFen = queenTrap), this, recorder, Random(1))
+        s.start()
+        advanceUntilIdle()
+        s.play(Move.fromUci("d1d5"))
+        advanceUntilIdle()
+        assertEquals(MoveQuality.BLUNDER, s.state.value.feedback?.quality)
+        assertEquals(Phase.FEEDBACK, s.state.value.phase)
+        // L'analyse faite pendant la réflexion est déjà assez profonde ; la position après est recomptée.
+        assertEquals(listOf<Int?>(30, 16, SessionTiming().verifyDepth), engine.depths.toList())
+        assertEquals(1, recorder.reviews.size)
+    }
+
+    @Test
+    fun uneFausseAlerteNEstPasAnnoncee() = runTest {
+        // L'analyse rapide voit la dame perdue, l'analyse profonde dit que les Blancs gardent +7.
+        val engine = SecondOpinion(deepAfter = Score.Centipawns(-700))
+        val recorder = Recorder()
+        val s = GameSession(EngineFactory { engine }, GameConfig(Side.WHITE, 1500, startFen = queenTrap), this, recorder, Random(1))
+        s.start()
+        advanceUntilIdle()
+        s.play(Move.fromUci("d1d5"))
+        advanceUntilIdle()
+        val quality = s.state.value.judged[0]?.quality
+        assertTrue(quality != null && !quality.isError, "pas d'erreur après contre-vérification : $quality")
+        assertTrue(recorder.reviews.isEmpty(), "pas de révision pour une fausse alerte")
+    }
+
+    @Test
+    fun unBonCoupNeDemandePasDeContreVerification() = runTest {
+        val engine = SecondOpinion(deepAfter = null)
+        val s = GameSession(EngineFactory { engine }, GameConfig(Side.WHITE, 1500, startFen = queenTrap), this, Recorder(), Random(1))
+        s.start()
+        advanceUntilIdle()
+        s.play(Move.fromUci("e1e2"))
+        advanceUntilIdle()
+        assertTrue(engine.depths.none { it == SessionTiming().verifyDepth }, "pas de recherche profonde inutile : ${engine.depths}")
+    }
 
     @Test
     fun blunderPausesTheGameAndCanBeReplayed() = runTest {

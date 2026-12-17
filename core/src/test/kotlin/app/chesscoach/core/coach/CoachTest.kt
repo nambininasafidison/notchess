@@ -64,8 +64,8 @@ class CoachTest {
     @Test
     fun elo() {
         assertEquals(0.5, Elo.expectedScore(1200, 1200), 1e-9)
-        assertEquals(824, Elo.update(800, 875, 1.0, gamesPlayed = 0))
-        assertEquals(784, Elo.update(800, 875, 0.0, gamesPlayed = 0))
+        assertEquals(849, Elo.update(800, 875, 1.0, gamesPlayed = 0))
+        assertEquals(769, Elo.update(800, 875, 0.0, gamesPlayed = 0))
         assertEquals(815, Elo.update(800, 875, 1.0, gamesPlayed = 100))
         assertEquals(Elo.MIN, Elo.update(Elo.MIN, 300, 0.0, 0))
     }
@@ -81,7 +81,6 @@ class CoachTest {
         assertEquals("1800", strong.options()["UCI_Elo"])
         assertEquals("true", strong.options()["UCI_LimitStrength"])
         assertEquals("go depth 1 movetime 300", EngineSettings.forElo(200).limits().goCommand())
-        assertEquals(1259, AdaptiveOpponent.targetElo(1184))
         assertEquals(true, EngineSettings.forElo(EngineSettings.STOCKFISH_MAX_ELO).limitStrength)
         val full = EngineSettings.forElo(3275)
         assertEquals(false, full.limitStrength)

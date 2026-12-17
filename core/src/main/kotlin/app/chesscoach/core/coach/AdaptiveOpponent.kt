@@ -97,9 +97,21 @@ object AdaptiveOpponent {
     /** Écart visé au-dessus du classement du joueur. */
     const val STRETCH = 75
 
-    fun targetElo(playerElo: Int): Int = (playerElo + STRETCH).coerceAtLeast(200)
+    /** Ce que chaque victoire d'affilée ajoute à l'écart. */
+    const val STREAK_STEP = 100
 
-    fun settingsFor(playerElo: Int): EngineSettings = EngineSettings.forElo(targetElo(playerElo))
+    /** Nombre de victoires d'affilée prises en compte (écart maximal : +575). */
+    const val MAX_STREAK_STEPS = 5
+
+    /**
+     * Elo de l'adversaire : un cran au-dessus du joueur, et un cran de plus à chaque
+     * victoire classée d'affilée, pour que le joueur grimpe aussi vite que son jeu.
+     */
+    fun targetElo(playerElo: Int, winStreak: Int = 0): Int =
+        (playerElo + STRETCH + STREAK_STEP * winStreak.coerceIn(0, MAX_STREAK_STEPS)).coerceAtLeast(200)
+
+    fun settingsFor(playerElo: Int, winStreak: Int = 0): EngineSettings =
+        EngineSettings.forElo(targetElo(playerElo, winStreak))
 
     /**
      * Choisit un coup parmi les candidats MultiPV : le meilleur le plus souvent, un

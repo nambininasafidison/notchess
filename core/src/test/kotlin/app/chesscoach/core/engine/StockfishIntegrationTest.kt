@@ -107,7 +107,7 @@ class StockfishIntegrationTest {
             GameConfig(Side.WHITE, opponentElo = 1000),
             scope,
             random = Random(3),
-            timing = SessionTiming(preDepth = 10, preTimeMs = 400, minDepth = 8, afterDepth = 10, afterTimeMs = 300, minReplyMs = 0),
+            timing = SessionTiming(preDepth = 10, preTimeMs = 400, minDepth = 8, afterDepth = 10, afterTimeMs = 300, verifyDepth = 12, verifyTimeMs = 600, minReplyMs = 0),
         )
         try {
             withContext(single) { session.start() }

@@ -27,6 +27,15 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   gaffe ??), le meilleur coup (flèche verte) et la menace adverse (flèche orange). Sur une imprécision, une erreur ou une gaffe,
   il s'arrête : « Rejouer le coup » ou « Continuer ». Indice en deux temps (la
   pièce, puis le coup), annuler, tourner l'échiquier, abandonner.
+- **Précision du coach** : Stockfish à pleine force analyse la position pendant
+  que tu réfléchis (jusqu'à 30 s, aussi profond que possible). Avant d'annoncer
+  une erreur ou un coup brillant, il recompte plus profond (profondeur 22) :
+  pas de fausse alerte sur une analyse trop rapide.
+- **Stratégie invisible du coach** : rien ne s'affiche, mais chaque victoire
+  classée d'affilée relève l'adversaire suivant (+100 par victoire, jusqu'à
+  +575) et fait monter l'Elo plus vite. Si tu es plus fort que ton classement,
+  tu le rattrapes en quelques dizaines de parties au lieu de centaines ; une
+  défaite remet l'écart à +75.
 - Une partie est **classée** seulement si tu n'as pris aucune aide : elle seule
   fait bouger ton Elo. Tes erreurs vont dans **Révisions**. La partie en cours
   est sauvegardée et se reprend après fermeture de l'app.
