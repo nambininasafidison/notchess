@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,14 +36,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.notchess.core.LocalizedText
+import app.notchess.core.coach.TaskKind
+import app.notchess.core.course.Curriculum
+import app.notchess.core.course.Stage
+import app.notchess.core.course.StageKind
 import app.notchess.data.AppServices
 import app.notchess.ui.board.LocalBoardCoordinates
 import app.notchess.ui.coach.CoachScreen
 import app.notchess.ui.components.AppIcons
+import app.notchess.ui.game.BossChallenge
 import app.notchess.ui.game.GameScreen
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.journey.JourneyScreen
+import app.notchess.ui.lesson.DrillScreen
+import app.notchess.ui.lesson.LessonScreen
 import app.notchess.ui.onboarding.OnboardingScreen
 import app.notchess.ui.play.FreeBoardScreen
 import app.notchess.ui.play.PlayScreen
@@ -62,7 +70,15 @@ enum class Tab(val label: LocalizedText, val icon: ImageVector) {
 }
 
 /** Full-screen view shown on top of the tabs. */
-enum class Overlay { NONE, FREE_BOARD, GAME, SETTINGS, ABOUT }
+enum class Overlay {
+    NONE, FREE_BOARD, GAME, SETTINGS, ABOUT,
+
+    /** A journey stage: a lesson, a practice set or a review. */
+    STAGE,
+
+    /** A world's boss game. */
+    BOSS,
+}
 
 /** App root: four tabs, with the free board or the game full screen on top. */
 @Composable
@@ -91,8 +107,26 @@ fun NotchessApp(services: AppServices) {
 private fun AppContent(services: AppServices) {
     var tab by rememberSaveable { mutableStateOf(Tab.JOURNEY) }
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    // The stage being played, and whether its boss was challenged before its world opened
+    // (fixed at launch: winning changes the progress, not the challenge).
+    var stageId by rememberSaveable { mutableStateOf<String?>(null) }
+    var bossEarly by rememberSaveable { mutableStateOf(false) }
     val profiles = services.profiles
     val profile = profiles.profile
+
+    LaunchedEffect(profile, services.puzzles.solvedToday, services.puzzles.rating) {
+        services.activity.sync(profile, services.puzzles.solvedToday, services.puzzles.rating)
+    }
+
+    fun startStage(stage: Stage) {
+        stageId = stage.id
+        if (stage.kind == StageKind.BOSS) {
+            bossEarly = !profile.progress.isOpen(Curriculum.worldOf(stage))
+            overlay = Overlay.BOSS
+        } else {
+            overlay = Overlay.STAGE
+        }
+    }
 
     PlatformBackHandler(enabled = overlay != Overlay.NONE) {
         overlay = if (overlay == Overlay.ABOUT) Overlay.SETTINGS else Overlay.NONE
@@ -125,10 +159,44 @@ private fun AppContent(services: AppServices) {
                     onOpenAbout = { overlay = Overlay.ABOUT },
                 )
                 Overlay.ABOUT -> AboutScreen(services.version, onBack = { overlay = Overlay.SETTINGS })
+                Overlay.STAGE -> {
+                    val stage = stageId?.let(Curriculum::stage)
+                    when {
+                        stage == null -> LaunchedEffect(Unit) { overlay = Overlay.NONE }
+                        stage.kind == StageKind.LESSON || services.lessons(stage.id) != null ->
+                            LessonScreen(services, stage, onClose = { overlay = Overlay.NONE })
+                        else -> DrillScreen(services, stage, onClose = { overlay = Overlay.NONE })
+                    }
+                }
+                Overlay.BOSS -> {
+                    val stage = stageId?.let(Curriculum::stage)
+                    if (stage == null) {
+                        LaunchedEffect(Unit) { overlay = Overlay.NONE }
+                    } else {
+                        val world = Curriculum.worldOf(stage)
+                        GameScreen(
+                            services,
+                            onBack = { overlay = Overlay.NONE },
+                            boss = BossChallenge(stage.id, world.number, world.bossElo, early = bossEarly),
+                        )
+                    }
+                }
                 Overlay.NONE -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
-                            Tab.JOURNEY -> JourneyScreen(profile)
+                            Tab.JOURNEY -> JourneyScreen(
+                                profile = profile,
+                                plan = services.activity.plan(),
+                                onStartStage = ::startStage,
+                                onTask = { kind ->
+                                    when (kind) {
+                                        TaskKind.STAGE -> profile.progress.currentStage?.let(::startStage)
+                                        TaskKind.REVIEWS -> tab = Tab.REVIEWS
+                                        TaskKind.PUZZLES -> tab = Tab.TACTICS
+                                        TaskKind.GAME -> tab = Tab.PLAY
+                                    }
+                                },
+                            )
                             Tab.PLAY -> PlayScreen(
                                 profile = profile,
                                 savedGame = profiles.savedGame,

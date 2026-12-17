@@ -204,26 +204,73 @@ object Curriculum {
 }
 
 /** State of a stage for the player. */
-enum class StageState { DONE, CURRENT, LOCKED }
+enum class StageState {
+    DONE,
+
+    /** Open: it can be played now (the coach's pick is [CourseProgress.currentStage]). */
+    CURRENT,
+    LOCKED,
+}
 
 /**
- * Progress through the journey. Stages unlock in order;
- * no time or count limit: the player goes at their own pace.
+ * Progress through the journey: the ids of the stages done. Within a world, stages
+ * unlock in order; no time or count limit: the player goes at their own pace.
+ *
+ * A world opens when the previous one is finished, or early when its boss is beaten:
+ * from the last open world, the player may challenge the next world's boss ("skip
+ * ahead"). The boss then counts as done, the world's stages open in order, and the
+ * world after it opens once all of them are done. Only stage ids are stored, so a
+ * progress saved before skipping existed (always a prefix of the journey) reads the same.
  */
 data class CourseProgress(val completed: Set<String> = emptySet()) {
-    /** First unfinished stage, or null if the whole journey is done. */
-    val currentStage: Stage? get() = Curriculum.allStages.firstOrNull { it.id !in completed }
+    /**
+     * The coach's next stage: the first stage not done in the furthest open world
+     * (after a skip, the journey goes on from there), or, at the very end, one left
+     * behind in an earlier world; null when the whole journey is done.
+     */
+    val currentStage: Stage?
+        get() {
+            for (world in Curriculum.worlds.asReversed()) {
+                if (!isOpen(world)) continue
+                world.stages.firstOrNull { it.id !in completed }?.let { return it }
+            }
+            return null
+        }
 
     val currentWorld: World
         get() = currentStage?.let { Curriculum.worldOf(it) } ?: Curriculum.worlds.last()
 
-    fun stateOf(stage: Stage): StageState = when {
-        stage.id in completed -> StageState.DONE
-        stage == currentStage -> StageState.CURRENT
-        else -> StageState.LOCKED
+    /** A world can be played: the first one, one after a finished world, or one whose boss was beaten. */
+    fun isOpen(world: World): Boolean {
+        if (world.number == 1) return true
+        if (world.stages.any { it.id in completed }) return true
+        val previous = Curriculum.worlds.firstOrNull { it.number == world.number - 1 } ?: return true
+        return previous.stages.all { it.id in completed }
     }
+
+    /** The player may challenge this world's boss before the world opens: it comes right after an open world. */
+    fun canChallengeEarly(world: World): Boolean {
+        if (isOpen(world)) return false
+        val previous = Curriculum.worlds.firstOrNull { it.number == world.number - 1 } ?: return false
+        return isOpen(previous)
+    }
+
+    fun stateOf(stage: Stage): StageState {
+        if (stage.id in completed) return StageState.DONE
+        val world = Curriculum.worldOf(stage)
+        if (!isOpen(world)) return StageState.LOCKED
+        val before = world.stages.takeWhile { it != stage }
+        return if (before.all { it.id in completed }) StageState.CURRENT else StageState.LOCKED
+    }
+
+    /** The stage can be started now: open, done (to replay it), or a boss to challenge early. */
+    fun canStart(stage: Stage): Boolean = stateOf(stage) != StageState.LOCKED ||
+        (stage.kind == StageKind.BOSS && canChallengeEarly(Curriculum.worldOf(stage)))
 
     fun completedIn(world: World): Int = world.stages.count { it.id in completed }
 
     fun complete(stage: Stage): CourseProgress = copy(completed = completed + stage.id)
 }
+
+/** The world's final game. */
+val World.boss: Stage get() = stages.last()
