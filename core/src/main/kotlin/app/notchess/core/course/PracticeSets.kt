@@ -4,6 +4,7 @@ import app.notchess.core.puzzle.Puzzle
 import app.notchess.core.puzzle.PuzzleLibrary
 import app.notchess.core.puzzle.PuzzleThemes
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
@@ -47,12 +48,19 @@ data class PracticeSet(
 object PracticeSets {
     /**
      * Ratings that fit each world (Lichess puzzle ratings): easy in world 1, the hardest
-     * puzzles of the pack in world 20.
+     * puzzles of the pack in world 20, on the journey's curve ([Curriculum.climb]).
      */
     fun band(world: Int): IntRange {
-        val low = 500 + 130 * (world - 1)
-        return low..minOf(MAX_PUZZLE, low + 600)
+        val low = (FIRST_BAND + (LAST_BAND - FIRST_BAND) * Curriculum.climb(world)).roundToInt()
+        return low..minOf(MAX_PUZZLE, low + BAND_WIDTH)
     }
+
+    /** The lowest rating of world 1's band, and of the last world's. */
+    private const val FIRST_BAND = 500
+    private const val LAST_BAND = 2970
+
+    /** The spread of ratings in a band. */
+    private const val BAND_WIDTH = 600
 
     /** The hardest puzzles the pack keeps. */
     const val MAX_PUZZLE = 3100

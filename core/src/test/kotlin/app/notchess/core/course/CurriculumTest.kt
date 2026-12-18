@@ -40,7 +40,23 @@ class CurriculumTest {
         }
         assertEquals(EngineLadder.strongest.elo, Curriculum.worlds.last().bossElo, "the last boss is Stockfish at its best")
         assertTrue(Curriculum.worlds.first().bossElo < 800, "the first boss is for beginners")
-        assertTrue(Curriculum.worlds[9].bossElo in 1800..2100, "world 10 ends around club level")
+        assertTrue(Curriculum.worlds[9].bossElo in 2100..2300, "world 10 ends around expert level")
+    }
+
+    @Test
+    fun theJourneyClimbsFastestAtTheStart() {
+        val climb = (1..Curriculum.WORLDS).map { Curriculum.climb(it) }
+        assertEquals(0.0, climb.first())
+        assertEquals(1.0, climb.last(), 1e-9)
+        val steps = climb.zipWithNext { a, b -> b - a }
+        assertTrue(steps.zipWithNext().all { (a, b) -> b < a }, "each step a little smaller than the one before: $steps")
+        assertEquals(0.45, steps.last() / steps.first(), 1e-9)
+        // The worlds of the first release stand about where their lessons were written for.
+        val firstRelease = listOf(400, 600, 900, 1100, 1300, 1500, 1700, 1900, 2100, 2400)
+        for ((i, elo) in firstRelease.withIndex().drop(2)) {
+            val boss = Curriculum.worlds[i].bossElo
+            assertTrue(kotlin.math.abs(boss - elo) <= 250, "world ${i + 1}: $boss, written for $elo")
+        }
     }
 
     @Test

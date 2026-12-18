@@ -3,6 +3,7 @@ package app.notchess.core.course
 import app.notchess.core.Language
 import app.notchess.core.LocalizedText
 import app.notchess.core.coach.EngineLadder
+import kotlin.math.roundToInt
 
 /** Kind of a journey stage. */
 enum class StageKind {
@@ -64,14 +65,31 @@ data class World(
  * its first release take the next free numbers, wherever they stand in the world.
  */
 object Curriculum {
-    /** The strength each world's boss is set at, before it is matched to a measured level. */
-    private fun bossTarget(world: Int): Int = when {
-        world <= 10 -> 450 + 150 * world
-        world < WORLDS -> 1950 + (EngineLadder.strongest.elo - 1950) * (world - 10) / (WORLDS - 10)
-        else -> EngineLadder.strongest.elo
+    const val WORLDS = 20
+
+    /**
+     * How far along the journey [world] stands: 0 in world 1, 1 in the last world. One
+     * curve for the whole journey: each world climbs a step, and the steps shrink
+     * steadily, the last one [LAST_STEP] times the first, because a player climbs fastest
+     * at the start. The bosses and the puzzle bands follow it.
+     */
+    fun climb(world: Int): Double {
+        val n = WORLDS - 1
+        val k = (world - 1).coerceIn(0, n)
+        val shrink = (1 - LAST_STEP) / (n - 1)
+        fun distance(steps: Int) = steps - shrink * steps * (steps - 1) / 2
+        return distance(k) / distance(n)
     }
 
-    const val WORLDS = 20
+    /** The last step of the journey, against the first. */
+    private const val LAST_STEP = 0.45
+
+    /** The first boss's strength, before it is matched to a measured level. */
+    private const val FIRST_BOSS = 600
+
+    /** The strength each world's boss is set at, before it is matched to a measured level. */
+    private fun bossTarget(world: Int): Int =
+        (FIRST_BOSS + (EngineLadder.strongest.elo - FIRST_BOSS) * climb(world)).roundToInt()
 
     /** A world's game stage: this much below its boss. */
     private const val GAME_BELOW_BOSS = 150

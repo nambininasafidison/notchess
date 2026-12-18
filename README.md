@@ -26,9 +26,12 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   - **boss** à la fin de chaque monde : un match contre Stockfish, **2 victoires
     sur 3** en alternant les couleurs. Tu vas vite ? Défie le boss suivant en
     avance et le monde s'ouvre tout de suite.
-  - Les bosses montent d'un niveau mesuré à l'autre, du débutant au monde 1
-    jusqu'à **Stockfish à pleine puissance** au monde 20 : finir le parcours,
-    c'est battre le moteur en match.
+  - Les 20 mondes suivent une seule courbe : des marches d'environ 200 points
+    au début, où l'on progresse vite, puis de plus en plus petites (environ 100
+    vers le sommet). Les bosses, des niveaux mesurés, vont du débutant (640 au
+    monde 1) jusqu'à **Stockfish à pleine puissance** au monde 20 : finir le
+    parcours, c'est battre le moteur en match. Les séries de puzzles suivent la
+    même courbe.
 - **Histoire** : les 19 champions du monde, de Steinitz à Sindarov, dans
   l'ordre. Pour chacun, une de ses parties rejouée sur l'échiquier : tu trouves
   les coups décisifs, et une phrase dit ce qu'il a apporté aux échecs.
