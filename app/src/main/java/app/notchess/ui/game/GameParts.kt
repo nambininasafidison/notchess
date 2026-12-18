@@ -95,7 +95,7 @@ internal fun EndPanel(
         0.0 -> tr("Defeat", "Défaite") to Arcade.RedLight
         else -> tr("Draw", "Nulle") to Arcade.CobaltLight
     }
-    Panel(Modifier.testTag("summary"), accent = color) {
+    Panel(Modifier.testTag("summary")) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = ArcadeType.Headline, color = color)
             Text(reasonText(summary, language), style = ArcadeType.BodySmall, color = Arcade.Muted)
@@ -233,7 +233,7 @@ private fun ButtonPair(
 /** Confirmation before resigning. */
 @Composable
 internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
-    Panel(accent = Arcade.Red) {
+    Panel {
         Text(tr("Resign the game?", "Abandonner la partie ?"), style = ArcadeType.TitleSmall, color = Arcade.Text)
         Text(tr("It will count as a loss.", "Elle comptera comme une défaite."), style = ArcadeType.BodySmall, color = Arcade.Muted)
         ButtonPair(
@@ -252,7 +252,7 @@ internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
 /** The engine stopped responding: offer to restart it. */
 @Composable
 internal fun EngineErrorPanel(onRetry: () -> Unit) {
-    Panel(accent = Arcade.Orange) {
+    Panel {
         Text(tr("Stockfish isn't responding", "Stockfish ne répond pas"), style = ArcadeType.TitleSmall, color = Arcade.Text)
         Text(
             tr("Restart it to go on with the game.", "Relance-le pour continuer la partie."),

@@ -1,13 +1,13 @@
 package app.notchess.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,11 +30,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.notchess.core.LocalizedText
 import app.notchess.core.coach.TaskKind
@@ -58,12 +61,13 @@ import app.notchess.ui.online.OnlineScreen
 import app.notchess.ui.play.FreeBoardScreen
 import app.notchess.ui.play.PlayScreen
 import app.notchess.ui.puzzles.PuzzleScreen
+import app.notchess.ui.puzzles.TacticsHome
 import app.notchess.ui.report.GameReportScreen
+import app.notchess.ui.reviews.ReviewDrillScreen
 import app.notchess.ui.reviews.ReviewsScreen
 import app.notchess.ui.settings.AboutScreen
 import app.notchess.ui.settings.SettingsScreen
 import app.notchess.ui.theme.Arcade
-import app.notchess.ui.theme.ArcadeType
 
 enum class Tab(val label: LocalizedText, val icon: ImageVector) {
     JOURNEY(LocalizedText("Journey", "Parcours"), AppIcons.Map),
@@ -91,6 +95,12 @@ enum class Overlay {
 
     /** A game against a human on Lichess. */
     ONLINE,
+
+    /** Puzzles one after the other, from the Tactics tab. */
+    PUZZLES,
+
+    /** The due reviews, from the Reviews tab. */
+    REVIEW_DRILL,
 }
 
 /** App root: four tabs, with the free board or the game full screen on top. */
@@ -235,6 +245,8 @@ private fun AppContent(services: AppServices) {
                         overlay = Overlay.NONE
                     },
                 )
+                Overlay.PUZZLES -> PuzzleScreen(services.puzzles, profiles, services.sounds, onBack = { overlay = Overlay.NONE })
+                Overlay.REVIEW_DRILL -> ReviewDrillScreen(profiles, services.sounds, onClose = { overlay = Overlay.NONE })
                 Overlay.NONE -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
@@ -246,7 +258,7 @@ private fun AppContent(services: AppServices) {
                                     when (kind) {
                                         TaskKind.STAGE -> profile.progress.currentStage?.let(::startStage)
                                         TaskKind.REVIEWS -> tab = Tab.REVIEWS
-                                        TaskKind.PUZZLES -> tab = Tab.TACTICS
+                                        TaskKind.PUZZLES -> overlay = Overlay.PUZZLES
                                         TaskKind.GAME -> tab = Tab.PLAY
                                     }
                                 },
@@ -259,8 +271,13 @@ private fun AppContent(services: AppServices) {
                                 onOpenFreeBoard = { overlay = Overlay.FREE_BOARD },
                                 onPlayOnline = { overlay = Overlay.ONLINE },
                             )
-                            Tab.TACTICS -> PuzzleScreen(services.puzzles, profiles, services.sounds)
-                            Tab.REVIEWS -> ReviewsScreen(profiles, services.sounds, onPlay = { tab = Tab.PLAY })
+                            Tab.TACTICS -> TacticsHome(services.puzzles, profiles, services.sounds, onStart = { overlay = Overlay.PUZZLES })
+                            Tab.REVIEWS -> ReviewsScreen(
+                                profiles,
+                                services.sounds,
+                                onPlay = { tab = Tab.PLAY },
+                                onOpenDrill = { overlay = Overlay.REVIEW_DRILL },
+                            )
                             Tab.COACH -> CoachScreen(
                                 profile,
                                 onOpenJourney = { tab = Tab.JOURNEY },
@@ -281,39 +298,39 @@ private fun AppContent(services: AppServices) {
     }
 }
 
+/**
+ * The tabs along the bottom: icons alone, grouped in the middle, right on the screen; the
+ * current one on a soft rounded pill. Each tab still says its name to screen readers.
+ */
 @Composable
 private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
-            .background(Arcade.NavBackground)
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .height(64.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        HorizontalDivider(thickness = 1.dp, color = Arcade.NavLine)
-        Row(Modifier.fillMaxWidth().height(72.dp)) {
-            for (tab in Tab.entries) {
-                val active = tab == selected
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .semantics { this.selected = active }
-                        .clickable(role = Role.Tab) { onSelect(tab) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                ) {
-                    Icon(
-                        tab.icon,
-                        contentDescription = null,
-                        tint = if (active) Arcade.Coral else Arcade.Inactive,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Text(
-                        tab.label.localized(),
-                        style = ArcadeType.Label.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium),
-                        color = if (active) Arcade.Text else Arcade.Inactive,
-                    )
-                }
+        for (tab in Tab.entries) {
+            val active = tab == selected
+            val label = tab.label.localized()
+            val pill by animateColorAsState(if (active) Arcade.Surface2 else Color.Transparent, label = "tab")
+            Box(
+                Modifier
+                    .size(width = 60.dp, height = 42.dp)
+                    .clip(CircleShape)
+                    .background(pill)
+                    .selectable(selected = active, role = Role.Tab) { onSelect(tab) }
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    tab.icon,
+                    contentDescription = null,
+                    tint = if (active) Arcade.Text else Arcade.Inactive,
+                    modifier = Modifier.size(24.dp),
+                )
             }
         }
     }

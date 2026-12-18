@@ -16,6 +16,7 @@ import app.notchess.core.puzzle.PuzzleSession
 import app.notchess.data.EloChange
 import app.notchess.data.ProfileRepository
 import app.notchess.data.PuzzleRepository
+import app.notchess.data.PuzzleRun
 import app.notchess.data.SoundPlayer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,9 +41,15 @@ enum class PuzzleStage {
 
     /** Puzzle over. */
     SOLVED,
+
+    /** The run is over (survival, rush): its score is shown. */
+    OVER,
 }
 
-/** A tactics session: one puzzle after the other, a notch above the player's level. */
+/**
+ * A tactics session: rated puzzles one after the other, a notch above the player's level, or
+ * a [PuzzleRun] whose puzzles start easy and get harder.
+ */
 class PuzzleViewModel(
     private val puzzles: PuzzleRepository,
     private val profiles: ProfileRepository,
@@ -85,6 +92,34 @@ class PuzzleViewModel(
     var theme by mutableStateOf<String?>(null)
         private set
 
+    /** The run being played, null for rated puzzles. */
+    var run by mutableStateOf<PuzzleRun?>(null)
+        private set
+
+    /** Puzzles solved in this run. */
+    var runScore by mutableStateOf(0)
+        private set
+
+    /** Survival: puzzles that can still be skipped in this run. */
+    var skipsLeft by mutableStateOf(0)
+        private set
+
+    /** Against the clock: the time left, in milliseconds. */
+    var timeLeftMs by mutableStateOf(0L)
+        private set
+
+    /** The run just ended on a new best score. */
+    var newBest by mutableStateOf(false)
+        private set
+
+    /** The move to find when a survival run ended. */
+    var missedMove by mutableStateOf<Move?>(null)
+        private set
+
+    private var runLength = 0
+    private val runPuzzles = HashSet<String>()
+    private var clock: Job? = null
+
     private var session: PuzzleSession? = null
     private var recorded = false
 
@@ -97,6 +132,31 @@ class PuzzleViewModel(
         next()
     }
 
+    /** Starts [newRun] from its first, easy puzzle; null goes back to rated puzzles. */
+    fun start(newRun: PuzzleRun?) {
+        clock?.cancel()
+        clock = null
+        val wasRun = run != null
+        run = newRun
+        missedMove = null
+        newBest = false
+        if (newRun == null) {
+            if (wasRun || puzzle == null) next()
+            return
+        }
+        runScore = 0
+        runLength = 0
+        runPuzzles.clear()
+        skipsLeft = if (newRun == PuzzleRun.SURVIVAL) SURVIVAL_SKIPS else 0
+        timeLeftMs = if (newRun == PuzzleRun.RUSH) RUSH_MS else 0L
+        next()
+    }
+
+    /** Leaves the run being played, if any, for rated puzzles. */
+    fun leaveRun() {
+        if (run != null) start(null)
+    }
+
     fun selectTheme(newTheme: String?) {
         if (newTheme == theme) return
         theme = newTheme
@@ -106,15 +166,55 @@ class PuzzleViewModel(
     fun next() {
         puzzle?.let { puzzles.markSeen(it, solved = stage == PuzzleStage.SOLVED) }
         job?.cancel()
+        val current = run
         job = viewModelScope.launch {
             stage = PuzzleStage.LOADING
-            val picked = puzzles.next(theme)
+            val picked = if (current == null) puzzles.next(theme) else puzzles.nextAt(runTarget(current), runPuzzles)
             if (picked == null) {
                 stage = PuzzleStage.UNAVAILABLE
                 return@launch
             }
+            if (current != null) {
+                runPuzzles += picked.id
+                runLength++
+            }
             open(picked)
+            // The clock starts with the first puzzle on the board.
+            if (current == PuzzleRun.RUSH && clock == null) startClock()
         }
+    }
+
+    /** How hard the next puzzle of [run] is: easy at first, then a little harder each time. */
+    private fun runTarget(run: PuzzleRun): Int = when (run) {
+        PuzzleRun.SURVIVAL -> SURVIVAL_START + SURVIVAL_STEP * runLength
+        PuzzleRun.RUSH -> RUSH_START + RUSH_STEP * runLength
+    }
+
+    private fun startClock() {
+        clock = viewModelScope.launch {
+            while (timeLeftMs > 0) {
+                delay(CLOCK_TICK_MS)
+                timeLeftMs = (timeLeftMs - CLOCK_TICK_MS).coerceAtLeast(0)
+            }
+            endRun()
+        }
+    }
+
+    private fun endRun() {
+        val current = run ?: return
+        if (stage == PuzzleStage.OVER) return
+        clock?.cancel()
+        job?.cancel()
+        hintSquare = null
+        newBest = puzzles.recordRun(current, runScore)
+        stage = PuzzleStage.OVER
+    }
+
+    /** Survival: on to another puzzle without losing the run, a set number of times. */
+    fun skip() {
+        if (run != PuzzleRun.SURVIVAL || skipsLeft == 0 || stage != PuzzleStage.SOLVING) return
+        skipsLeft--
+        next()
     }
 
     private suspend fun open(picked: Puzzle) {
@@ -144,15 +244,30 @@ class PuzzleViewModel(
 
     fun play(move: Move) {
         val s = session ?: return
-        if (stage != PuzzleStage.SOLVING && stage != PuzzleStage.WRONG) return
+        // In a run, a wrong move is not tried again.
+        if (stage != PuzzleStage.SOLVING && !(stage == PuzzleStage.WRONG && run == null)) return
         val before = s.position
         wrongMove = null
         when (val answer = s.play(move)) {
             is PuzzleAnswer.Wrong -> {
                 sounds.play(Sound.WRONG)
                 wrongMove = answer.move
-                stage = PuzzleStage.WRONG
                 fail(before, answer.move, answer.expected)
+                when (run) {
+                    null -> stage = PuzzleStage.WRONG
+                    PuzzleRun.SURVIVAL -> {
+                        missedMove = answer.expected
+                        endRun()
+                    }
+                    PuzzleRun.RUSH -> {
+                        stage = PuzzleStage.WRONG
+                        timeLeftMs = (timeLeftMs - RUSH_PENALTY_MS).coerceAtLeast(0)
+                        job = viewModelScope.launch {
+                            delay(RUN_PAUSE_MS)
+                            if (timeLeftMs > 0) next()
+                        }
+                    }
+                }
             }
             is PuzzleAnswer.Correct -> {
                 hintSquare = null
@@ -167,12 +282,23 @@ class PuzzleViewModel(
                 moves = moves + played(before, move)
                 // Solved by the player: the success chime replaces the move sound.
                 sounds.play(if (solutionShown) Sound.forMove(before, move) else Sound.SUCCESS)
-                finish()
+                if (run == null) {
+                    finish()
+                } else {
+                    // A run goes on by itself.
+                    runScore++
+                    stage = PuzzleStage.SOLVED
+                    job = viewModelScope.launch {
+                        delay(RUN_PAUSE_MS)
+                        next()
+                    }
+                }
             }
         }
     }
 
     fun hint() {
+        if (run != null) return
         val s = session ?: return
         if (stage != PuzzleStage.SOLVING && stage != PuzzleStage.WRONG) return
         hintSquare = s.hint()
@@ -180,6 +306,7 @@ class PuzzleViewModel(
 
     /** Plays the next move of the solution for the player. */
     fun showSolution() {
+        if (run != null) return
         val s = session ?: return
         if (stage != PuzzleStage.SOLVING && stage != PuzzleStage.WRONG) return
         val before = s.position
@@ -234,7 +361,8 @@ class PuzzleViewModel(
         val current = puzzle ?: return
         if (!recorded) {
             recorded = true
-            if (session?.hinted != true) ratingChange = puzzles.record(current, 0.0)
+            // Runs are not rated.
+            if (run == null && session?.hinted != true) ratingChange = puzzles.record(current, 0.0)
         }
         // Every missed position goes to the reviews, also when the solution is asked
         // for without a try (no wrong move to show then).
@@ -256,5 +384,16 @@ class PuzzleViewModel(
     companion object {
         const val SETUP_DELAY_MS = 600L
         const val REPLY_DELAY_MS = 450L
+
+        /** In a run, the pause on a solved or missed puzzle before the next one. */
+        const val RUN_PAUSE_MS = 500L
+        const val SURVIVAL_SKIPS = 1
+        const val SURVIVAL_START = 700
+        const val SURVIVAL_STEP = 70
+        const val RUSH_MS = 180_000L
+        const val RUSH_PENALTY_MS = 10_000L
+        const val RUSH_START = 600
+        const val RUSH_STEP = 45
+        private const val CLOCK_TICK_MS = 100L
     }
 }

@@ -158,7 +158,7 @@ private fun AnalysingPanel(viewModel: ImportViewModel) {
 @Composable
 private fun ResultPanel(viewModel: ImportViewModel, onOpenReviews: () -> Unit, onBack: () -> Unit) {
     val summary = viewModel.summary
-    Panel(accent = if (summary.toReview > 0) Arcade.Coral else Arcade.Green) {
+    Panel {
         if (summary.games == 0 && !viewModel.stopped) {
             Text(
                 if (viewModel.found == 0) {

@@ -14,7 +14,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -329,7 +328,6 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
             .height(34.dp)
             .clip(shape)
             .background(if (task.isDone) Arcade.Surface else Arcade.Surface2)
-            .border(1.dp, if (task.isDone) Arcade.Green.copy(alpha = 0.6f) else Arcade.Line, shape)
             .clickable(onClick = onClick)
             .semanticsLabel(description)
             .padding(horizontal = 6.dp),
@@ -561,11 +559,6 @@ private fun StageNode(stage: Stage, state: StageState, picked: Boolean, index: I
             shadow = shadow,
             shape = shape,
             depth = depth,
-            border = when {
-                state == StageState.LOCKED && stage.kind == StageKind.REVIEW -> Arcade.Coral
-                state == StageState.CURRENT && !picked -> Arcade.Coral
-                else -> null
-            },
             contentDescription = label,
         ) {
             Box(Modifier.size(size), contentAlignment = Alignment.Center) {

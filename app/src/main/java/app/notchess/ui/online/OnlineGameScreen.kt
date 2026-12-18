@@ -2,18 +2,13 @@ package app.notchess.ui.online
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,39 +16,43 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import app.notchess.core.Language
 import app.notchess.core.Side
 import app.notchess.core.online.GameStatus
 import app.notchess.core.online.LichessPlayer
 import app.notchess.core.online.OnlineGame
+import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BoardActionBar
+import app.notchess.ui.components.BoardArea
+import app.notchess.ui.components.BoardOption
 import app.notchess.ui.components.BrowsableMoveList
+import app.notchess.ui.components.BrowseActions
+import app.notchess.ui.components.OptionsAction
+import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
@@ -75,43 +74,40 @@ fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenRevie
     val game = viewModel.game ?: return
     val position = viewModel.position ?: return
     val browsing = rememberMoveBrowsing(game.moves.size)
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-    ) {
-        // The board takes the full width, except on a short screen: the players, the moves
-        // and the actions keep their room. What does not fit scrolls.
-        val boardSize = min(maxWidth - 32.dp, maxHeight - 380.dp).coerceAtLeast(200.dp)
-        val scroll = rememberScrollState()
-        val panelShown = game.isOver || viewModel.confirmingResign || game.drawOfferedByOpponent
-        LaunchedEffect(panelShown) {
-            if (panelShown) {
-                withFrameNanos { }
-                scroll.animateScrollTo(scroll.maxValue)
-            }
+    val scroll = rememberScrollState()
+    val panelShown = game.isOver || viewModel.confirmingResign || game.drawOfferedByOpponent
+    LaunchedEffect(panelShown) {
+        // A panel to answer comes into view under the board.
+        if (panelShown) {
+            withFrameNanos { }
+            scroll.animateScrollTo(scroll.maxValue)
         }
-        Column(Modifier.fillMaxSize().testTag("online-game")) {
-            GameTopBar(game, onBack)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(scroll),
-            ) {
+    }
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    // No way back out of a game being played: Back offers the options (resign…) instead.
+    PlatformBackHandler(enabled = !game.isOver) { optionsOpen = true }
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .testTag("online-game"),
+        ) {
+            GameTopBar(game, onBack.takeIf { game.isOver })
+            // The players, the moves and a status line keep their room around the board.
+            BoardArea(reserve = 196.dp, scroll = scroll) { slot ->
                 val top = viewModel.orientation.opposite
                 PlayerRow(game, top, viewModel.nowMs, Modifier.padding(top = 8.dp, bottom = 8.dp))
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val shown = browsing.shown
-                    ChessBoard(
-                        position = game.moves.positionAfter(shown) ?: position,
-                        orientation = viewModel.orientation,
-                        lastMove = if (shown == null) viewModel.lastMove else game.moves.moveAt(shown),
-                        movableSide = if (shown == null && viewModel.canMove) game.me else null,
-                        onMove = viewModel::play,
-                        modifier = Modifier.size(boardSize),
-                    )
-                }
+                val shown = browsing.shown
+                ChessBoard(
+                    position = game.moves.positionAfter(shown) ?: position,
+                    orientation = viewModel.orientation,
+                    lastMove = if (shown == null) viewModel.lastMove else game.moves.moveAt(shown),
+                    movableSide = if (shown == null && viewModel.canMove) game.me else null,
+                    cornerRadius = slot.corner,
+                    onMove = viewModel::play,
+                    modifier = Modifier.size(slot.size),
+                )
                 PlayerRow(game, top.opposite, viewModel.nowMs, Modifier.padding(top = 8.dp))
                 BrowsableMoveList(
                     moves = game.moves,
@@ -132,17 +128,31 @@ fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenRevie
                     }
                 }
             }
-            if (game.isOver) {
-                Spacer(Modifier.navigationBarsPadding())
-            } else {
-                ActionBar(game, viewModel)
+            BoardActionBar {
+                OptionsAction(onClick = { optionsOpen = true })
+                BrowseActions(browsing)
             }
+        }
+        if (optionsOpen) {
+            val playing = !game.isOver
+            OptionsSheet(
+                listOfNotNull(
+                    if (game.canAbort) {
+                        BoardOption(tr("Abort the game", "Annuler la partie"), viewModel::abort, enabled = playing)
+                    } else {
+                        BoardOption(tr("Offer a draw", "Proposer la nulle"), viewModel::offerDraw, enabled = playing && !game.drawOfferedByMe)
+                    },
+                    BoardOption(tr("Flip the board", "Tourner l'échiquier"), viewModel::flip),
+                    BoardOption(tr("Resign", "Abandonner"), viewModel::askResign, enabled = playing && !game.canAbort, danger = true),
+                ),
+                onDismiss = { optionsOpen = false },
+            )
         }
     }
 }
 
 @Composable
-private fun GameTopBar(game: OnlineGame, onBack: () -> Unit) {
+private fun GameTopBar(game: OnlineGame, onBack: (() -> Unit)?) {
     val clock = game.full.timeControl
     Row(
         Modifier
@@ -151,7 +161,7 @@ private fun GameTopBar(game: OnlineGame, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+        if (onBack != null) RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
         IconBadge(OnlineIcons.Globe, tint = Color.White, background = Arcade.Cobalt)
         Column(Modifier.weight(1f)) {
             Text(
@@ -290,7 +300,7 @@ private fun StatusLines(game: OnlineGame, viewModel: OnlineViewModel) {
 
 @Composable
 private fun ResignPanel(viewModel: OnlineViewModel) {
-    Panel(accent = Arcade.Red) {
+    Panel {
         Text(tr("Resign this game?", "Abandonner la partie ?"), style = ArcadeType.TitleSmall, color = Arcade.Text)
         ButtonPair(
             {
@@ -311,7 +321,7 @@ private fun ResignPanel(viewModel: OnlineViewModel) {
 
 @Composable
 private fun DrawOfferPanel(viewModel: OnlineViewModel) {
-    Panel(accent = Arcade.Yellow) {
+    Panel {
         Text(tr("Your opponent offers a draw", "Ton adversaire propose la nulle"), style = ArcadeType.TitleSmall, color = Arcade.Text)
         ButtonPair(
             {
@@ -334,14 +344,14 @@ private fun DrawOfferPanel(viewModel: OnlineViewModel) {
 @Composable
 private fun EndPanel(game: OnlineGame, viewModel: OnlineViewModel, onBack: () -> Unit, onOpenReviews: () -> Unit) {
     val score = game.myScore
-    val (title, accent) = when (score) {
-        1.0 -> tr("Victory", "Victoire") to Arcade.Green
-        0.0 -> tr("Defeat", "Défaite") to Arcade.Red
+    val (title, color) = when (score) {
+        1.0 -> tr("Victory", "Victoire") to Arcade.GreenLight
+        0.0 -> tr("Defeat", "Défaite") to Arcade.RedLight
         0.5 -> tr("Draw", "Nulle") to Arcade.Yellow
-        else -> tr("Game aborted", "Partie annulée") to Arcade.Line
+        else -> tr("Game aborted", "Partie annulée") to Arcade.Text
     }
-    Panel(accent = accent) {
-        Text(title, style = ArcadeType.Title, color = Arcade.Text)
+    Panel {
+        Text(title, style = ArcadeType.Title, color = color)
         endReason(game)?.let { Text(it, style = ArcadeType.BodySmall, color = Arcade.Muted) }
         val playedMoves = game.moves.count { it.side == game.me }
         val analysis = viewModel.analysis
@@ -393,41 +403,5 @@ private fun endReason(game: OnlineGame): String? {
         GameStatus.CHEAT -> tr("Cheating detected.", "Triche détectée.")
         GameStatus.DRAW -> null
         else -> tr("Game over.", "Partie terminée.")
-    }
-}
-
-@Composable
-private fun ActionBar(game: OnlineGame, viewModel: OnlineViewModel) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Arcade.NavBackground)
-            .navigationBarsPadding(),
-    ) {
-        HorizontalDivider(thickness = 1.dp, color = Arcade.NavLine)
-        Row(Modifier.fillMaxWidth().height(72.dp)) {
-            if (game.canAbort) {
-                Action(tr("Abort", "Annuler"), AppIcons.Close, true, viewModel::abort, Modifier.weight(1f))
-            } else {
-                Action(tr("Draw", "Nulle"), OnlineIcons.Draw, !game.drawOfferedByMe, viewModel::offerDraw, Modifier.weight(1f))
-            }
-            Action(tr("Resign", "Abandon"), AppIcons.Flag, !game.canAbort, viewModel::askResign, Modifier.weight(1f))
-            Action(tr("Flip", "Tourner"), AppIcons.Flip, true, viewModel::flip, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun Action(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val color = if (enabled) Arcade.Muted else Arcade.Faint.copy(alpha = 0.6f)
-    Column(
-        modifier
-            .fillMaxHeight()
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-        Text(label, style = ArcadeType.Label.copy(fontSize = 13.sp), color = color, textAlign = TextAlign.Center)
     }
 }

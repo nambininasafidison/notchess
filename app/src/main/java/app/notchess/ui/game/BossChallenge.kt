@@ -27,7 +27,7 @@ data class BossChallenge(val stageId: String, val world: Int, val elo: Int, val 
 /** Above the game's summary: the boss beaten (the next world opens) or still standing. */
 @Composable
 internal fun BossResult(boss: BossChallenge, beaten: Boolean) {
-    Panel(Modifier.testTag("boss-result"), accent = if (beaten) Arcade.Yellow else Arcade.Cobalt) {
+    Panel(Modifier.testTag("boss-result")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(AppIcons.Crown, contentDescription = null, tint = if (beaten) Arcade.Yellow else Arcade.CobaltLight, modifier = Modifier.size(24.dp))
             Text(

@@ -8,8 +8,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -26,11 +28,11 @@ import app.notchess.core.Side
 import app.notchess.core.Squares
 import app.notchess.core.puzzle.PuzzleLibrary
 import app.notchess.platform.AndroidServices
+import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * First launch in English (the default): the welcome, a level picked, then a real game
@@ -73,10 +75,10 @@ class GameFlowTest {
             shot("04-reply")
 
             // A look back at the start, then forward again: never past the last move.
-            step("Previous move"); step("Previous move")
+            action("Previous"); action("Previous")
             waitMoves("shown=-1/2")
             shot("05-looking-back")
-            step("Next move"); step("Next move")
+            action("Next"); action("Next")
             waitMoves("shown=live/2")
 
             // 2.Ke2: a dubious move; the coach says so after the game.
@@ -84,6 +86,9 @@ class GameFlowTest {
             waitPhase("PLAYER_TURN:4")
             shot("06-next")
 
+            // Resigning waits in the options, as on chess sites.
+            action("Options")
+            shot("07-options")
             press("Resign")
             shot("07-resign")
             press("Yes, resign")
@@ -104,17 +109,22 @@ class GameFlowTest {
             assertTrue("the analysis worked", !exists("The analysis couldn't be completed."))
             shot("09-summary-analysed")
 
+            // The report: its summary first, then the game move by move with the coach.
             press("Game report")
-            waitReport("ply=3/4")
+            waitReport("summary")
             shot("10-report")
-            step("Previous move")
-            waitReport("ply=2/4")
-            step("Play the game")
-            waitReport("ply=3/4")
-            shot("11-report-replay")
+            press("Review the game")
+            waitReport("ply=-1/4")
+            step("Next move")
+            waitReport("ply=0/4")
+            press("Next")
+            waitReport("ply=1/4")
+            shot("11-report-review")
 
-            compose.onNode(hasContentDescription("Back") and hasClickAction()).performClick()
-            compose.waitForIdle()
+            // Back to the summary, then out of the report.
+            step("Back")
+            waitReport("summary")
+            step("Back")
             tab("Reviews")
             shot("12-reviews")
             tab("Coach")
@@ -133,6 +143,8 @@ class GameFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
             tab("Tactiques")
+            shot("20-tactics-home")
+            press("Résoudre")
             var solved = 0
             var wrongShown = false
             repeat(6) { attempt ->
@@ -143,10 +155,10 @@ class GameFlowTest {
                 if (attempt == 0) {
                     shot("21-tactics")
                     // The setup move can be looked back at, not the solution.
-                    step("Coup précédent")
+                    action("Précédent")
                     waitMoves("shown=-1/1")
                     shot("22-tactics-looking-back")
-                    step("Coup suivant")
+                    action("Suivant")
                     waitMoves("shown=live/1")
                 }
                 if (puzzle.solution.any { it.promotion != null }) {
@@ -205,14 +217,20 @@ class GameFlowTest {
         compose.waitForIdle()
     }
 
-    /** Opens a tab of the bottom bar. */
+    /** Opens a tab of the bottom bar (an icon alone, known by its name). */
     private fun tab(label: String) {
-        compose.onNode(hasText(label) and isSelectable()).performClick()
+        compose.onNode(hasContentDescription(label) and isSelectable()).performClick()
         compose.waitForIdle()
     }
 
     private fun exists(text: String, substring: Boolean = false) =
         runCatching { compose.onNodeWithText(text, substring = substring).assertExists() }.isSuccess
+
+    /** A tool of the bar under the board (an icon alone), by its name. */
+    private fun action(label: String) {
+        compose.onNode(hasContentDescription(label) and hasClickAction() and hasAnyAncestor(hasTestTag("actions"))).performClick()
+        compose.waitForIdle()
+    }
 
     /** Taps a button known by its description (an icon button). */
     private fun step(description: String) {

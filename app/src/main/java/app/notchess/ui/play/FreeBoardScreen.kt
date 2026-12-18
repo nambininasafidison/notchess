@@ -1,8 +1,6 @@
 package app.notchess.ui.play
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,22 +8,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.EndReason
@@ -37,9 +34,14 @@ import app.notchess.data.SoundPlayer
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BoardActionBar
+import app.notchess.ui.components.BoardArea
+import app.notchess.ui.components.BoardOption
 import app.notchess.ui.components.BrowsableMoveList
+import app.notchess.ui.components.BrowseActions
+import app.notchess.ui.components.OptionsAction
+import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.Panel
-import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.moveAt
 import app.notchess.ui.components.positionAfter
@@ -58,44 +60,58 @@ fun FreeBoardScreen(
 ) {
     val state = viewModel.state
     val browsing = rememberMoveBrowsing(state.moves.size)
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding(),
-    ) {
-        TopBar(state.position.sideToMove, state.result != null, onBack)
-        val shown = browsing.shown
-        ChessBoard(
-            position = state.moves.positionAfter(shown) ?: state.position,
-            orientation = state.orientation,
-            lastMove = if (shown == null) state.lastMove else state.moves.moveAt(shown),
-            movableSide = if (shown == null && state.result == null) state.position.sideToMove else null,
-            onMove = viewModel::play,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-        )
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .fillMaxSize()
+                .background(Arcade.Background)
+                .statusBarsPadding(),
         ) {
-            BrowsableMoveList(
-                moves = state.moves,
-                browsing = browsing,
-                height = 36.dp,
-            )
-            state.result?.let { result ->
-                ResultPanel(result, onRestart = viewModel::restart, onUndo = viewModel::undo)
+            TopBar(state.position.sideToMove, state.result != null, onBack)
+            BoardArea(reserve = 52.dp) { slot ->
+                val shown = browsing.shown
+                ChessBoard(
+                    position = state.moves.positionAfter(shown) ?: state.position,
+                    orientation = state.orientation,
+                    lastMove = if (shown == null) state.lastMove else state.moves.moveAt(shown),
+                    movableSide = if (shown == null && state.result == null) state.position.sideToMove else null,
+                    cornerRadius = slot.corner,
+                    onMove = viewModel::play,
+                    modifier = Modifier.size(slot.size),
+                )
+                BrowsableMoveList(
+                    moves = state.moves,
+                    browsing = browsing,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                state.result?.let { result ->
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                        ResultPanel(result, onRestart = viewModel::restart)
+                    }
+                }
+            }
+            BoardActionBar {
+                OptionsAction(onClick = { optionsOpen = true })
+                BrowseActions(browsing)
             }
         }
-        ActionBar(
-            canUndo = state.canUndo,
-            onUndo = viewModel::undo,
-            onFlip = viewModel::flip,
-            onRestart = viewModel::restart,
-        )
+        if (optionsOpen) {
+            OptionsSheet(
+                listOf(
+                    BoardOption(tr("Take back", "Reprendre le coup"), {
+                        browsing.live()
+                        viewModel.undo()
+                    }, enabled = state.canUndo),
+                    BoardOption(tr("Flip the board", "Tourner l'échiquier"), viewModel::flip),
+                    BoardOption(tr("Restart", "Recommencer"), {
+                        browsing.live()
+                        viewModel.restart()
+                    }, enabled = state.canUndo),
+                ),
+                onDismiss = { optionsOpen = false },
+            )
+        }
     }
 }
 
@@ -127,8 +143,7 @@ private fun TopBar(toMove: Side, over: Boolean, onBack: () -> Unit) {
                     Modifier
                         .size(12.dp)
                         .clip(CircleShape)
-                        .background(if (toMove == Side.WHITE) Color.White else Color.Black)
-                        .border(1.5.dp, Arcade.Muted, CircleShape),
+                        .background(if (toMove == Side.WHITE) Color.White else Color.Black),
                 )
                 Text(
                     if (toMove == Side.WHITE) tr("White to move", "Aux Blancs") else tr("Black to move", "Aux Noirs"),
@@ -141,15 +156,12 @@ private fun TopBar(toMove: Side, over: Boolean, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ResultPanel(result: GameResult, onRestart: () -> Unit, onUndo: () -> Unit) {
+private fun ResultPanel(result: GameResult, onRestart: () -> Unit) {
     val (title, detail) = describe(result, LocalLanguage.current)
-    Panel(accent = if (result.outcome == Outcome.DRAW) Arcade.CobaltLight else Arcade.Coral) {
+    Panel {
         Text(title, style = ArcadeType.Title, color = Arcade.Text)
         Text(detail, style = ArcadeType.BodySmall, color = Arcade.Muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ArcadeButton(tr("New game", "Nouvelle partie"), onRestart, icon = AppIcons.Restart, modifier = Modifier.weight(1.3f), height = 46.dp)
-            QuietButton(tr("Undo", "Annuler"), onUndo, modifier = Modifier.weight(1f), height = 46.dp)
-        }
+        ArcadeButton(tr("New game", "Nouvelle partie"), onRestart, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth(), height = 46.dp)
     }
 }
 
@@ -174,37 +186,5 @@ private fun describe(result: GameResult, language: Language): Pair<String, Strin
         EndReason.RESIGNATION -> t("Resignation", "Abandon") to winner
         EndReason.AGREEMENT -> t("Draw by agreement", "Nulle d'un commun accord") to winner
         EndReason.TIMEOUT -> t("Time's up", "Temps écoulé") to winner
-    }
-}
-
-@Composable
-private fun ActionBar(canUndo: Boolean, onUndo: () -> Unit, onFlip: () -> Unit, onRestart: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Arcade.NavBackground)
-            .navigationBarsPadding(),
-    ) {
-        HorizontalDivider(thickness = 1.dp, color = Arcade.NavLine)
-        Row(Modifier.fillMaxWidth().height(72.dp)) {
-            Action(tr("Undo", "Annuler"), AppIcons.Undo, canUndo, onUndo, Modifier.weight(1f))
-            Action(tr("Flip", "Tourner"), AppIcons.Flip, true, onFlip, Modifier.weight(1f))
-            Action(tr("Restart", "Recommencer"), AppIcons.Restart, canUndo, onRestart, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun Action(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val color = if (enabled) Arcade.Muted else Arcade.Faint.copy(alpha = 0.6f)
-    Column(
-        modifier
-            .fillMaxSize()
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-        Text(label, style = ArcadeType.Label, color = color)
     }
 }

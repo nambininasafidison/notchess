@@ -14,6 +14,15 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlin.random.Random
 
+/** Puzzle runs, unrated, scored by the number of puzzles solved. */
+enum class PuzzleRun {
+    /** Harder and harder, until the first mistake. */
+    SURVIVAL,
+
+    /** As many as possible in a few minutes; a mistake costs time. */
+    RUSH,
+}
+
 /**
  * Tactics: the puzzle pack (loaded once, lazily), the player's puzzle rating and
  * the puzzles already seen, saved in a [KeyValueStore].
@@ -38,6 +47,14 @@ class PuzzleRepository(
 
     val hasRating: Boolean get() = store.get(KEY_ELO) != null
 
+    /** Best number of puzzles solved in a survival run. */
+    var bestSurvival by mutableStateOf(store.get(KEY_BEST_SURVIVAL)?.toIntOrNull() ?: 0)
+        private set
+
+    /** Best number of puzzles solved against the clock. */
+    var bestRush by mutableStateOf(store.get(KEY_BEST_RUSH)?.toIntOrNull() ?: 0)
+        private set
+
     /** The pack, read on first use; null if the app was built without it. */
     suspend fun library(): PuzzleLibrary? = loadLock.withLock {
         library ?: loadPack()?.also { library = it }
@@ -58,7 +75,9 @@ class PuzzleRepository(
     /** The next puzzle: a notch above the player's level, not seen recently. */
     suspend fun next(theme: String? = null): Puzzle? {
         val pack = library() ?: return null
+        // Once every puzzle (of the theme) has been seen, seen ones come back rather than none.
         return pack.pick(rating.nextOpponent, exclude = seen.toHashSet(), theme = theme, random = random)
+            ?: pack.pick(rating.nextOpponent, theme = theme, random = random)
     }
 
     /**
@@ -68,6 +87,38 @@ class PuzzleRepository(
     suspend fun nextFor(set: PracticeSet, exclude: Set<String> = emptySet()): Puzzle? {
         val pack = library() ?: return null
         return PracticeSets.pick(pack, set, set.target(rating.nextOpponent), exclude + seen, random)
+    }
+
+    /**
+     * A puzzle for a run whose puzzles get harder one after the other: around [target], not
+     * seen recently nor in [exclude]. Any theme.
+     */
+    suspend fun nextAt(target: Int, exclude: Set<String>): Puzzle? {
+        val pack = library() ?: return null
+        // A long run may outlast the puzzles not seen yet: then seen ones come back.
+        return pack.pick(target, exclude = exclude + seen, random = random)
+            ?: pack.pick(target, exclude = exclude, random = random)
+            ?: pack.pick(target, random = random)
+    }
+
+    /** Saves the [score] of a finished [run]; true if it beats the best one. */
+    fun recordRun(run: PuzzleRun, score: Int): Boolean {
+        val best = when (run) {
+            PuzzleRun.SURVIVAL -> bestSurvival
+            PuzzleRun.RUSH -> bestRush
+        }
+        if (score <= best) return false
+        when (run) {
+            PuzzleRun.SURVIVAL -> {
+                bestSurvival = score
+                store.put(KEY_BEST_SURVIVAL, score.toString())
+            }
+            PuzzleRun.RUSH -> {
+                bestRush = score
+                store.put(KEY_BEST_RUSH, score.toString())
+            }
+        }
+        return true
     }
 
     /** Records a rated result (1 solved, 0 failed) and returns the rating change. */
@@ -120,5 +171,7 @@ class PuzzleRepository(
         private const val KEY_SEEN = "puzzle_seen"
         private const val KEY_DAY = "puzzle_day"
         private const val KEY_TODAY = "puzzle_today"
+        private const val KEY_BEST_SURVIVAL = "puzzle_best_survival"
+        private const val KEY_BEST_RUSH = "puzzle_best_rush"
     }
 }

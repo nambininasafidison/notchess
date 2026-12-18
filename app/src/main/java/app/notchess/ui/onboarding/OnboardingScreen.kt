@@ -1,11 +1,9 @@
 package app.notchess.ui.onboarding
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,23 +33,23 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Language
+import app.notchess.core.Side
 import app.notchess.core.coach.Placement
 import app.notchess.core.coach.SelfAssessedLevel
 import app.notchess.data.PuzzleRepository
-import app.notchess.data.SoundPlayer
 import app.notchess.data.SettingsRepository
+import app.notchess.data.SoundPlayer
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BoardArea
+import app.notchess.ui.components.BoardTextAction
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.ProgressBar
-import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RisingKing
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.tr
@@ -136,7 +134,6 @@ private fun Welcome(settings: SettingsRepository, onNext: () -> Unit) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
-                        .border(1.dp, if (selected) Arcade.Cobalt else Arcade.Line, RoundedCornerShape(14.dp))
                         .semantics { this.selected = selected }
                         .clickable(role = Role.RadioButton) { settings.selectLanguage(language) }
                         .padding(horizontal = 18.dp, vertical = 12.dp),
@@ -188,7 +185,6 @@ private fun LevelCard(title: String, detail: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(shape)
             .background(Arcade.Surface)
-            .border(1.dp, Arcade.Line, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -217,64 +213,64 @@ private fun PlacementRun(
         PlacementResult(viewModel.result, onDone)
         return
     }
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("placement").semantics { stateDescription = "${viewModel.stage.name}:${viewModel.puzzle?.id.orEmpty()}" }) {
-        val boardSize = min(maxWidth - 32.dp, maxHeight - 260.dp).coerceAtLeast(200.dp)
+    Column(Modifier.fillMaxSize().testTag("placement").semantics { stateDescription = "${viewModel.stage.name}:${viewModel.puzzle?.id.orEmpty()}" }) {
         Column(
-            Modifier.fillMaxSize().padding(vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("Placement test", "Test de niveau"), style = ArcadeType.Headline, color = Arcade.Text)
-                ProgressBar(viewModel.answered / viewModel.total.toFloat())
-            }
-            when (viewModel.stage) {
-                PlacementStage.LOADING, PlacementStage.DONE -> LoadingEmblem(
-                    tr("Picking a position…", "Je choisis une position…"),
-                    Modifier.padding(top = 80.dp),
+            Text(tr("Placement test", "Test de niveau"), style = ArcadeType.Headline, color = Arcade.Text)
+            ProgressBar(viewModel.answered / viewModel.total.toFloat())
+        }
+        if (viewModel.stage == PlacementStage.UNAVAILABLE) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    tr(
+                        "The placement test isn't available right now: pick your level instead.",
+                        "Le test de placement n'est pas disponible pour le moment : choisis plutôt ton niveau.",
+                    ),
+                    style = ArcadeType.Body,
+                    color = Arcade.TextSoft,
                 )
-                PlacementStage.UNAVAILABLE -> {
-                    Text(
-                        tr(
-                            "The placement test isn't available right now: pick your level instead.",
-                            "Le test de placement n'est pas disponible pour le moment : choisis plutôt ton niveau.",
-                        ),
-                        style = ArcadeType.Body,
-                        color = Arcade.TextSoft,
-                        modifier = Modifier.padding(20.dp),
-                    )
-                    ArcadeButton(
-                        tr("Continue", "Continuer"),
-                        onClick = { onDone(Placement.forLevel(SelfAssessedLevel.KNOWS_RULES)) },
-                        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
-                    )
+                ArcadeButton(
+                    tr("Continue", "Continuer"),
+                    onClick = { onDone(Placement.forLevel(SelfAssessedLevel.KNOWS_RULES)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            return@Column
+        }
+        if (viewModel.stage == PlacementStage.LOADING || viewModel.stage == PlacementStage.DONE) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                LoadingEmblem(tr("Picking a position…", "Je choisis une position…"))
+            }
+        } else {
+            BoardArea(reserve = 64.dp) { slot ->
+                val puzzle = viewModel.puzzle
+                val side = puzzle?.playerSide
+                val (prompt, color) = when (viewModel.stage) {
+                    PlacementStage.RIGHT -> tr("Right!", "Juste !") to Arcade.GreenLight
+                    PlacementStage.WRONG -> tr("Not this one", "Pas celui-là") to Arcade.RedLight
+                    else -> (if (side == Side.BLACK) tr("Black to play", "Aux Noirs de jouer") else tr("White to play", "Aux Blancs de jouer")) to Arcade.Text
                 }
-                else -> {
-                    val puzzle = viewModel.puzzle
-                    val side = puzzle?.playerSide
-                    val (prompt, color) = when (viewModel.stage) {
-                        PlacementStage.RIGHT -> tr("Right!", "Juste !") to Arcade.GreenLight
-                        PlacementStage.WRONG -> tr("Not this one", "Pas celui-là") to Arcade.RedLight
-                        else -> (if (side == app.notchess.core.Side.BLACK) tr("Black to play", "Aux Noirs de jouer") else tr("White to play", "Aux Blancs de jouer")) to Arcade.Text
-                    }
-                    Text(prompt, style = ArcadeType.Title, color = color)
-                    ChessBoard(
-                        position = viewModel.position,
-                        orientation = side ?: app.notchess.core.Side.WHITE,
-                        lastMove = viewModel.lastMove,
-                        arrows = viewModel.expected?.let { listOf(BoardArrow(it.from, it.to, Arcade.Green)) }.orEmpty(),
-                        movableSide = if (viewModel.stage == PlacementStage.SOLVING) side else null,
-                        onMove = viewModel::play,
-                        modifier = Modifier.size(boardSize),
-                    )
-                    QuietButton(
-                        tr("I don't know", "Je ne sais pas"),
-                        onClick = viewModel::giveUp,
-                        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
-                    )
-                }
+                Text(
+                    prompt,
+                    style = ArcadeType.Title,
+                    color = color,
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                )
+                ChessBoard(
+                    position = viewModel.position,
+                    orientation = side ?: Side.WHITE,
+                    lastMove = viewModel.lastMove,
+                    arrows = viewModel.expected?.let { listOf(BoardArrow(it.from, it.to, Arcade.Green)) }.orEmpty(),
+                    movableSide = if (viewModel.stage == PlacementStage.SOLVING) side else null,
+                    cornerRadius = slot.corner,
+                    onMove = viewModel::play,
+                    modifier = Modifier.size(slot.size),
+                )
             }
         }
+        BoardTextAction(tr("I don't know", "Je ne sais pas"), viewModel::giveUp, enabled = viewModel.stage == PlacementStage.SOLVING)
     }
 }
 

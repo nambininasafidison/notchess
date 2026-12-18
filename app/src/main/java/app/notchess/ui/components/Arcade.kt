@@ -3,7 +3,6 @@ package app.notchess.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -52,7 +51,6 @@ fun ArcadeSurface(
     shadow: Color,
     shape: Shape,
     depth: Dp = 6.dp,
-    border: Color? = null,
     contentDescription: String? = null,
     content: @Composable () -> Unit,
 ) {
@@ -71,7 +69,6 @@ fun ArcadeSurface(
             .offset(y = press)
             .clip(shape)
             .background(color)
-        if (border != null) face = face.border(2.dp, border, shape)
         if (onClick != null) {
             face = face.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
         }
@@ -136,7 +133,6 @@ fun QuietButton(
             .height(height)
             .clip(RoundedCornerShape(14.dp))
             .background(Arcade.Surface2)
-            .border(1.dp, Arcade.Line, RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center,
@@ -170,7 +166,6 @@ fun RoundIconButton(icon: ImageVector, contentDescription: String, onClick: () -
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
-    accent: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -178,7 +173,6 @@ fun Panel(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(Arcade.Surface)
-            .then(if (accent != null) Modifier.topAccent(accent) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,

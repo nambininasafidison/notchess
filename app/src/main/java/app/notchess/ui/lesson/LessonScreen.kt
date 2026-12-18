@@ -3,28 +3,27 @@ package app.notchess.ui.lesson
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Move
 import app.notchess.core.Squares
@@ -41,10 +40,15 @@ import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BoardAction
+import app.notchess.ui.components.BoardActionBar
+import app.notchess.ui.components.BoardArea
+import app.notchess.ui.components.BoardOption
 import app.notchess.ui.components.Chip
 import app.notchess.ui.components.LoadingEmblem
+import app.notchess.ui.components.OptionsAction
+import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.Panel
-import app.notchess.ui.components.QuietButton
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.i18n.tr
@@ -53,7 +57,7 @@ import app.notchess.ui.theme.ArcadeType
 
 /**
  * A lesson (or an authored practice stage), full screen: the board does the talking,
- * one short line per step; Continue, Try again or Hint below.
+ * one short line per step; Continue or Try again under the board, the tools along the bottom.
  */
 @Composable
 fun LessonScreen(
@@ -81,17 +85,16 @@ fun LessonScreen(
         )
         return
     }
-    BoxWithConstraints(
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    Box(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(Arcade.Background),
     ) {
-        val boardSize = min(maxWidth - 32.dp, maxHeight - 316.dp).coerceAtLeast(200.dp)
         Column(
             Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .testTag("lesson")
                 .semantics {
                     stateDescription = ui?.let { "${it.phase.name}:${it.index + 1}/${it.count}:${it.stars.size}:${it.lastMove?.uci ?: "-"}" } ?: "EMPTY"
@@ -116,9 +119,10 @@ fun LessonScreen(
                 }
                 return@Column
             }
-            Prompt(ui)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center) {
-                Box(Modifier.size(boardSize)) {
+            // Most panels fit in the room kept under the board: it rarely moves.
+            BoardArea(reserve = 200.dp) { slot ->
+                Prompt(ui)
+                Box(Modifier.size(slot.size)) {
                     ChessBoard(
                         position = ui.position,
                         orientation = ui.orientation,
@@ -127,22 +131,36 @@ fun LessonScreen(
                         badges = badges(ui),
                         tints = tints(ui, viewModel.hintSquare),
                         movableSide = ui.movableSide,
+                        cornerRadius = slot.corner,
                         onMove = viewModel::play,
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (ui.stars.isNotEmpty()) StarsOverlay(ui.stars, ui.orientation, Modifier.fillMaxSize())
                 }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 150.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    BottomPanel(ui, viewModel)
+                }
             }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                BottomPanel(ui, viewModel)
-            }
+            LessonActions(ui, viewModel, onOptions = { optionsOpen = true })
+        }
+        if (optionsOpen && ui != null) {
+            OptionsSheet(
+                listOf(
+                    BoardOption(
+                        tr("Give up", "Abandonner"),
+                        viewModel::resign,
+                        enabled = ui.step is LessonStep.PlayOut && ui.phase == StepPhase.PLAY,
+                        danger = true,
+                    ),
+                ),
+                onDismiss = { optionsOpen = false },
+            )
         }
     }
 }
@@ -201,7 +219,7 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
         return
     }
     if (viewModel.engineStatus == EngineStatus.ERROR && (step is LessonStep.PlayOut || ui.phase == StepPhase.CHECKING)) {
-        Panel(accent = Arcade.Red) {
+        Panel {
             Text(
                 tr("Stockfish stopped. Try again to go on.", "Stockfish s'est arrêté. Réessaie pour continuer."),
                 style = ArcadeType.Body,
@@ -215,7 +233,7 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
     when (ui.phase) {
         StepPhase.WATCH -> {
             val show = step as LessonStep.Show
-            Panel(accent = Arcade.Cobalt) {
+            Panel {
                 Text(show.text.localized(), style = ArcadeType.Body, color = Arcade.Text)
             }
             ArcadeButton(continueLabel, onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
@@ -229,7 +247,6 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
                 if (ui.found > 0) {
                     Text(tr("Good. Keep going.", "Bien. Continue."), style = ArcadeType.Body, color = Arcade.GreenLight)
                 }
-                QuietButton(tr("Hint", "Indice"), onClick = viewModel::hint, icon = AppIcons.Bulb, modifier = Modifier.fillMaxWidth())
             }
             is LessonStep.Collect -> {
                 if (viewModel.notice == LessonNotice.NO_CHECKS) {
@@ -245,7 +262,6 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
             }
             is LessonStep.PlayOut -> {
                 Text(goalText(step), style = ArcadeType.Body, color = Arcade.TextSoft)
-                QuietButton(tr("Give up", "Abandonner"), onClick = viewModel::resign, icon = AppIcons.Flag, modifier = Modifier.fillMaxWidth())
             }
             is LessonStep.Show -> Unit
         }
@@ -258,13 +274,13 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
         StepPhase.OFF_BOOK -> {
             val expected = ui.repertoireMove
             val san = expected?.let { ui.position.toSan(it, notation) }.orEmpty()
-            Panel(accent = Arcade.Blue) {
+            Panel {
                 Text(tr("Good move, but your repertoire plays $san.", "Bon coup, mais ton répertoire joue $san."), style = ArcadeType.Body, color = Arcade.Text)
             }
         }
         StepPhase.WRONG -> {
             val hint = (step as? LessonStep.FindMove)?.hint
-            Panel(accent = Arcade.Red) {
+            Panel {
                 Text(tr("Not that one", "Pas ce coup-là"), style = ArcadeType.TitleSmall, color = Arcade.RedLight)
                 Text(
                     hint?.localized() ?: tr("Look at what your opponent can reply.", "Regarde ce que l'adversaire peut répondre."),
@@ -272,26 +288,47 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
                     color = Arcade.TextSoft,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.weight(1f))
-                if (ui.stepMistakes >= 2) {
-                    QuietButton(tr("Show me", "Montre-moi"), onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
-                }
-            }
+            ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.fillMaxWidth())
         }
         StepPhase.FAILED -> {
-            Panel(accent = Arcade.Orange) {
+            Panel {
                 Text(failureText(ui), style = ArcadeType.Body, color = Arcade.Text)
             }
             ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth())
         }
         StepPhase.DONE -> {
-            Panel(accent = Arcade.Green) {
+            Panel {
                 Text(successTitle(ui), style = ArcadeType.TitleSmall, color = Arcade.GreenLight)
                 if (step is LessonStep.FindMove) Text(step.explanation.localized(), style = ArcadeType.Body, color = Arcade.Text)
             }
             ArcadeButton(continueLabel, onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
         }
+    }
+}
+
+/**
+ * The step's tools, along the bottom: the hint and, after two wrong tries, the solution; the
+ * options give up a game against Stockfish. The bar is always there, so the board never moves.
+ */
+@Composable
+private fun LessonActions(ui: LessonUi, viewModel: LessonViewModel, onOptions: () -> Unit) {
+    BoardActionBar {
+        val step = ui.step
+        OptionsAction(onClick = onOptions, enabled = step is LessonStep.PlayOut && ui.phase == StepPhase.PLAY)
+        val finding = step is LessonStep.FindMove
+        BoardAction(
+            tr("Hint", "Indice"),
+            AppIcons.Bulb,
+            viewModel::hint,
+            enabled = finding && ui.phase == StepPhase.PLAY,
+            highlight = if (viewModel.hintSquare != null) Arcade.Yellow else null,
+        )
+        BoardAction(
+            tr("Solution", "Solution"),
+            AppIcons.Eye,
+            viewModel::showSolution,
+            enabled = finding && ui.phase == StepPhase.WRONG && ui.stepMistakes >= 2,
+        )
     }
 }
 

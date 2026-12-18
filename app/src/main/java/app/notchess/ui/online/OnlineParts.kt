@@ -1,7 +1,6 @@
 package app.notchess.ui.online
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,7 +107,6 @@ fun UsernameField(
                     .height(52.dp)
                     .clip(shape)
                     .background(Arcade.Surface2)
-                    .border(1.dp, Arcade.Line, shape)
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -135,7 +133,6 @@ fun ChoiceTile(
             .height(if (detail != null) 60.dp else 48.dp)
             .clip(shape)
             .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
-            .border(if (selected) 2.dp else 1.dp, if (selected) Arcade.Cobalt else Arcade.Line, shape)
             .semantics { this.selected = selected }
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 6.dp),

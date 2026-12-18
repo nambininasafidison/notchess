@@ -3,17 +3,13 @@ package app.notchess.ui.lesson
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,9 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Side
 import app.notchess.core.course.Stage
@@ -36,10 +30,12 @@ import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BoardAction
+import app.notchess.ui.components.BoardActionBar
+import app.notchess.ui.components.BoardArea
 import app.notchess.ui.components.Chip
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.Panel
-import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
@@ -73,14 +69,12 @@ fun DrillScreen(
         )
         return
     }
-    BoxWithConstraints(
+    Box(
         Modifier
             .fillMaxSize()
             .background(Arcade.Background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .statusBarsPadding(),
     ) {
-        val boardSize = min(maxWidth - 32.dp, maxHeight - 300.dp).coerceAtLeast(200.dp)
         Column(
             Modifier
                 .fillMaxSize()
@@ -132,8 +126,10 @@ fun DrillScreen(
                     LoadingEmblem(tr("Loading puzzles…", "Chargement des puzzles…"))
                 }
                 else -> {
-                    Prompt(viewModel)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center) {
+                    val state = viewModel.state
+                    // The prompt and the main button keep their room: the board never jumps.
+                    BoardArea(reserve = 150.dp) { slot ->
+                        Prompt(viewModel)
                         val side = viewModel.playerSide
                         ChessBoard(
                             position = viewModel.position,
@@ -142,20 +138,27 @@ fun DrillScreen(
                             arrows = viewModel.wrongMove?.let { listOf(BoardArrow(it.from, it.to, Arcade.Red)) }.orEmpty(),
                             badges = badges(viewModel),
                             tints = viewModel.hintSquare?.let { listOf(SquareTint(it, Arcade.Yellow, 0.55f)) }.orEmpty(),
-                            movableSide = if (viewModel.state == DrillStage.SOLVING || viewModel.state == DrillStage.WRONG) side else null,
+                            movableSide = if (state == DrillStage.SOLVING || state == DrillStage.WRONG) side else null,
+                            cornerRadius = slot.corner,
                             onMove = viewModel::play,
-                            modifier = Modifier.size(boardSize),
+                            modifier = Modifier.size(slot.size),
                         )
+                        MainButton(viewModel)
                     }
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        BottomPanel(viewModel)
+                    BoardActionBar {
+                        BoardAction(
+                            tr("Hint", "Indice"),
+                            AppIcons.Bulb,
+                            viewModel::hint,
+                            enabled = state == DrillStage.SOLVING,
+                            highlight = if (viewModel.hintSquare != null) Arcade.Yellow else null,
+                        )
+                        BoardAction(
+                            tr("Solution", "Solution"),
+                            AppIcons.Eye,
+                            viewModel::showSolution,
+                            enabled = state == DrillStage.SOLVING || state == DrillStage.WRONG,
+                        )
                     }
                 }
             }
@@ -180,8 +183,8 @@ private fun Prompt(viewModel: DrillViewModel) {
         }
         else -> tr("Next position…", "Position suivante…") to Arcade.Muted
     }
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (item is DrillItem.FromMistake && viewModel.state != DrillStage.SOLVED) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (item is DrillItem.FromMistake) {
             val played = item.played?.let { move -> runCatching { item.drill.position.toSan(move, LocalLanguage.current.notation) }.getOrNull() }
             Text(
                 if (played != null) tr("From your games: you played $played here", "Tiré de tes parties : tu as joué $played ici") else tr("From your games", "Tiré de tes parties"),
@@ -192,6 +195,12 @@ private fun Prompt(viewModel: DrillViewModel) {
             )
         }
         Text(text, style = ArcadeType.Title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            if (viewModel.state == DrillStage.WRONG) tr("Look at what your opponent can reply.", "Regarde ce que l'adversaire peut répondre.") else "",
+            style = ArcadeType.BodySmall,
+            color = Arcade.Muted,
+            maxLines = 2,
+        )
     }
 }
 
@@ -205,38 +214,25 @@ private fun badges(viewModel: DrillViewModel): List<BoardBadge> {
     }
 }
 
+/** The way on, under the board; its room is kept the rest of the time, so the board doesn't move. */
 @Composable
-private fun BottomPanel(viewModel: DrillViewModel) {
-    val score = viewModel.score
-    when (viewModel.state) {
-        DrillStage.SOLVED -> {
-            val last = score.isComplete
-            ArcadeButton(
-                if (last) tr("Finish", "Terminer") else tr("Next", "Suivante"),
+private fun MainButton(viewModel: DrillViewModel) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(68.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        when (viewModel.state) {
+            DrillStage.SOLVED -> ArcadeButton(
+                if (viewModel.score.isComplete) tr("Finish", "Terminer") else tr("Next", "Suivante"),
                 onClick = viewModel::next,
                 icon = AppIcons.ArrowRight,
                 modifier = Modifier.fillMaxWidth(),
             )
+            DrillStage.WRONG ->
+                ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.fillMaxWidth())
+            else -> Unit
         }
-        DrillStage.WRONG -> {
-            Panel(accent = Arcade.Red) {
-                Text(
-                    tr("Look at what your opponent can reply, then try again.", "Regarde ce que l'adversaire peut répondre, puis réessaie."),
-                    style = ArcadeType.Body,
-                    color = Arcade.TextSoft,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.weight(1f))
-                QuietButton(tr("Solution", "Solution"), onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
-            }
-        }
-        DrillStage.SOLVING, DrillStage.REPLYING -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuietButton(tr("Hint", "Indice"), onClick = viewModel::hint, icon = AppIcons.Bulb, modifier = Modifier.weight(1f))
-                QuietButton(tr("Solution", "Solution"), onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
-            }
-        }
-        else -> Unit
     }
 }
