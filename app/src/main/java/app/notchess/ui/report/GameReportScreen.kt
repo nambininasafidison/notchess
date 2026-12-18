@@ -306,7 +306,6 @@ private fun MoveCaption(record: GameRecord, positions: List<Position>, sans: Lis
     ) {
         if (selected < 0) {
             Text(tr("Start", "Départ"), style = ArcadeType.Strong, color = Arcade.Text)
-            Text(tr("Tap a move to see it", "Touche un coup pour le voir"), style = ArcadeType.Caption, color = Arcade.Muted)
             return@Column
         }
         val quality = record.notes[selected]?.quality?.takeIf { record.isPlayerMove(selected) }

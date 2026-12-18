@@ -1,7 +1,5 @@
 package app.notchess.ui.game
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,12 +45,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Side
 import app.notchess.core.coach.EngineSettings
-import app.notchess.core.coach.MoveQuality
 import app.notchess.core.play.Phase
 import app.notchess.core.play.SessionState
 import app.notchess.data.AppServices
 import app.notchess.ui.board.BoardArrow
-import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.board.SquareTint
@@ -99,7 +94,7 @@ fun GameScreen(
             Modifier
                 .fillMaxSize()
                 .testTag("game")
-                .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" },
+                .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" + hintState(state) },
         ) {
             TopBar(state, viewModel.boss, onBack)
             Row(
@@ -125,11 +120,6 @@ fun GameScreen(
             BrowsableMoveList(
                 moves = state.moves,
                 browsing = browsing,
-                emptyHint = when {
-                    state.phase == Phase.OVER -> ""
-                    state.config.playerSide == Side.WHITE -> tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.")
-                    else -> tr("You have Black: Stockfish moves first.", "Tu as les Noirs : Stockfish ouvre.")
-                },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             if (state.phase == Phase.STARTING) {
@@ -181,7 +171,7 @@ fun GameScreen(
             } else {
                 ActionBar(
                     state = state,
-                    hintActive = state.hint != null,
+                    hintActive = state.hint != null || state.hintPending,
                     onHint = {
                         browsing.live()
                         viewModel.hint()
@@ -307,6 +297,14 @@ private fun Action(label: String, icon: ImageVector, enabled: Boolean, onClick: 
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
         Text(label, style = ArcadeType.Label.copy(fontSize = 13.sp), color = color)
     }
+}
+
+/** The hint, for tests and accessibility services: it is only drawn on the board. */
+private fun hintState(state: SessionState): String = when {
+    state.hintPending -> ":hint=pending"
+    state.hint?.move != null -> ":hint=move"
+    state.hint != null -> ":hint=piece"
+    else -> ""
 }
 
 // --- What the hint draws on the board ---

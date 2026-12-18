@@ -223,12 +223,8 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
         StepPhase.PLAY -> when (step) {
             is LessonStep.FindMove -> {
                 val hint = step.hint
-                if (viewModel.hintSquare != null) {
-                    Text(
-                        hint?.localized() ?: tr("The piece to move is in yellow.", "La pièce à jouer est en jaune."),
-                        style = ArcadeType.Body,
-                        color = Arcade.Yellow,
-                    )
+                if (viewModel.hintSquare != null && hint != null) {
+                    Text(hint.localized(), style = ArcadeType.Body, color = Arcade.Yellow)
                 }
                 if (ui.found > 0) {
                     Text(tr("Good. Keep going.", "Bien. Continue."), style = ArcadeType.Body, color = Arcade.GreenLight)

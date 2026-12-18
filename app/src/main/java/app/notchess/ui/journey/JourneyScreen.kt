@@ -189,15 +189,7 @@ private fun Header(profile: PlayerProfile) {
             Text(formatNumber(profile.elo), style = ArcadeType.Display, color = Arcade.Text)
             Text(
                 when {
-                    profile.gamesPlayed == 0 -> tr("Provisional Elo · play your first game", "Elo provisoire · joue ta première partie")
-                    profile.isProvisional -> {
-                        val left = PlayerProfile.PROVISIONAL_GAMES - profile.ratedGames
-                        if (left == 1) {
-                            tr("Provisional Elo · 1 more rated game", "Elo provisoire · encore 1 partie classée")
-                        } else {
-                            tr("Provisional Elo · $left more rated games", "Elo provisoire · encore $left parties classées")
-                        }
-                    }
+                    profile.isProvisional -> tr("Provisional Elo", "Elo provisoire")
                     else -> {
                         val games = formatNumber(profile.gamesPlayed)
                         tr("Elo · $games games", "Elo · $games parties")
@@ -711,8 +703,8 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                             "${s.steps} positions guidées : le coach te montre, puis tu joues le coup.",
                         )
                         StageKind.PRACTICE -> tr(
-                            "${s.steps} positions to solve on your own. A mistake? You'll replay it later.",
-                            "${s.steps} positions à résoudre seul. Une erreur ? Tu la rejoues plus tard.",
+                            "${s.steps} positions to solve on your own.",
+                            "${s.steps} positions à résoudre seul.",
                         )
                         StageKind.REVIEW -> tr(
                             "The positions you got wrong, until the right move becomes a reflex.",

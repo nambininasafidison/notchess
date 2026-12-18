@@ -49,7 +49,7 @@ import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
-/** Full-screen free board: the player plays both sides, without limits. */
+/** Full-screen free board: alone or with a friend on the same phone, without limits. */
 @Composable
 fun FreeBoardScreen(
     onBack: () -> Unit,
@@ -84,9 +84,7 @@ fun FreeBoardScreen(
             BrowsableMoveList(
                 moves = state.moves,
                 browsing = browsing,
-                emptyHint = tr("Tap a piece, then its target square. Or drag it.", "Touche une pièce, puis sa case d'arrivée. Ou fais-la glisser."),
                 height = 36.dp,
-                liveLabel = tr("Back to the board", "Revenir à l'échiquier"),
             )
             state.result?.let { result ->
                 ResultPanel(result, onRestart = viewModel::restart, onUndo = viewModel::undo)
@@ -113,7 +111,7 @@ private fun TopBar(toMove: Side, over: Boolean, onBack: () -> Unit) {
         RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
         Column(Modifier.weight(1f)) {
             Text(tr("Free board", "Échiquier libre"), style = ArcadeType.Strong, color = Arcade.Text)
-            Text(tr("You play both sides", "Tu joues les deux camps"), style = ArcadeType.Caption, color = Arcade.CobaltLight)
+            Text(tr("Alone or with a friend", "Seul ou avec un ami"), style = ArcadeType.Caption, color = Arcade.CobaltLight)
         }
         if (!over) {
             Row(

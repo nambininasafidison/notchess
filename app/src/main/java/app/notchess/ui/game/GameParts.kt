@@ -2,14 +2,11 @@ package app.notchess.ui.game
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,7 +16,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.notchess.core.EndReason
@@ -57,30 +53,17 @@ data class QualityStyle(val color: Color, val ink: Color, val text: Color) {
     }
 }
 
-/** What is going on during the game. */
+/** Whose turn it is. A hint shows on the board itself. */
 @Composable
 internal fun StatusPanel(state: SessionState) {
     // While the engine starts, the game screen shows the loading emblem instead.
-    val (title, body) = when (state.phase) {
-        Phase.OPPONENT_TURN -> tr("Stockfish is thinking…", "Stockfish réfléchit…") to ""
-        else -> {
-            val hint = state.hint
-            when {
-                state.hintPending -> tr("Hint", "Indice") to tr("Looking for the best move…", "Recherche du meilleur coup…")
-                hint?.move != null -> tr("Hint", "Indice") to tr("The blue arrow shows the best move.", "La flèche bleue montre le meilleur coup.")
-                hint != null -> tr("Hint", "Indice") to tr(
-                    "The blue piece has the best move. Tap “Hint” again to see it.",
-                    "La pièce en bleu a le meilleur coup. Touche encore « Indice » pour le voir.",
-                )
-                state.isPlayerTurn -> tr("Your move", "À toi de jouer") to ""
-                else -> "" to ""
-            }
-        }
+    val title = when {
+        state.phase == Phase.OPPONENT_TURN -> tr("Stockfish is thinking…", "Stockfish réfléchit…")
+        state.isPlayerTurn -> tr("Your move", "À toi de jouer")
+        else -> return
     }
-    if (title.isEmpty()) return
     Panel {
         Text(title, style = ArcadeType.TitleSmall, color = Arcade.Text)
-        if (body.isNotEmpty()) Text(body, style = ArcadeType.BodySmall, color = Arcade.Muted)
     }
 }
 
@@ -130,7 +113,12 @@ internal fun EndPanel(
                 eloChange.delta < 0 -> Arcade.RedLight
                 else -> Arcade.Text
             }
-            StatTile(elo, eloChange?.let { "Elo · ${formatNumber(it.after)}" } ?: "Elo", eloColor, Modifier.weight(1f))
+            val eloLabel = when {
+                !summary.rated -> tr("Unrated", "Non classée")
+                eloChange != null -> "Elo · ${formatNumber(eloChange.after)}"
+                else -> "Elo"
+            }
+            StatTile(elo, eloLabel, eloColor, Modifier.weight(1f))
             // "87%" in English, "87 %" (no-break space) in French; "…" while the coach analyses.
             val accuracy = analysed?.accuracy?.let {
                 val percent = kotlin.math.round(it).toInt()
@@ -159,13 +147,6 @@ internal fun EndPanel(
                 },
                 style = ArcadeType.Label,
                 color = QualityStyle.of(MoveQuality.BRILLIANT).text,
-            )
-        }
-        if (!summary.rated) {
-            Text(
-                tr("Unrated game: a hint or a takeback was used.", "Partie non classée : un indice ou un retour en arrière a été utilisé."),
-                style = ArcadeType.Caption,
-                color = Arcade.Muted,
             )
         }
         ButtonPair(tr("New game", "Nouvelle partie"), AppIcons.Restart, onNewGame, tr("Back", "Retour"), onBack)

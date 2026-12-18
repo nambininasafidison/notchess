@@ -380,13 +380,7 @@ private fun Drill(viewModel: ReviewDrillViewModel) {
                                 buildAnnotatedString {
                                     append(tr("The move was ", "Il fallait "))
                                     withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(san) }
-                                    append(
-                                        if (viewModel.comesBack) {
-                                            tr(". It comes back at the end.", ". Elle revient à la fin.")
-                                        } else {
-                                            tr(". It comes back later.", ". Elle reviendra plus tard.")
-                                        },
-                                    )
+                                    append(".")
                                 },
                                 style = ArcadeType.Body,
                                 color = Arcade.TextSoft,
@@ -500,12 +494,7 @@ private fun EmptyReviews(onPlay: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Text(
-            tr(
-                "Every mistake from your games becomes a card: the position comes back and you replay the right move. " +
-                    "It comes back less and less often, until it's a reflex.",
-                "Chaque erreur de tes parties devient une carte : la position revient, tu rejoues le bon coup. " +
-                    "Elle revient de moins en moins souvent, jusqu'à ce que ce soit un réflexe.",
-            ),
+            tr("The mistakes from your games will show up here.", "Les erreurs de tes parties apparaîtront ici."),
             style = ArcadeType.Body,
             color = Arcade.Muted,
             textAlign = TextAlign.Center,

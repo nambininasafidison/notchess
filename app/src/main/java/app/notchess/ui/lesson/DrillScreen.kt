@@ -210,11 +210,6 @@ private fun BottomPanel(viewModel: DrillViewModel) {
     val score = viewModel.score
     when (viewModel.state) {
         DrillStage.SOLVED -> {
-            if (viewModel.solutionShown) {
-                Panel(accent = Arcade.Orange) {
-                    Text(tr("Solution shown: another position comes in its place.", "Solution montrée : une autre position arrive à sa place."), style = ArcadeType.Body, color = Arcade.TextSoft)
-                }
-            }
             val last = score.isComplete
             ArcadeButton(
                 if (last) tr("Finish", "Terminer") else tr("Next", "Suivante"),
@@ -240,9 +235,6 @@ private fun BottomPanel(viewModel: DrillViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuietButton(tr("Hint", "Indice"), onClick = viewModel::hint, icon = AppIcons.Bulb, modifier = Modifier.weight(1f))
                 QuietButton(tr("Solution", "Solution"), onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
-            }
-            if (viewModel.hintSquare != null) {
-                Text(tr("The piece to move is in yellow.", "La pièce à jouer est en jaune."), style = ArcadeType.Caption, color = Arcade.Muted)
             }
         }
         else -> Unit

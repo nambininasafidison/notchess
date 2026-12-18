@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -100,21 +99,20 @@ fun List<PlayedMove>.moveAt(ply: Int): Move? = getOrNull(ply)?.move
 
 /**
  * The moves played, in the player's notation, between ◀ and ▶ to look back at the earlier
- * positions and forward again up to the last move played. A tap on a move shows it too.
- * Only the moves scroll sideways; [emptyHint] wraps when there is no move yet.
+ * positions and forward again up to the last move played; ⏭ goes straight back to it.
+ * A tap on a move shows it too. Only the moves scroll sideways; before the first move the
+ * list keeps its height, so the screen doesn't jump.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BrowsableMoveList(
     moves: List<PlayedMove>,
     browsing: MoveBrowsing,
-    emptyHint: String,
     modifier: Modifier = Modifier,
     height: Dp = 40.dp,
-    liveLabel: String = tr("Back to the game", "Revenir à la partie"),
 ) {
     if (moves.isEmpty()) {
-        MoveListHint(emptyHint, minHeight = height, modifier = modifier)
+        Box(modifier.fillMaxWidth().height(height))
         return
     }
     val shown = browsing.shown
@@ -185,35 +183,7 @@ fun BrowsableMoveList(
                 }
             }
             StepButton(AppIcons.ChevronRight, tr("Next move", "Coup suivant"), enabled = shown != null) { show(highlighted + 1) }
-        }
-        if (shown != null) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    tr("You're looking at an earlier position.", "Tu revois une position passée."),
-                    style = ArcadeType.Caption,
-                    color = Arcade.Yellow,
-                    modifier = Modifier.weight(1f),
-                )
-                Row(
-                    Modifier
-                        .heightIn(min = 32.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Arcade.Surface2)
-                        .clickable(role = Role.Button, onClick = browsing::live)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(liveLabel, style = ArcadeType.Label, color = Arcade.Text)
-                    Icon(AppIcons.Last, contentDescription = null, tint = Arcade.TextSoft, modifier = Modifier.size(14.dp))
-                }
-            }
+            StepButton(AppIcons.Last, tr("Last move", "Dernier coup"), enabled = shown != null, onClick = browsing::live)
         }
     }
 }

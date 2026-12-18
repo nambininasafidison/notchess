@@ -68,10 +68,6 @@ class ReviewDrillViewModel(
     var firstTry by mutableStateOf(0)
         private set
 
-    /** The missed position comes back at the end of this drill. */
-    var comesBack by mutableStateOf(false)
-        private set
-
     /** Positions learned during this drill. */
     var learned by mutableStateOf(0)
         private set
@@ -147,8 +143,7 @@ class ReviewDrillViewModel(
         val updated = profiles.answerReview(review, right)
         if (right && firstAnswer) firstTry++
         if (updated.isLearned && !review.isLearned) learned++
-        comesBack = !right && missed.add(review.key)
-        if (comesBack) {
+        if (!right && missed.add(review.key)) {
             // A missed position comes back once at the end of the drill.
             queue += updated
             total = queue.size

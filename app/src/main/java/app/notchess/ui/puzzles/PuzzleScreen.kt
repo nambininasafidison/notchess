@@ -130,9 +130,7 @@ fun PuzzleScreen(
                     BrowsableMoveList(
                         moves = viewModel.moves,
                         browsing = browsing,
-                        emptyHint = "",
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                        liveLabel = tr("Back to the puzzle", "Revenir au puzzle"),
                     )
                     Column(
                         Modifier
@@ -399,16 +397,6 @@ private fun BottomPanel(viewModel: PuzzleViewModel, onLive: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 QuietButton(tr("Solution", "Solution"), onClick = viewModel::showSolution, modifier = Modifier.weight(1f))
-            }
-            if (viewModel.hintSquare != null) {
-                Text(
-                    tr(
-                        "Hint: the piece to move is in yellow.",
-                        "Indice : la pièce à jouer est en jaune.",
-                    ),
-                    style = ArcadeType.Caption,
-                    color = Arcade.Muted,
-                )
             }
         }
     }

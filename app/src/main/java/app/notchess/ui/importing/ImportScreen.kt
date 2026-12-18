@@ -120,8 +120,8 @@ private fun FormPanel(viewModel: ImportViewModel) {
         )
         Text(
             tr(
-                "Your last 20 games. Games already imported are skipped.",
-                "Tes 20 dernières parties. Celles déjà importées sont ignorées.",
+                "Your last 20 games.",
+                "Tes 20 dernières parties.",
             ),
             style = ArcadeType.Caption,
             color = Arcade.Muted,

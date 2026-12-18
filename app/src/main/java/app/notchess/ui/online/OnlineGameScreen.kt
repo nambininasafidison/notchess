@@ -116,7 +116,6 @@ fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenRevie
                 BrowsableMoveList(
                     moves = game.moves,
                     browsing = browsing,
-                    emptyHint = if (game.me == Side.WHITE) tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.") else tr("You have Black.", "Tu as les Noirs."),
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Column(

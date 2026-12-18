@@ -70,29 +70,6 @@ fun CoachScreen(
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
-            Text(
-                if (profile.isProvisional) {
-                    val left = PlayerProfile.PROVISIONAL_GAMES - profile.ratedGames
-                    if (left == 1) {
-                        tr(
-                            "1 more rated game against Stockfish to pin down your real level.",
-                            "Encore 1 partie classée contre Stockfish pour fixer ton vrai niveau.",
-                        )
-                    } else {
-                        tr(
-                            "$left more rated games against Stockfish to pin down your real level.",
-                            "Encore $left parties classées contre Stockfish pour fixer ton vrai niveau.",
-                        )
-                    }
-                } else {
-                    tr(
-                        "Updated after every rated game (no hints, no takebacks).",
-                        "Mis à jour après chaque partie classée (sans indice ni coup rejoué).",
-                    )
-                },
-                style = ArcadeType.BodySmall,
-                color = Arcade.Muted,
-            )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -75,7 +75,7 @@ fun PlayScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(tr("Free board", "Échiquier libre"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                     Text(
-                        tr("You play both sides. No clock, no limits.", "Tu joues les deux camps. Sans chrono, sans limite."),
+                        tr("Alone or with a friend, on the same phone. No clock, no limits.", "Seul ou avec un ami, sur le même téléphone. Sans chrono, sans limite."),
                         style = ArcadeType.BodySmall,
                         color = Arcade.Muted,
                     )
@@ -130,22 +130,14 @@ private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, n
                     dot = if (side == Side.WHITE) Arcade.Text else Arcade.Ink,
                 )
             }
-            Text(
-                if (savedGame != null) {
-                    val move = savedGame.moves.size / 2 + 1
-                    tr(
-                        "Your game is waiting, at move $move.",
-                        "Ta partie t'attend, au coup $move.",
-                    )
-                } else {
-                    tr(
-                        "Every game comes with a full report. Your mistakes become reviews.",
-                        "Chaque partie a son bilan complet. Tes erreurs deviennent des révisions.",
-                    )
-                },
-                style = ArcadeType.BodySmall,
-                color = Arcade.CobaltTint,
-            )
+            if (savedGame != null) {
+                val move = savedGame.moves.size / 2 + 1
+                Text(
+                    tr("Your game is waiting, at move $move.", "Ta partie t'attend, au coup $move."),
+                    style = ArcadeType.BodySmall,
+                    color = Arcade.CobaltTint,
+                )
+            }
             ArcadeButton(
                 if (savedGame != null) tr("Resume game", "Reprendre la partie") else tr("Play", "Jouer"),
                 onClick = onPlay,

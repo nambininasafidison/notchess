@@ -159,14 +159,6 @@ private fun LevelChoice(onLevel: (SelfAssessedLevel) -> Unit, onTest: () -> Unit
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(tr("Where do you start?", "Tu pars d'où ?"), style = ArcadeType.Headline, color = Arcade.Text)
-        Text(
-            tr(
-                "It's only a starting point: your level follows your games.",
-                "C'est juste un point de départ : ton niveau suit tes parties.",
-            ),
-            style = ArcadeType.BodySmall,
-            color = Arcade.Muted,
-        )
         ArcadeButton(
             tr("Take the placement test · 2 min", "Passer le test de niveau · 2 min"),
             onClick = onTest,
