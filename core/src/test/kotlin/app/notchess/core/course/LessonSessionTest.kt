@@ -309,4 +309,33 @@ class DrillTest {
         assertEquals(2, score.clean)
         assertEquals(1, score.replaced)
     }
+
+    @Test
+    fun practiceCountsFirstTriesOnly() {
+        var score = DrillScore(goal = 2, rule = DrillRule.FIRST_TRY)
+        score = score.onSolved(firstTry = false).onReplaced().onSolved(firstTry = true)
+        assertEquals(1, score.counted)
+        assertFalse(score.isComplete)
+        score = score.onSolved(firstTry = true)
+        assertTrue(score.isComplete && score.isPassed)
+    }
+
+    @Test
+    fun aTestIsPassedWithItsMark() {
+        val test = Curriculum.drillScore(Curriculum.stage("w01-14")!!)
+        assertEquals(DrillRule.TEST, test.rule)
+        assertEquals(Curriculum.MASTERY_POSITIONS, test.goal)
+        // 7 right, 3 wrong (one shown): passed after the 10th.
+        var score = (1..7).fold(test) { s, _ -> s.onSolved(firstTry = true) }
+        score = score.onSolved(firstTry = false).onSolved(firstTry = false)
+        assertFalse(score.isComplete)
+        score = score.onReplaced()
+        assertTrue(score.isComplete && score.isPassed)
+        // A fourth miss ends the test at once: the mark is out of reach.
+        val failed = (1..4).fold(test) { s, _ -> s.onSolved(firstTry = false) }
+        assertTrue(failed.isComplete)
+        assertFalse(failed.isPassed)
+        assertEquals(DrillRule.FIRST_TRY, Curriculum.drillScore(Curriculum.stage("w01-05")!!).rule)
+        assertEquals(DrillRule.SOLVED, Curriculum.drillScore(Curriculum.stage("w01-11")!!).rule, "the review")
+    }
 }

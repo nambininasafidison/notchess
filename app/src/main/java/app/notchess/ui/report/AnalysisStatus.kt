@@ -46,7 +46,7 @@ fun AnalysisBar(fraction: Float, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().testTag("analysis"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                tr("The coach is analysing the game…", "Le coach analyse la partie…"),
+                tr("Analysing the game…", "Analyse de la partie…"),
                 style = ArcadeType.BodySmall,
                 color = Arcade.TextSoft,
                 modifier = Modifier.weight(1f),
@@ -77,11 +77,11 @@ fun AnalysisBar(fraction: Float, modifier: Modifier = Modifier) {
 fun AnalysisFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            tr("Stockfish stopped before the end of the analysis.", "Stockfish s'est arrêté avant la fin de l'analyse."),
+            tr("The analysis couldn't be completed.", "L'analyse n'a pas pu aboutir."),
             style = ArcadeType.BodySmall,
             color = Arcade.Muted,
         )
-        QuietButton(tr("Analyse again", "Relancer l'analyse"), onClick = onRetry, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth(), height = 42.dp)
+        QuietButton(tr("Try again", "Réessayer"), onClick = onRetry, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth(), height = 42.dp)
     }
 }
 

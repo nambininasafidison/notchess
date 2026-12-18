@@ -11,8 +11,8 @@ THE JOURNEY
 REAL GAMES AGAINST STOCKFISH 19
 • Built into the app, works offline.
 • Adaptive: the opponent plays just above your rating, from beginner to full strength.
-• Play freely: during the game only Stockfish thinks, about its own move. Look back at the moves played at any time.
-• Once the game is over, the coach analyses it in one go: every move rated from brilliant to blunder, with the best move. Replay it automatically, move by move or from one key moment to the next.
+• Look back at the moves played at any time during the game.
+• A full report after every game: each move rated from brilliant to blunder, with the best move. Replay it automatically, move by move or from one key moment to the next.
 
 TACTICS
 • Tens of thousands of puzzles from the Lichess database, picked a notch above your puzzle rating.

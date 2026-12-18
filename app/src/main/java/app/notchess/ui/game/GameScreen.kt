@@ -1,21 +1,14 @@
 package app.notchess.ui.game
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,49 +16,52 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Side
 import app.notchess.core.coach.EngineSettings
-import app.notchess.core.coach.MoveQuality
+import app.notchess.core.course.Curriculum
 import app.notchess.core.play.Phase
 import app.notchess.core.play.SessionState
 import app.notchess.data.AppServices
+import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.board.BoardArrow
-import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
+import app.notchess.ui.components.BoardAction
+import app.notchess.ui.components.BoardActionBar
+import app.notchess.ui.components.BoardArea
+import app.notchess.ui.components.BoardOption
 import app.notchess.ui.components.BrowsableMoveList
+import app.notchess.ui.components.BrowseActions
 import app.notchess.ui.components.LoadingEmblem
+import app.notchess.ui.components.OptionsAction
+import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.moveAt
 import app.notchess.ui.components.positionAfter
 import app.notchess.ui.components.rememberMoveBrowsing
-import app.notchess.ui.i18n.localized
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -77,38 +73,42 @@ fun GameScreen(
     onBack: () -> Unit,
     /** Opens the report of the finished game (its id in the history). */
     onOpenReport: ((Long) -> Unit)? = null,
-    /** A world's boss to challenge instead of the adaptive opponent. */
-    boss: BossChallenge? = null,
+    /** A journey stage's game (a world's game or boss) instead of the adaptive opponent. */
+    stageGame: StageGame? = null,
     viewModel: GameViewModel = viewModel {
-        GameViewModel(services.engines, services.profiles, services.sounds, history = services.history, reports = services.reports, boss = boss)
+        GameViewModel(services.engines, services.profiles, services.sounds, history = services.history, reports = services.reports, stageGame = stageGame)
     },
 ) {
-    LaunchedEffect(boss) { viewModel.ensureGame(boss) }
+    LaunchedEffect(stageGame) { viewModel.ensureGame(stageGame) }
     val state = viewModel.state ?: return
     val browsing = rememberMoveBrowsing(state.moves.size)
 
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding(),
-    ) {
-        // The board takes the full width, except on a short screen: there is always room
-        // left for a status panel below the bars and the move list.
-        val boardSize = min(maxWidth - 32.dp, maxHeight - 380.dp).coerceAtLeast(200.dp)
+    val scroll = rememberScrollState()
+    val over = state.phase == Phase.OVER
+    val resigning = viewModel.confirmingResign && !over
+    val playing = !over && state.phase != Phase.STARTING && state.phase != Phase.ENGINE_ERROR
+    LaunchedEffect(over, resigning) {
+        // Game over, or resigning: the panel comes into view under the board.
+        if (over || resigning) {
+            withFrameNanos { }
+            scroll.animateScrollTo(scroll.maxValue)
+        }
+    }
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    // No way back out of a game being played, as on chess sites: Back offers the options
+    // (resign…) instead, and the back button shows once the game is over.
+    PlatformBackHandler(enabled = playing) { optionsOpen = true }
+    Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
+                .background(Arcade.Background)
+                .statusBarsPadding()
                 .testTag("game")
-                .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" },
+                .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" + hintState(state) },
         ) {
-            TopBar(state, viewModel.playerElo, viewModel.boss, onBack)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
+            TopBar(state, viewModel.stageGame, viewModel.matchGame, onBack.takeIf { !playing })
+            BoardArea(reserve = 148.dp, scroll = scroll) { slot ->
                 // Looking back at an earlier position: nothing to play there, no hint drawn.
                 val shown = browsing.shown
                 ChessBoard(
@@ -118,47 +118,33 @@ fun GameScreen(
                     arrows = if (shown == null) arrowsFor(state) else emptyList(),
                     tints = if (shown == null) tintsFor(state) else emptyList(),
                     movableSide = if (shown == null && state.isPlayerTurn) state.config.playerSide else null,
+                    cornerRadius = slot.corner,
                     onMove = viewModel::play,
-                    modifier = Modifier.size(boardSize),
+                    modifier = Modifier.size(slot.size),
                 )
-            }
-            PlayerRow(state, viewModel.playerElo)
-            BrowsableMoveList(
-                moves = state.moves,
-                browsing = browsing,
-                emptyHint = when {
-                    state.phase == Phase.OVER -> ""
-                    state.config.playerSide == Side.WHITE -> tr("You have White: you move first.", "Tu as les Blancs : à toi d'ouvrir.")
-                    else -> tr("You have Black: Stockfish moves first.", "Tu as les Noirs : Stockfish ouvre.")
-                },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            if (state.phase == Phase.STARTING) {
-                // The engine is starting (the first time, its network is unpacked too).
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LoadingEmblem(tr("Stockfish is warming up…", "Stockfish se prépare…"), size = 72.dp)
-                }
-            } else {
+                PlayerRow(state, viewModel.playerElo)
+                BrowsableMoveList(
+                    moves = state.moves,
+                    browsing = browsing,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
                 Column(
                     Modifier
-                        .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     when {
-                        viewModel.confirmingResign && state.phase != Phase.OVER ->
+                        // The engine is starting (the first time, its network is unpacked too).
+                        state.phase == Phase.STARTING -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            LoadingEmblem(tr("Getting the game ready…", "Préparation de la partie…"), size = 72.dp)
+                        }
+                        viewModel.confirmingResign && !over ->
                             ResignPanel(onResign = viewModel::resign, onCancel = viewModel::cancelResign)
-                        state.phase == Phase.OVER -> state.summary?.let { summary ->
+                        over -> state.summary?.let { summary ->
                             val reportId = viewModel.reportId
-                            viewModel.boss?.let { BossResult(it, viewModel.bossBeaten) }
+                            val outcome = viewModel.outcome
+                            viewModel.stageGame?.let { game -> outcome?.let { StageGameResult(game, it) } }
                             EndPanel(
                                 summary = summary,
                                 eloChange = viewModel.eloChange,
@@ -167,47 +153,61 @@ fun GameScreen(
                                 analysisFailed = viewModel.analysisFailed,
                                 onRetryAnalysis = viewModel::retryAnalysis,
                                 onNewGame = viewModel::newGame,
+                                newGameLabel = if (outcome?.match?.isOver == false) tr("Next game", "Partie suivante") else null,
                                 onBack = onBack,
                                 onReport = if (onOpenReport != null && reportId != null) ({ onOpenReport(reportId) }) else null,
                             )
                         }
-                        state.phase == Phase.ENGINE_ERROR -> EngineErrorPanel(state.error?.localized(), onRetry = viewModel::retryEngine)
+                        state.phase == Phase.ENGINE_ERROR -> EngineErrorPanel(onRetry = viewModel::retryEngine)
                         else -> StatusPanel(state)
                     }
                 }
             }
-            if (state.phase == Phase.OVER) {
-                // Game over: the summary buttons are enough, so leave it the room.
-                Spacer(Modifier.navigationBarsPadding())
-            } else {
-                ActionBar(
-                    state = state,
-                    hintActive = state.hint != null,
-                    onHint = {
+            BoardActionBar {
+                OptionsAction(onClick = { optionsOpen = true })
+                BoardAction(
+                    tr("Hint", "Indice"),
+                    AppIcons.Bulb,
+                    onClick = {
                         browsing.live()
                         viewModel.hint()
                     },
-                    onUndo = viewModel::undo,
-                    onFlip = viewModel::flip,
-                    onResign = viewModel::askResign,
+                    enabled = state.isPlayerTurn,
+                    highlight = if (state.hint != null || state.hintPending) Arcade.Yellow else null,
                 )
+                BrowseActions(browsing)
             }
+        }
+        if (optionsOpen) {
+            OptionsSheet(
+                listOf(
+                    BoardOption(tr("Take back", "Reprendre le coup"), {
+                        browsing.live()
+                        viewModel.undo()
+                    }, enabled = state.canUndo && !over),
+                    BoardOption(tr("Flip the board", "Tourner l'échiquier"), viewModel::flip),
+                    BoardOption(tr("Resign", "Abandonner"), viewModel::askResign, enabled = playing, danger = true),
+                ),
+                onDismiss = { optionsOpen = false },
+            )
         }
     }
 }
 
 @Composable
-private fun TopBar(state: SessionState, playerElo: Int, boss: BossChallenge?, onBack: () -> Unit) {
+private fun TopBar(state: SessionState, stageGame: StageGame?, matchGame: Int, onBack: (() -> Unit)?) {
     val opponent = state.config.opponentElo
-    val gap = opponent - playerElo
     val subtitle = when (state.phase) {
-        Phase.STARTING -> tr("Warming up…", "Se prépare…")
+        Phase.STARTING -> tr("Getting ready…", "Se prépare…")
         Phase.OPPONENT_TURN -> tr("Thinking…", "Réfléchit…")
         else -> when {
-            boss != null -> tr("Boss of world ${boss.world}", "Boss du monde ${boss.world}")
-            EngineSettings.isFullStrength(opponent) -> tr("Full strength, no limits", "Pleine puissance, sans limite")
-            gap >= 0 -> tr("+$gap above you · adaptive", "+$gap sur toi · adaptatif")
-            else -> tr("${-gap} below you · adaptive", "${-gap} sous toi · adaptatif")
+            stageGame?.isBoss == true -> tr(
+                "Boss of world ${stageGame.world} · game $matchGame of ${Curriculum.BOSS_GAMES}",
+                "Boss du monde ${stageGame.world} · partie $matchGame sur ${Curriculum.BOSS_GAMES}",
+            )
+            stageGame != null -> tr("World ${stageGame.world} game", "Partie du monde ${stageGame.world}")
+            state.aids > 0 -> tr("Unrated game", "Partie non classée")
+            else -> tr("Rated game", "Partie classée")
         }
     }
     Row(
@@ -217,7 +217,7 @@ private fun TopBar(state: SessionState, playerElo: Int, boss: BossChallenge?, on
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+        if (onBack != null) RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
         Row(
             Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
@@ -233,7 +233,7 @@ private fun TopBar(state: SessionState, playerElo: Int, boss: BossChallenge?, on
                 Icon(AppIcons.Engine, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Column {
-                val strength = if (EngineSettings.isFullStrength(opponent)) "max" else formatNumber(opponent)
+                val strength = if (EngineSettings.isFullStrength(opponent)) tr("full strength", "pleine puissance") else formatNumber(opponent)
                 Text("Stockfish · $strength", style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = ArcadeType.Caption, color = Arcade.CobaltLight)
             }
@@ -267,49 +267,12 @@ private fun PlayerRow(state: SessionState, playerElo: Int) {
     }
 }
 
-@Composable
-private fun ActionBar(
-    state: SessionState,
-    hintActive: Boolean,
-    onHint: () -> Unit,
-    onUndo: () -> Unit,
-    onFlip: () -> Unit,
-    onResign: () -> Unit,
-) {
-    val playing = state.phase != Phase.OVER && state.phase != Phase.STARTING && state.phase != Phase.ENGINE_ERROR
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Arcade.NavBackground)
-            .navigationBarsPadding(),
-    ) {
-        HorizontalDivider(thickness = 1.dp, color = Arcade.NavLine)
-        Row(Modifier.fillMaxWidth().height(72.dp)) {
-            Action(tr("Hint", "Indice"), AppIcons.Bulb, state.isPlayerTurn, onHint, Modifier.weight(1f), highlight = if (hintActive) Arcade.Yellow else null)
-            Action(tr("Undo", "Annuler"), AppIcons.Undo, state.canUndo, onUndo, Modifier.weight(1f))
-            Action(tr("Flip", "Tourner"), AppIcons.Flip, true, onFlip, Modifier.weight(1f))
-            Action(tr("Resign", "Abandon"), AppIcons.Flag, playing, onResign, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun Action(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit, modifier: Modifier, highlight: Color? = null) {
-    val color = when {
-        !enabled -> Arcade.Faint.copy(alpha = 0.6f)
-        highlight != null -> highlight
-        else -> Arcade.Muted
-    }
-    Column(
-        modifier
-            .fillMaxHeight()
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-        Text(label, style = ArcadeType.Label.copy(fontSize = 13.sp), color = color)
-    }
+/** The hint, for tests and accessibility services: it is only drawn on the board. */
+private fun hintState(state: SessionState): String = when {
+    state.hintPending -> ":hint=pending"
+    state.hint?.move != null -> ":hint=move"
+    state.hint != null -> ":hint=piece"
+    else -> ""
 }
 
 // --- What the hint draws on the board ---

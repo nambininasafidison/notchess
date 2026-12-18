@@ -8,8 +8,6 @@ object Arcade {
     val Surface = Color(0xFF17191F)
     val Surface2 = Color(0xFF20232B)
     val Line = Color(0xFF2B2F39)
-    val NavBackground = Color(0xFF121418)
-    val NavLine = Color(0xFF23262E)
     val PathIdle = Color(0xFF252832)
     val LockedShadow = Color(0xFF14161B)
 

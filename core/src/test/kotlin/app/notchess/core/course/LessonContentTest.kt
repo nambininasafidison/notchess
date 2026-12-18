@@ -57,9 +57,11 @@ class LessonContentTest {
         val engine = startEngine() ?: return@runBlocking
         val problems = mutableListOf<String>()
         engine.use {
-            for (lesson in Lessons.all) {
+            for (lesson in Lessons.all + History.lessons) {
                 lesson.steps.forEachIndexed { i, step ->
                     val where = "${lesson.stageId} step ${i + 1}"
+                    // A clean hash for every step: its verdict must not depend on the steps checked before it.
+                    engine.newGame()
                     when (step) {
                         // A quick search settles most steps; a doubtful one is searched again
                         // deeper before it counts as wrong (two threads do not always agree at depth 14).
@@ -185,7 +187,7 @@ class LessonContentTest {
     @Test
     fun everyStepCanBeCompleted() {
         val problems = mutableListOf<String>()
-        for (lesson in Lessons.all) {
+        for (lesson in Lessons.all + History.lessons) {
             lesson.steps.forEachIndexed { i, step ->
                 val where = "${lesson.stageId} step ${i + 1}"
                 val session = LessonSession(Lesson(lesson.stageId, listOf(step)))

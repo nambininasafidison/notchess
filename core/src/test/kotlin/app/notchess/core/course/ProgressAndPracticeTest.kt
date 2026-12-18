@@ -132,11 +132,13 @@ class PracticeSetsTest {
         val bands = Curriculum.worlds.map { PracticeSets.band(it) }
         assertEquals(bands.map { it.first }.sorted(), bands.map { it.first })
         assertEquals(bands.map { it.last }.sorted(), bands.map { it.last })
-        assertTrue(bands.first().last <= 1000 && bands.last().first >= 1800)
+        assertTrue(bands.first().last <= 1100 && bands.last().first >= 2800, "from beginners to the hardest puzzles")
+        assertTrue(bands.all { it.last <= PracticeSets.MAX_PUZZLE })
         val set = PracticeSets.forStage("w01-08")!!
-        assertEquals(1000, set.target(1800), "a strong player still gets world 1 puzzles")
+        assertEquals(1100 + PracticeSet.ABOVE_BAND, set.target(1800), "a strong player gets world 1's themes, a notch harder")
         assertEquals(700, set.target(700))
-        assertEquals(400, set.target(250))
+        assertEquals(500, set.target(250))
+        assertEquals(700, set.testTarget, "the test stays at the world's level")
     }
 
     private fun puzzle(id: String, rating: Int, vararg themes: String) = Puzzle(

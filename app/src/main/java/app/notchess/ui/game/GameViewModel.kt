@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import app.notchess.core.Move
 import app.notchess.core.Side
 import app.notchess.core.audio.Sound
+import app.notchess.core.coach.EngineLadder
 import app.notchess.core.course.Curriculum
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.play.GameConfig
@@ -32,8 +33,8 @@ import kotlinx.coroutines.launch
  * over it goes to the history and the coach analyses it as a whole ([ReportAnalysis]):
  * the accuracy and the mistakes to review come from that analysis.
  * Every move of either side makes its board sound; a win plays the success chime.
- * With a [boss], the game is that boss's challenge: its strength, White for the player,
- * nothing saved to resume; a win completes the boss stage.
+ * With a [stageGame], the game is a journey stage's: its strength, nothing saved to resume;
+ * a win clears a game stage, a boss match is played out game by game (see [StageGameOutcome]).
  */
 class GameViewModel(
     private val engines: EngineFactory,
@@ -43,14 +44,18 @@ class GameViewModel(
     private val history: GameHistoryRepository? = null,
     /** Analyses the finished game for its report; null to leave it unanalysed. */
     private val reports: ReportAnalysis? = null,
-    boss: BossChallenge? = null,
+    stageGame: StageGame? = null,
 ) : ViewModel() {
-    /** The boss being challenged, null for a normal game. */
-    var boss by mutableStateOf(boss)
+    /** The journey stage being played, null for a normal game. */
+    var stageGame by mutableStateOf(stageGame)
         private set
 
-    /** The boss was beaten in this game. */
-    var bossBeaten by mutableStateOf(false)
+    /** What the finished game did for [stageGame]. */
+    var outcome by mutableStateOf<StageGameOutcome?>(null)
+        private set
+
+    /** Number of this game in its boss match, from 1. */
+    var matchGame by mutableStateOf(1)
         private set
 
     private var session: GameSession? = null
@@ -91,17 +96,22 @@ class GameViewModel(
 
     private val listener = object : SessionListener {
         override fun onProgress(snapshot: SessionSnapshot) {
-            if (boss == null) profiles.saveGame(snapshot)
+            if (stageGame == null) profiles.saveGame(snapshot)
         }
 
         override fun onFinished(summary: GameSummary) {
             eloChange = profiles.recordGame(summary)
-            val challenge = boss
-            if (challenge == null) {
-                profiles.saveGame(null)
-            } else if (summary.playerScore == 1.0) {
-                Curriculum.stage(challenge.stageId)?.let(profiles::completeStage)
-                bossBeaten = true
+            val challenge = stageGame
+            val stage = challenge?.let { Curriculum.stage(it.stageId) }
+            val won = summary.playerScore == 1.0
+            when {
+                challenge == null -> profiles.saveGame(null)
+                stage == null -> Unit
+                challenge.isBoss -> outcome = StageGameOutcome(won, profiles.recordBossGame(stage, summary.playerScore))
+                else -> {
+                    if (won) profiles.completeStage(stage)
+                    outcome = StageGameOutcome(won, null)
+                }
             }
             if (summary.playerScore == 1.0) sounds.play(Sound.SUCCESS)
             saveToHistory(summary)
@@ -112,10 +122,10 @@ class GameViewModel(
         open()
     }
 
-    /** When the screen opens: a new game if the previous one is over, or another boss (or none) is asked for. */
-    fun ensureGame(boss: BossChallenge? = null) {
-        if (boss != this.boss) {
-            this.boss = boss
+    /** When the screen opens: a new game if the previous one is over, or another stage (or none) is asked for. */
+    fun ensureGame(stageGame: StageGame? = null) {
+        if (stageGame != this.stageGame) {
+            this.stageGame = stageGame
             newGame()
         } else if (state?.phase == Phase.OVER) {
             newGame()
@@ -164,16 +174,18 @@ class GameViewModel(
     }
 
     private fun open() {
-        val challenge = boss
-        // A boss game is never resumed nor saved: the game in progress, if any, waits.
+        val challenge = stageGame
+        // A journey game is never resumed nor saved: the game in progress, if any, waits.
         val saved = if (challenge == null) profiles.savedGame else null
-        val config = challenge?.let { GameConfig(playerSide = Side.WHITE, opponentElo = it.elo) }
+        val match = challenge?.takeIf { it.isBoss }?.let { profiles.bossMatch(it.stageId) }
+        matchGame = match?.nextGame ?: 1
+        val config = challenge?.let { GameConfig(playerSide = match?.nextSide ?: profiles.takeSide(), opponentElo = it.elo) }
             ?: saved?.config
             ?: GameConfig(
                 playerSide = profiles.nextSide(),
-                opponentElo = profiles.profile.rating.nextOpponent,
+                opponentElo = EngineLadder.playable(profiles.profile.rating.nextOpponent),
             )
-        bossBeaten = false
+        outcome = null
         playerElo = profiles.profile.elo
         eloChange = null
         reportId = null

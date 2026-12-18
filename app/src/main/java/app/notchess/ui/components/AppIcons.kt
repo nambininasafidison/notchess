@@ -53,6 +53,12 @@ object AppIcons {
     val Pause by lazy { filled("pause", rect(6f, 5f, 4f, 14f, 1f) + rect(14f, 5f, 4f, 14f, 1f)) }
     val First by lazy { stroke("first", "M7 6v12", "M17 6l-6 6 6 6", width = 2.4f) }
     val Last by lazy { stroke("last", "M17 6v12", "M7 6l6 6-6 6", width = 2.4f) }
+    val Eye by lazy { stroke("eye", "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z", circle(12f, 12f, 3f)) }
+    val Help by lazy { stroke("help", circle(12f, 12f, 9f), "M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 4", "M12 17.6v.1", width = 2.1f) }
+    val Menu by lazy { stroke("menu", "M4 7h16M4 12h16M4 17h16", width = 2.2f) }
+    val Heart by lazy { filled("heart", "M12 20.5s-8-5-8-10.8A4.6 4.6 0 0 1 12 6.9a4.6 4.6 0 0 1 8 2.8c0 5.8-8 10.8-8 10.8z") }
+    val Timer by lazy { stroke("timer", circle(12f, 13.5f, 8f), "M12 9.5v4l2.6 2.2", "M9.5 2.5h5", width = 2.2f) }
+    val Themes by lazy { stroke("themes", rect(3.5f, 3.5f, 7f, 7f, 2f), rect(13.5f, 3.5f, 7f, 7f, 2f), rect(3.5f, 13.5f, 7f, 7f, 2f), rect(13.5f, 13.5f, 7f, 7f, 2f)) }
     val Star by lazy {
         filled("star", "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z")
     }

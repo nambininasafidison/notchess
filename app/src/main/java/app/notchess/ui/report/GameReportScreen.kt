@@ -8,18 +8,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,9 +51,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -61,11 +66,18 @@ import app.notchess.core.coach.MoveQuality
 import app.notchess.core.review.GameRecord
 import app.notchess.core.review.GameReport
 import app.notchess.core.review.KeyMoment
+import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
+import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BoardAction
+import app.notchess.ui.components.BoardActionBar
+import app.notchess.ui.components.BoardArea
+import app.notchess.ui.components.BoardPrimaryAction
 import app.notchess.ui.components.Panel
+import app.notchess.ui.components.RisingKing
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.game.QualityStyle
@@ -73,9 +85,9 @@ import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
-import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Time on each move when the game replays on its own. */
 private const val AUTOPLAY_MS = 1_100L
@@ -113,7 +125,7 @@ fun GameReportScreen(
     // Every turning point, for the "key moment" buttons (the panel shows the heaviest).
     val keyPlies = remember(record, playable) { GameReport.keyMoments(record, max = Int.MAX_VALUE).map { it.ply }.filter { it < playable } }
     // The ply shown on the board; -1 is the starting position.
-    var selected by rememberSaveable(record.id) { mutableStateOf(playable - 1) }
+    var selected by rememberSaveable(record.id) { mutableStateOf(-1) }
     var playing by rememberSaveable(record.id) { mutableStateOf(false) }
     // Any move chosen by hand stops the replay.
     val select = { ply: Int ->
@@ -129,83 +141,142 @@ fun GameReportScreen(
         delay(AUTOPLAY_MS)
         selected += 1
     }
-    val controls = ReplayControls(
-        canBack = selected > -1,
-        canForward = selected < playable - 1,
-        playing = playing,
-        previousMoment = keyPlies.lastOrNull { it < selected },
-        nextMoment = keyPlies.firstOrNull { it > selected },
-        onFirst = { select(-1) },
-        onPrevious = { select(selected - 1) },
-        onPlay = {
-            if (playing) {
-                playing = false
-            } else {
-                // From the end, the replay starts again from the beginning.
-                if (selected >= playable - 1) selected = -1
-                playing = true
-            }
-        },
-        onNext = { select(selected + 1) },
-        onLast = { select(playable - 1) },
-        onMoment = { select(it) },
-    )
-
-    BoxWithConstraints(
+    // The summary first; the review then goes through the game move by move.
+    var reviewing by rememberSaveable(record.id) { mutableStateOf(false) }
+    val review = { ply: Int ->
+        select(ply)
+        reviewing = true
+    }
+    PlatformBackHandler(enabled = reviewing) {
+        playing = false
+        reviewing = false
+    }
+    if (!reviewing) {
+        Summary(
+            record = record,
+            positions = positions,
+            sans = sans,
+            counts = counts,
+            curve = curve,
+            moments = moments,
+            analysisProgress = analysisProgress,
+            analysisFailed = analysisFailed,
+            onAnalyse = onAnalyse,
+            onBack = onBack,
+            onReview = review,
+        )
+        return
+    }
+    val atEnd = selected >= playable - 1
+    val nextMoment = keyPlies.firstOrNull { it > selected }
+    Column(
         Modifier
             .fillMaxSize()
             .background(Arcade.Background)
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .testTag("report")
+            .semantics { stateDescription = "ply=$selected/$playable" + if (playing) " playing" else "" },
     ) {
-        val boardSize = min(maxWidth - 32.dp - 18.dp, maxHeight * 0.42f).coerceAtLeast(180.dp)
+        Header(record, onBack = { reviewing = false })
+        // The coach above the board and the moves under it keep their room: the board stays put.
+        BoardArea(reserve = 164.dp) { slot ->
+            CoachBubble(record, positions, sans, selected)
+            val boardSize = slot.size - EVAL_BAR_WIDTH
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                ReportEvalBar(record, selected, slot.corner, Modifier.width(EVAL_BAR_WIDTH).height(boardSize))
+                ReportBoard(record, positions, selected, slot.corner, Modifier.size(boardSize))
+            }
+            MoveStrip(record, positions, sans, selected, select)
+        }
+        BoardActionBar {
+            BoardAction(
+                tr("Key moment", "Moment fort"),
+                AppIcons.Star,
+                onClick = { nextMoment?.let(select) },
+                enabled = nextMoment != null,
+            )
+            BoardAction(
+                if (playing) tr("Pause", "Pause") else tr("Play", "Lecture"),
+                if (playing) AppIcons.Pause else AppIcons.Play,
+                onClick = {
+                    if (playing) {
+                        playing = false
+                    } else {
+                        // From the end, the replay starts again from the beginning.
+                        if (selected >= playable - 1) selected = -1
+                        playing = true
+                    }
+                },
+                highlight = if (playing) Arcade.Coral else null,
+            )
+            BoardPrimaryAction(
+                if (atEnd) tr("Summary", "Résumé") else tr("Next", "Suivant"),
+                onClick = {
+                    if (atEnd) {
+                        playing = false
+                        reviewing = false
+                    } else {
+                        select(selected + 1)
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** How the game went, before the review: accuracy, moves by quality, the curve, the key moments. */
+@Composable
+private fun Summary(
+    record: GameRecord,
+    positions: List<Position>,
+    sans: List<String>,
+    counts: Map<MoveQuality, Int>,
+    curve: List<Pair<Int, Double>>,
+    moments: List<KeyMoment>,
+    analysisProgress: Float?,
+    analysisFailed: Boolean,
+    onAnalyse: () -> Unit,
+    onBack: () -> Unit,
+    onReview: (Int) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Arcade.Background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .testTag("report")
+            .semantics { stateDescription = "summary" },
+    ) {
+        Header(record, onBack)
         Column(
             Modifier
-                .fillMaxSize()
-                .testTag("report")
-                .semantics { stateDescription = "ply=$selected/$playable" + if (playing) " playing" else "" },
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Header(record, onBack)
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            ) {
-                ReportEvalBar(record, selected, Modifier.width(12.dp).height(boardSize))
-                ReportBoard(record, positions, selected, Modifier.size(boardSize))
-            }
-            MoveCaption(record, positions, sans, selected)
-            ReplayBar(controls)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (record.analysed) {
-                    CoachNote(record, positions, selected)
-                    SummaryPanel(record, counts)
-                    EvalPanel(record, curve, moments, selected, select)
-                    MomentsPanel(record, positions, sans, moments, select)
-                } else {
-                    Panel {
-                        if (analysisFailed && analysisProgress == null) {
-                            AnalysisFailed(onAnalyse)
-                        } else {
-                            AnalysisBar(analysisProgress ?: 0f)
-                            Text(
-                                tr("Meanwhile, you can already replay the moves.", "En attendant, tu peux déjà rejouer les coups."),
-                                style = ArcadeType.Caption,
-                                color = Arcade.Muted,
-                            )
-                        }
+            if (record.analysed) {
+                SummaryPanel(record, counts)
+                EvalPanel(record, curve, moments, selected = -1, select = onReview)
+                MomentsPanel(record, positions, sans, moments, select = onReview)
+            } else {
+                Panel {
+                    if (analysisFailed && analysisProgress == null) {
+                        AnalysisFailed(onAnalyse)
+                    } else {
+                        AnalysisBar(analysisProgress ?: 0f)
                     }
                 }
-                MovesPanel(record, positions, sans, selected, select)
-                Spacer(Modifier.height(8.dp))
             }
         }
+        ArcadeButton(
+            tr("Review the game", "Revoir la partie"),
+            onClick = { onReview(-1) },
+            icon = AppIcons.Play,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth(),
+        )
     }
 }
 
@@ -243,9 +314,9 @@ private fun Header(record: GameRecord, onBack: () -> Unit) {
 
 /** The board at the selected move: after it, or before it with the best move when it was an error. */
 @Composable
-private fun ReportBoard(record: GameRecord, positions: List<Position>, selected: Int, modifier: Modifier) {
+private fun ReportBoard(record: GameRecord, positions: List<Position>, selected: Int, corner: Dp, modifier: Modifier) {
     if (selected < 0) {
-        ChessBoard(positions.first(), orientation = record.playerSide, movableSide = null, modifier = modifier)
+        ChessBoard(positions.first(), orientation = record.playerSide, movableSide = null, cornerRadius = corner, modifier = modifier)
         return
     }
     val move = record.moves[selected]
@@ -261,6 +332,7 @@ private fun ReportBoard(record: GameRecord, positions: List<Position>, selected:
             movableSide = null,
             arrows = listOf(BoardArrow(move.from, move.to, style.color), BoardArrow(best.from, best.to, Arcade.Green)),
             badges = badges,
+            cornerRadius = corner,
             modifier = modifier,
         )
     } else {
@@ -270,6 +342,7 @@ private fun ReportBoard(record: GameRecord, positions: List<Position>, selected:
             movableSide = null,
             lastMove = move,
             badges = badges,
+            cornerRadius = corner,
             modifier = modifier,
         )
     }
@@ -277,7 +350,7 @@ private fun ReportBoard(record: GameRecord, positions: List<Position>, selected:
 
 /** The player's winning chances after the move shown, on White's side of the board. */
 @Composable
-private fun ReportEvalBar(record: GameRecord, selected: Int, modifier: Modifier) {
+private fun ReportEvalBar(record: GameRecord, selected: Int, corner: Dp, modifier: Modifier) {
     val playerWin = record.notes[selected]?.eval?.winPercent() ?: 50.0
     val whiteWin = if (record.playerSide == Side.WHITE) playerWin else 100.0 - playerWin
     val fraction by animateFloatAsState((whiteWin / 100.0).toFloat().coerceIn(0.03f, 0.97f), tween(350), label = "eval")
@@ -285,7 +358,7 @@ private fun ReportEvalBar(record: GameRecord, selected: Int, modifier: Modifier)
     val description = if (score != null) tr("Evaluation $score", "Évaluation $score") else tr("Evaluation unknown", "Évaluation inconnue")
     Column(
         modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(corner))
             .background(Arcade.Line)
             .semantics { contentDescription = description },
     ) {
@@ -299,166 +372,151 @@ private fun ReportEvalBar(record: GameRecord, selected: Int, modifier: Modifier)
     }
 }
 
-/** The move shown: its number, its quality and, for an error, the move to play instead. */
+/**
+ * The coach on the move shown, above the board: the move and what it was worth, then why;
+ * the best move when it was an error. Its room is kept, so the board doesn't move.
+ */
 @Composable
-private fun MoveCaption(record: GameRecord, positions: List<Position>, sans: List<String>, selected: Int) {
+private fun CoachBubble(record: GameRecord, positions: List<Position>, sans: List<String>, selected: Int) {
     val language = LocalLanguage.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (selected < 0) {
-            Text(tr("Start", "Départ"), style = ArcadeType.Strong, color = Arcade.Text)
-            Text(tr("Tap a move to see it", "Touche un coup pour le voir"), style = ArcadeType.Caption, color = Arcade.Muted)
-            return@Column
+    val quality = record.notes.getOrDefault(selected, null)?.quality?.takeIf { selected >= 0 && record.isPlayerMove(selected) }
+    val parts = remember(record, selected, language) { if (selected >= 0) GameReport.explanation(record, positions, selected, language) else null }
+    val title: String
+    val body: AnnotatedString
+    when {
+        selected < 0 -> {
+            title = tr("Start of the game", "Début de la partie")
+            body = AnnotatedString(tr("Let's go through your game together.", "On revoit ta partie ensemble."))
         }
-        val quality = record.notes[selected]?.quality?.takeIf { record.isPlayerMove(selected) }
-        Text(
-            moveLabel(positions[selected], sans[selected]) + quality?.symbol.orEmpty(),
-            style = ArcadeType.Strong,
-            color = quality?.let { QualityStyle.of(it).text } ?: Arcade.Text,
-            maxLines = 1,
-        )
-        val best = record.notes[selected]?.best?.takeIf { quality?.isError == true }
-        val caption = when {
-            quality == null -> if (record.isPlayerMove(selected)) tr("Your move", "Ton coup") else "Stockfish"
-            best != null -> {
-                val bestSan = runCatching { positions[selected].toSan(best, language.notation) }.getOrDefault(best.uci)
-                quality.label(language) + tr(" · best was $bestSan", " · il fallait $bestSan")
+        quality == null -> {
+            title = moveLabel(positions[selected], sans[selected])
+            body = AnnotatedString(
+                if (record.isPlayerMove(selected)) tr("Your move.", "Ton coup.") else tr("Stockfish's move.", "Le coup de Stockfish."),
+            )
+        }
+        else -> {
+            title = moveLabel(positions[selected], sans[selected]) + " · " + quality.label(language)
+            val best = record.notes[selected]?.best?.takeIf { quality.isError }
+            body = when {
+                parts != null -> coachText(parts)
+                best != null -> {
+                    val bestSan = runCatching { positions[selected].toSan(best, language.notation) }.getOrDefault(best.uci)
+                    AnnotatedString(tr("The best move was $bestSan.", "Le meilleur coup était $bestSan."))
+                }
+                else -> AnnotatedString("")
             }
-            else -> quality.label(language)
         }
-        Text(caption, style = ArcadeType.Caption, color = Arcade.Muted, textAlign = TextAlign.Center)
     }
-}
-
-/** What the replay buttons can do, and what they do. */
-private class ReplayControls(
-    val canBack: Boolean,
-    val canForward: Boolean,
-    val playing: Boolean,
-    /** The key moments before and after the move shown, if any. */
-    val previousMoment: Int?,
-    val nextMoment: Int?,
-    val onFirst: () -> Unit,
-    val onPrevious: () -> Unit,
-    val onPlay: () -> Unit,
-    val onNext: () -> Unit,
-    val onLast: () -> Unit,
-    val onMoment: (Int) -> Unit,
-)
-
-/** Replay: start, previous, play or pause, next, end; then the previous and next key moments. */
-@Composable
-private fun ReplayBar(c: ReplayControls) {
-    Column(
+    val eval = record.notes.getOrDefault(selected, null)?.eval?.takeIf { selected >= 0 }?.display(language)
+    Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .heightIn(min = 104.dp)
+            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ReplayButton(AppIcons.First, tr("First move", "Premier coup"), c.canBack, c.onFirst, Modifier.weight(1f))
-            ReplayButton(AppIcons.Back, tr("Previous move", "Coup précédent"), c.canBack, c.onPrevious, Modifier.weight(1f))
-            val playLabel = if (c.playing) tr("Pause", "Pause") else tr("Play the game", "Rejouer la partie")
-            Box(
-                Modifier
-                    .weight(1.4f)
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(if (c.playing) Arcade.CobaltDeep else Arcade.Coral)
-                    .clickable(role = Role.Button, onClick = c.onPlay)
-                    .semantics { contentDescription = playLabel },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (c.playing) AppIcons.Pause else AppIcons.Play,
-                    contentDescription = null,
-                    tint = if (c.playing) Color.White else Arcade.OnCoral,
-                    modifier = Modifier.size(22.dp),
+        RisingKing(Modifier.size(44.dp), animated = false)
+        Column(
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Arcade.Surface)
+                .testTag("coach-note")
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (quality != null) QualityDot(quality, Modifier.size(22.dp))
+                Text(
+                    title,
+                    style = ArcadeType.Strong,
+                    color = quality?.let { QualityStyle.of(it).text } ?: Arcade.Text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                if (eval != null) Text(eval, style = ArcadeType.Label, color = Arcade.TextSoft)
             }
-            ReplayButton(AppIcons.ChevronRight, tr("Next move", "Coup suivant"), c.canForward, c.onNext, Modifier.weight(1f))
-            ReplayButton(AppIcons.Last, tr("Last move", "Dernier coup"), c.canForward, c.onLast, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MomentButton(
-                tr("Key moment", "Moment fort"),
-                tr("Previous key moment", "Moment fort précédent"),
-                c.previousMoment,
-                forward = false,
-                onMoment = c.onMoment,
-                modifier = Modifier.weight(1f),
-            )
-            MomentButton(
-                tr("Key moment", "Moment fort"),
-                tr("Next key moment", "Moment fort suivant"),
-                c.nextMoment,
-                forward = true,
-                onMoment = c.onMoment,
-                modifier = Modifier.weight(1f),
-            )
+            Text(body, style = ArcadeType.BodySmall, color = Arcade.TextSoft)
         }
     }
 }
 
+/** The moves in a line under the board, the one shown kept in view; arrows step through them. */
 @Composable
-private fun ReplayButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun MoveStrip(record: GameRecord, positions: List<Position>, sans: List<String>, selected: Int, select: (Int) -> Unit) {
+    val list = rememberLazyListState()
+    LaunchedEffect(selected) {
+        if (sans.isNotEmpty()) list.animateScrollToItem((selected - 2).coerceIn(0, sans.size - 1))
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StripArrow(AppIcons.Back, tr("Previous move", "Coup précédent"), enabled = selected > -1) { select(selected - 1) }
+        LazyRow(
+            Modifier.weight(1f),
+            state = list,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            items(sans.size) { ply ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val before = positions[ply]
+                    if (before.sideToMove == Side.WHITE || ply == 0) {
+                        Text(
+                            "${before.fullmoveNumber}${if (before.sideToMove == Side.WHITE) "." else "…"}",
+                            style = ArcadeType.Caption,
+                            color = Arcade.Faint,
+                            modifier = Modifier.padding(start = 6.dp, end = 2.dp),
+                        )
+                    }
+                    StripMove(record, sans, ply, selected, select)
+                }
+            }
+        }
+        StripArrow(AppIcons.ChevronRight, tr("Next move", "Coup suivant"), enabled = selected < sans.size - 1) { select(selected + 1) }
+    }
+}
+
+@Composable
+private fun StripArrow(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Arcade.Surface)
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = if (enabled) Arcade.TextSoft else Arcade.Faint.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = if (enabled) Arcade.TextSoft else Arcade.Faint.copy(alpha = 0.5f), modifier = Modifier.size(22.dp))
     }
 }
 
-/** Jumps to the previous or next key moment ([target]); dimmed when there is none that way. */
 @Composable
-private fun MomentButton(label: String, description: String, target: Int?, forward: Boolean, onMoment: (Int) -> Unit, modifier: Modifier) {
-    val enabled = target != null
-    val color = if (enabled) Arcade.Yellow else Arcade.Faint.copy(alpha = 0.6f)
-    Row(
-        modifier
-            .height(38.dp)
-            .clip(RoundedCornerShape(19.dp))
-            .background(Arcade.Surface)
-            .clickable(enabled = enabled, role = Role.Button) { target?.let(onMoment) }
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-    ) {
-        if (!forward) Icon(AppIcons.Back, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-        Icon(AppIcons.Star, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
-        Text(label, style = ArcadeType.Label, color = if (enabled) Arcade.TextSoft else Arcade.Faint, maxLines = 1)
-        if (forward) Icon(AppIcons.ChevronRight, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-    }
-}
-
-/** The coach's words on the player's move shown, from the analysis. */
-@Composable
-private fun CoachNote(record: GameRecord, positions: List<Position>, selected: Int) {
-    val language = LocalLanguage.current
-    val quality = record.notes[selected]?.quality?.takeIf { record.isPlayerMove(selected) } ?: return
-    val parts = remember(record, selected, language) { GameReport.explanation(record, positions, selected, language) } ?: return
-    val style = QualityStyle.of(quality)
-    Panel(Modifier.testTag("coach-note"), accent = style.color) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QualityDot(quality, Modifier.size(30.dp))
-            Text(quality.label(language), style = ArcadeType.TitleSmall, color = style.text, modifier = Modifier.weight(1f))
-            record.notes[selected]?.eval?.let {
-                Text(it.display(language), style = ArcadeType.Label, color = Arcade.TextSoft)
-            }
-        }
-        Text(coachText(parts), style = ArcadeType.Body, color = Arcade.TextSoft)
-    }
+private fun StripMove(record: GameRecord, sans: List<String>, ply: Int, selected: Int, select: (Int) -> Unit) {
+    val quality = record.notes[ply]?.quality?.takeIf { record.isPlayerMove(ply) }
+    val isSelected = ply == selected
+    Text(
+        sans[ply] + quality?.symbol.orEmpty(),
+        style = ArcadeType.BodySmall.copy(fontWeight = if (isSelected || quality?.isError == true) FontWeight.Bold else FontWeight.Medium),
+        color = when {
+            isSelected -> Color.White
+            quality != null && (quality.isError || quality == MoveQuality.BRILLIANT) -> QualityStyle.of(quality).text
+            record.isPlayerMove(ply) -> Arcade.Text
+            else -> Arcade.TextSoft
+        },
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (isSelected) Arcade.Cobalt else Color.Transparent)
+            .clickable(role = Role.Button) { select(ply) }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    )
 }
 
 /** "12. Nf3" or "12… Nf6". */
@@ -475,19 +533,14 @@ private fun SummaryPanel(record: GameRecord, counts: Map<MoveQuality, Int>) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Accuracy", "Précision"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                 Text(
-                    if (record.rated) tr("Rated game", "Partie classée") else tr("Unrated: help taken", "Non classée : aide prise"),
+                    if (record.rated) tr("Rated game", "Partie classée") else tr("Unrated game", "Partie non classée"),
                     style = ArcadeType.Caption,
                     color = Arcade.Muted,
                 )
             }
         }
-        val qualities = MoveQuality.entries
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (column in listOf(qualities.take(4), qualities.drop(4))) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (q in column) QualityCount(q, counts[q] ?: 0)
-                }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (q in MoveQuality.entries) QualityCount(q, counts[q] ?: 0)
         }
     }
 }
@@ -496,17 +549,28 @@ private fun SummaryPanel(record: GameRecord, counts: Map<MoveQuality, Int>) {
 private fun QualityCount(quality: MoveQuality, count: Int) {
     val style = QualityStyle.of(quality)
     val faded = count == 0
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QualityDot(quality, Modifier.size(22.dp), faded)
+    // One line per quality, as a table: its name, how many, its mark.
+    Row(
+        Modifier.fillMaxWidth().height(36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
         Text(
             quality.label(LocalLanguage.current),
-            style = ArcadeType.Caption,
-            color = if (faded) Arcade.Faint else Arcade.TextSoft,
+            style = ArcadeType.Body,
+            color = if (faded) Arcade.Faint else Arcade.Text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(count.toString(), style = ArcadeType.Strong, color = if (faded) Arcade.Faint else style.text)
+        Text(
+            count.toString(),
+            style = ArcadeType.TitleSmall,
+            color = if (faded) Arcade.Faint else style.text,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(36.dp),
+        )
+        QualityDot(quality, Modifier.size(26.dp), faded)
     }
 }
 
@@ -538,7 +602,7 @@ private fun EvalPanel(
             Text(tr("move by move", "coup par coup"), style = ArcadeType.Caption, color = Arcade.Muted)
         }
         if (curve.size < 2) {
-            Text(tr("Not enough analysis for a graph.", "Pas assez d'analyse pour un graphique."), style = ArcadeType.BodySmall, color = Arcade.Muted)
+            Text(tr("No graph for this game.", "Pas de courbe pour cette partie."), style = ArcadeType.BodySmall, color = Arcade.Muted)
             return@Panel
         }
         val plies = record.moves.size.coerceAtLeast(1)
@@ -635,70 +699,6 @@ private fun MomentsPanel(
     }
 }
 
-@Composable
-private fun MovesPanel(
-    record: GameRecord,
-    positions: List<Position>,
-    sans: List<String>,
-    selected: Int,
-    select: (Int) -> Unit,
-) {
-    Panel {
-        Text(tr("Moves", "Coups"), style = ArcadeType.Label, color = Arcade.CobaltLight)
-        // Rows of a white move and a black move; a game started by Black opens with "1…".
-        val rows = remember(sans, positions) {
-            val list = ArrayList<Pair<Int?, Int?>>()
-            var ply = 0
-            while (ply < sans.size) {
-                if (positions[ply].sideToMove == Side.BLACK) {
-                    list += null to ply
-                    ply++
-                } else {
-                    list += ply to (ply + 1).takeIf { it < sans.size }
-                    ply += 2
-                }
-            }
-            list
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            for ((white, black) in rows) {
-                val number = positions[white ?: black!!].fullmoveNumber
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("$number.", style = ArcadeType.Caption, color = Arcade.Faint, modifier = Modifier.width(30.dp), textAlign = TextAlign.End)
-                    MoveCell(record, sans, white, selected, select, Modifier.weight(1f))
-                    MoveCell(record, sans, black, selected, select, Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MoveCell(record: GameRecord, sans: List<String>, ply: Int?, selected: Int, select: (Int) -> Unit, modifier: Modifier) {
-    if (ply == null) {
-        Text("…", style = ArcadeType.BodySmall, color = Arcade.Faint, modifier = modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-        return
-    }
-    val quality = record.notes[ply]?.quality?.takeIf { record.isPlayerMove(ply) }
-    val isSelected = ply == selected
-    Text(
-        sans[ply] + quality?.symbol.orEmpty(),
-        style = ArcadeType.BodySmall.copy(fontWeight = if (isSelected || quality?.isError == true) FontWeight.Bold else FontWeight.Normal),
-        color = when {
-            isSelected -> Color.White
-            quality != null && (quality.isError || quality == MoveQuality.BRILLIANT) -> QualityStyle.of(quality).text
-            record.isPlayerMove(ply) -> Arcade.Text
-            else -> Arcade.TextSoft
-        },
-        maxLines = 1,
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (isSelected) Arcade.Cobalt else Color.Transparent)
-            .clickable(role = Role.Button) { select(ply) }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    )
-}
-
 /** "87%" in English, "87 %" (no-break space) in French. */
 private fun percent(value: Double, language: Language): String {
     val n = value.roundToInt()
@@ -711,3 +711,5 @@ private fun accuracyColor(accuracy: Double?): Color = when {
     accuracy >= 65 -> Arcade.Yellow
     else -> Arcade.RedLight
 }
+
+private val EVAL_BAR_WIDTH = 12.dp

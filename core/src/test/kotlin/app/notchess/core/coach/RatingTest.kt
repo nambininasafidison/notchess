@@ -6,19 +6,48 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class RatingTest {
+    private companion object {
+        const val DAY = 86_400_000L
+    }
+
     @Test
-    fun kFactorFollowsEarlyGamesAndStreaks() {
-        assertEquals(80, Elo.kFactor(0))
-        assertEquals(40, Elo.kFactor(10))
-        assertEquals(24, Elo.kFactor(30))
-        assertEquals(24, Elo.kFactor(30, winStreak = 0))
-        assertEquals(40, Elo.kFactor(30, winStreak = 1))
-        assertEquals(80, Elo.kFactor(30, winStreak = 2))
-        assertEquals(160, Elo.kFactor(30, winStreak = 4))
-        assertEquals(Elo.MAX_K, Elo.kFactor(30, winStreak = 9))
-        assertEquals(80, Elo.kFactor(0, winStreak = 1))
-        assertEquals(24, Elo.kFactor(30, momentum = -0.3), "a slump does not slow the rating down further")
-        assertEquals(174, Elo.kFactor(30, momentum = 0.3))
+    fun glickmansWorkedExample() {
+        // Mark Glickman, "Example of the Glicko-2 system" (2012): one rating period, three games.
+        val (rating, deviation, volatility) = Glicko.update(
+            rating = 1500.0,
+            deviation = 200.0,
+            volatility = 0.06,
+            results = listOf(
+                Glicko.Result(1400.0, 30.0, 1.0),
+                Glicko.Result(1550.0, 100.0, 0.0),
+                Glicko.Result(1700.0, 300.0, 0.0),
+            ),
+            tau = 0.5,
+        )
+        assertEquals(1464.06, rating, 0.01)
+        assertEquals(151.52, deviation, 0.01)
+        assertEquals(0.05999, volatility, 0.00001)
+    }
+
+    @Test
+    fun theDeviationShrinksWithGamesAndGrowsBackAway() {
+        var rating = Rating(elo = 1200)
+        assertTrue(rating.isProvisional)
+        repeat(12) { rating = rating.after(1200, if (it % 2 == 0) 1.0 else 0.0, now = DAY * (it + 1)) }
+        assertTrue(rating.deviation < Glicko.PROVISIONAL_DEVIATION, "settled after a dozen games: ${rating.deviation}")
+        assertTrue(!rating.isProvisional)
+        val back = Glicko.idleDeviation(rating.deviation, rating.volatility, 365 * DAY)
+        assertTrue(back > rating.deviation + 20, "a year away: ${rating.deviation} -> $back")
+        assertTrue(Glicko.idleDeviation(rating.deviation, rating.volatility, 0) == rating.deviation)
+    }
+
+    @Test
+    fun aWinRaisesALossLowersADrawAgainstAnEqualKeeps() {
+        val steady = Rating(value = 1500.0, deviation = 80.0)
+        assertTrue(steady.after(1500, 1.0).value > 1500)
+        assertTrue(steady.after(1500, 0.0).value < 1500)
+        assertEquals(1500.0, steady.after(1500, 0.5).value, 0.01)
+        assertTrue(steady.after(1900, 1.0).value - 1500 > steady.after(1500, 1.0).value - 1500, "beating a stronger engine is worth more")
     }
 
     @Test
@@ -41,15 +70,15 @@ class RatingTest {
 
     @Test
     fun streakResetsWithoutAWin() {
-        val start = Rating(elo = 1000, ratedGames = 40, winStreak = 3)
+        val start = Rating(value = 1000.0, deviation = 80.0, ratedGames = 40, winStreak = 3)
         val win = start.after(opponent = 1375, score = 1.0)
         assertEquals(4, win.winStreak)
         assertEquals(41, win.ratedGames)
-        assertTrue(win.elo > 1100, "a streak win against +375 pays off big: ${win.elo}")
+        assertTrue(win.elo > 1030, "a win against +375 pays off: ${win.elo}")
         assertEquals(0, start.after(1375, 0.5).winStreak)
         val loss = start.after(1375, 0.0)
         assertEquals(0, loss.winStreak)
-        assertTrue(loss.elo >= 985, "losing to a much stronger opponent costs little: ${loss.elo}")
+        assertTrue(loss.elo >= 990, "losing to a much stronger opponent costs little: ${loss.elo}")
     }
 
     /** Plays [games] rated games for a player whose true strength is [strength]. */

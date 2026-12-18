@@ -35,7 +35,7 @@ fun OnlineCard(onPlayOnline: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Play online on Lichess", "Jouer en ligne sur Lichess"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                 Text(
-                    tr("Real opponents. The coach stays quiet during the game.", "De vrais adversaires. Le coach se tait pendant la partie."),
+                    tr("Real opponents, rated or casual.", "De vrais adversaires, en partie classée ou amicale."),
                     style = ArcadeType.BodySmall,
                     color = Arcade.Muted,
                 )

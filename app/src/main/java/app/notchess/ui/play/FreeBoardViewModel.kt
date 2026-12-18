@@ -24,7 +24,7 @@ data class FreeBoardState(
     val canUndo: Boolean get() = moves.isNotEmpty()
 }
 
-/** Free game: the player plays both sides. Survives configuration changes. Each move makes its board sound. */
+/** Free game: one player, or two on the same phone, plays both sides. Survives configuration changes. Each move makes its board sound. */
 class FreeBoardViewModel(private val sounds: SoundPlayer = SoundPlayer.SILENT) : ViewModel() {
     private var game = Game()
     private var orientation = Side.WHITE

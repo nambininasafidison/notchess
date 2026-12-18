@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -25,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,14 +35,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Move
 import app.notchess.core.Notation
@@ -50,6 +51,7 @@ import app.notchess.core.Squares
 import app.notchess.core.review.ReviewStatus
 import app.notchess.data.ProfileRepository
 import app.notchess.data.SoundPlayer
+import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.StoredReview
 import app.notchess.ui.board.BoardArrow
@@ -57,6 +59,9 @@ import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BoardAction
+import app.notchess.ui.components.BoardActionBar
+import app.notchess.ui.components.BoardArea
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
@@ -82,6 +87,8 @@ fun ReviewsScreen(
     profiles: ProfileRepository,
     sounds: SoundPlayer = SoundPlayer.SILENT,
     onPlay: () -> Unit,
+    /** Opens the drill started from the list ([ReviewDrillScreen]). */
+    onOpenDrill: () -> Unit = {},
     viewModel: ReviewDrillViewModel = viewModel { ReviewDrillViewModel(profiles, sounds) },
 ) {
     val profile = profiles.profile
@@ -96,9 +103,48 @@ fun ReviewsScreen(
             .testTag("reviews")
             .semantics { stateDescription = "${viewModel.stage.name}:${viewModel.number}/${viewModel.total}:due=$due" },
     ) {
+        if (profile.reviews.isEmpty()) {
+            EmptyReviews(onPlay)
+        } else {
+            ReviewList(
+                profile,
+                now,
+                onStart = {
+                    viewModel.start()
+                    onOpenDrill()
+                },
+            )
+        }
+    }
+}
+
+/**
+ * The due positions one after the other, full screen, then how it went. Its own close button,
+ * Back or the end of the drill go back to the list ([onClose]).
+ */
+@Composable
+fun ReviewDrillScreen(
+    profiles: ProfileRepository,
+    sounds: SoundPlayer = SoundPlayer.SILENT,
+    onClose: () -> Unit,
+    viewModel: ReviewDrillViewModel = viewModel { ReviewDrillViewModel(profiles, sounds) },
+) {
+    val profile = profiles.profile
+    val now = remember(profile.reviews, viewModel.stage) { profiles.now() }
+    val due = profile.reviewsDueAt(now)
+    LaunchedEffect(viewModel.stage) { if (viewModel.stage == DrillStage.IDLE) onClose() }
+    PlatformBackHandler(enabled = viewModel.stage != DrillStage.IDLE, onBack = viewModel::close)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Arcade.Background)
+            .statusBarsPadding()
+            .testTag("reviews")
+            .semantics { stateDescription = "${viewModel.stage.name}:${viewModel.number}/${viewModel.total}:due=$due" },
+    ) {
         when (viewModel.stage) {
-            DrillStage.IDLE -> if (profile.reviews.isEmpty()) EmptyReviews(onPlay) else ReviewList(profile, now, onStart = viewModel::start)
-            DrillStage.DONE -> DrillEnd(viewModel, profile, now)
+            DrillStage.IDLE -> Unit
+            DrillStage.DONE -> Box(Modifier.navigationBarsPadding()) { DrillEnd(viewModel, profile, now) }
             else -> Drill(viewModel)
         }
     }
@@ -144,7 +190,7 @@ private fun ReviewList(profile: PlayerProfile, now: Long, onStart: () -> Unit) {
 
 @Composable
 private fun DuePanel(due: Int, onStart: () -> Unit) {
-    Panel(accent = Arcade.Coral) {
+    Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(formatNumber(due), style = ArcadeType.Display, color = Arcade.CoralLight)
             Column(Modifier.weight(1f)) {
@@ -167,7 +213,7 @@ private fun DuePanel(due: Int, onStart: () -> Unit) {
 /** Nothing due: when the next one comes back. */
 @Composable
 private fun CaughtUpPanel(nextDue: Long?, now: Long) {
-    Panel(accent = Arcade.Green) {
+    Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(
                 Modifier
@@ -291,113 +337,101 @@ private fun Drill(viewModel: ReviewDrillViewModel) {
     val side = position.sideToMove
     val stage = viewModel.stage
     val notation = LocalLanguage.current.notation
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val boardSize = min(maxWidth - 32.dp, maxHeight - 250.dp).coerceAtLeast(180.dp)
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                RoundIconButton(AppIcons.Close, tr("Stop the review", "Arrêter la révision"), viewModel::close)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row {
-                        Text(tr("Review", "Révision"), style = ArcadeType.Label, color = Arcade.CobaltLight, modifier = Modifier.weight(1f))
-                        Text("${viewModel.number} / ${viewModel.total}", style = ArcadeType.Label, color = Arcade.Muted)
-                    }
-                    val answered = if (stage == DrillStage.ASKING) viewModel.number - 1 else viewModel.number
-                    ProgressBar(answered.toFloat() / viewModel.total.coerceAtLeast(1), color = Arcade.Coral)
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            RoundIconButton(AppIcons.Close, tr("Stop the review", "Arrêter la révision"), viewModel::close)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row {
+                    Text(tr("Review", "Révision"), style = ArcadeType.Label, color = Arcade.CobaltLight, modifier = Modifier.weight(1f))
+                    Text("${viewModel.number} / ${viewModel.total}", style = ArcadeType.Label, color = Arcade.Muted)
                 }
+                val answered = if (stage == DrillStage.ASKING) viewModel.number - 1 else viewModel.number
+                ProgressBar(answered.toFloat() / viewModel.total.coerceAtLeast(1), color = Arcade.Coral)
             }
-            val (title, color) = when (stage) {
-                DrillStage.RIGHT -> tr("Right!", "Bien vu !") to Arcade.GreenLight
-                DrillStage.WRONG -> tr("Not this time", "Pas cette fois") to Arcade.RedLight
-                else -> tr("Find the best move", "Trouve le meilleur coup") to Arcade.Text
-            }
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp)) {
-                Text(title, style = ArcadeType.Title, color = color, maxLines = 1)
-                Text(
-                    if (side == Side.WHITE) tr("White to play", "Aux Blancs de jouer") else tr("Black to play", "Aux Noirs de jouer"),
-                    style = ArcadeType.BodySmall,
-                    color = Arcade.Muted,
-                )
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center) {
-                val best = review.best
-                val answer = viewModel.answer
-                val right = stage == DrillStage.RIGHT && answer != null
-                ChessBoard(
-                    position = if (right) position.play(answer!!) else position,
-                    orientation = side,
-                    lastMove = if (right) answer else null,
-                    arrows = if (stage == DrillStage.WRONG) {
-                        listOfNotNull(answer?.let { BoardArrow(it.from, it.to, Arcade.Red) }, BoardArrow(best.from, best.to, Arcade.Green))
-                    } else {
-                        emptyList()
-                    },
-                    badges = when {
-                        right -> listOf(BoardBadge(answer!!.to, "✓", Arcade.Green))
-                        stage == DrillStage.WRONG && answer != null -> listOf(BoardBadge(answer.to, "✗", Arcade.Red))
-                        else -> emptyList()
-                    },
-                    movableSide = if (stage == DrillStage.ASKING) side else null,
-                    onMove = viewModel::play,
-                    modifier = Modifier.size(boardSize),
-                )
-            }
-            Column(
+        }
+        BoardArea(reserve = 150.dp) { slot ->
+            DrillPrompt(viewModel, review, position, notation)
+            val best = review.best
+            val answer = viewModel.answer
+            val right = stage == DrillStage.RIGHT && answer != null
+            ChessBoard(
+                position = if (right) position.play(answer!!) else position,
+                orientation = side,
+                lastMove = if (right) answer else null,
+                arrows = if (stage == DrillStage.WRONG) {
+                    listOfNotNull(answer?.let { BoardArrow(it.from, it.to, Arcade.Red) }, BoardArrow(best.from, best.to, Arcade.Green))
+                } else {
+                    emptyList()
+                },
+                badges = when {
+                    right -> listOf(BoardBadge(answer!!.to, "✓", Arcade.Green))
+                    stage == DrillStage.WRONG && answer != null -> listOf(BoardBadge(answer.to, "✗", Arcade.Red))
+                    else -> emptyList()
+                },
+                movableSide = if (stage == DrillStage.ASKING) side else null,
+                cornerRadius = slot.corner,
+                onMove = viewModel::play,
+                modifier = Modifier.size(slot.size),
+            )
+            // The room of the button is kept while the player looks for the move: the board stays put.
+            Box(
                 Modifier
-                    .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .height(68.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                val last = viewModel.number >= viewModel.total
-                val nextLabel = if (last) tr("See the results", "Voir le bilan") else tr("Next", "Suivant")
-                when (stage) {
-                    DrillStage.ASKING -> QuietButton(tr("Show the move", "Voir le coup"), viewModel::reveal, icon = AppIcons.Bulb, modifier = Modifier.fillMaxWidth())
-                    DrillStage.RIGHT -> {
-                        val san = remember(review, notation) { sanOrUci(position, viewModel.answer ?: review.best, notation) }
-                        Panel(accent = Arcade.Green) {
-                            Text(
-                                buildAnnotatedString {
-                                    withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(san) }
-                                    append(tr(": that's the move.", " : c'est le coup."))
-                                },
-                                style = ArcadeType.Body,
-                                color = Arcade.TextSoft,
-                            )
-                        }
-                        QuietButton(nextLabel, viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
-                    }
-                    DrillStage.WRONG -> {
-                        val san = remember(review, notation) { sanOrUci(position, review.best, notation) }
-                        Panel(accent = Arcade.Red) {
-                            Text(
-                                buildAnnotatedString {
-                                    append(tr("The move was ", "Il fallait "))
-                                    withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(san) }
-                                    append(
-                                        if (viewModel.comesBack) {
-                                            tr(". It comes back at the end.", ". Elle revient à la fin.")
-                                        } else {
-                                            tr(". It comes back later.", ". Elle reviendra plus tard.")
-                                        },
-                                    )
-                                },
-                                style = ArcadeType.Body,
-                                color = Arcade.TextSoft,
-                            )
-                        }
-                        ArcadeButton(nextLabel, viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
-                    }
-                    else -> Unit
+                if (stage == DrillStage.RIGHT || stage == DrillStage.WRONG) {
+                    val last = viewModel.number >= viewModel.total
+                    val nextLabel = if (last) tr("See the results", "Voir le bilan") else tr("Next", "Suivant")
+                    ArcadeButton(nextLabel, viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
+        BoardActionBar {
+            BoardAction(tr("Solution", "Solution"), AppIcons.Eye, viewModel::reveal, enabled = stage == DrillStage.ASKING)
+        }
+    }
+}
+
+/** What to do, then how it went: the move found, or the one that had to be played. */
+@Composable
+private fun DrillPrompt(viewModel: ReviewDrillViewModel, review: StoredReview, position: Position, notation: Notation) {
+    val stage = viewModel.stage
+    val (title, color) = when (stage) {
+        DrillStage.RIGHT -> tr("Right!", "Bien vu !") to Arcade.GreenLight
+        DrillStage.WRONG -> tr("Not this time", "Pas cette fois") to Arcade.RedLight
+        else -> tr("Find the best move", "Trouve le meilleur coup") to Arcade.Text
+    }
+    val detail = when (stage) {
+        DrillStage.RIGHT -> {
+            val san = remember(review, notation) { sanOrUci(position, viewModel.answer ?: review.best, notation) }
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(san) }
+                append(tr(": that's the move.", " : c'est le coup."))
+            }
+        }
+        DrillStage.WRONG -> {
+            val san = remember(review, notation) { sanOrUci(position, review.best, notation) }
+            buildAnnotatedString {
+                append(tr("The move was ", "Il fallait "))
+                withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(san) }
+                append(".")
+            }
+        }
+        else -> AnnotatedString(
+            if (position.sideToMove == Side.WHITE) tr("White to play", "Aux Blancs de jouer") else tr("Black to play", "Aux Noirs de jouer"),
+        )
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = ArcadeType.Title, color = color, maxLines = 1)
+        Text(detail, style = ArcadeType.Body, color = Arcade.TextSoft, maxLines = 1)
     }
 }
 
@@ -500,12 +534,7 @@ private fun EmptyReviews(onPlay: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Text(
-            tr(
-                "Every mistake from your games becomes a card: the position comes back and you replay the right move. " +
-                    "It comes back less and less often, until it's a reflex.",
-                "Chaque erreur de tes parties devient une carte : la position revient, tu rejoues le bon coup. " +
-                    "Elle revient de moins en moins souvent, jusqu'à ce que ce soit un réflexe.",
-            ),
+            tr("The mistakes from your games will show up here.", "Les erreurs de tes parties apparaîtront ici."),
             style = ArcadeType.Body,
             color = Arcade.Muted,
             textAlign = TextAlign.Center,

@@ -37,6 +37,7 @@ import app.notchess.core.course.Stage
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ProgressBar
+import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
@@ -102,9 +103,27 @@ private fun starPath(center: Offset, outer: Float, inner: Float): Path = Path().
     close()
 }
 
+/** What comes after a cleared stage: its kind and place ("Lesson 4"), and its title. */
+internal data class UpNext(val label: String, val title: String)
+
+/** The journey's next stage, as [StageCleared] names it. */
+@Composable
+internal fun journeyNext(stage: Stage?): UpNext? {
+    stage ?: return null
+    val language = LocalLanguage.current
+    val world = Curriculum.worldOf(stage)
+    return UpNext("${kindLabel(stage.kind, language)} ${world.stages.indexOf(stage) + 1}", stage.title(language))
+}
+
 /** The end of a stage: cleared, a word on how it went, and what comes next. */
 @Composable
-internal fun StageCleared(stage: Stage, stats: List<String>, next: Stage?, onContinue: () -> Unit) {
+internal fun StageCleared(
+    stage: Stage,
+    stats: List<String>,
+    next: UpNext?,
+    onContinue: () -> Unit,
+    headline: String = tr("Stage cleared!", "Étape validée !"),
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -137,7 +156,7 @@ internal fun StageCleared(stage: Stage, stats: List<String>, next: Stage?, onCon
                 }
                 Icon(AppIcons.Check, contentDescription = null, tint = Arcade.OnCoral, modifier = Modifier.size(48.dp))
             }
-            Text(tr("Stage cleared!", "Étape validée !"), style = ArcadeType.Headline, color = Arcade.Text, textAlign = TextAlign.Center)
+            Text(headline, style = ArcadeType.Headline, color = Arcade.Text, textAlign = TextAlign.Center)
             Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltLight, textAlign = TextAlign.Center)
             if (stats.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,8 +174,6 @@ internal fun StageCleared(stage: Stage, stats: List<String>, next: Stage?, onCon
                 }
             }
             if (next != null) {
-                val world = Curriculum.worldOf(next)
-                val kind = "${kindLabel(next.kind, LocalLanguage.current)} ${world.stages.indexOf(next) + 1}"
                 Spacer(Modifier.height(6.dp))
                 Row(
                     Modifier
@@ -169,12 +186,70 @@ internal fun StageCleared(stage: Stage, stats: List<String>, next: Stage?, onCon
                 ) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Arcade.Coral))
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Next · $kind", "Ensuite · $kind"), style = ArcadeType.Label, color = Arcade.Muted)
-                        Text(next.title(LocalLanguage.current), style = ArcadeType.Strong, color = Arcade.Text, maxLines = 2)
+                        val label = next.label
+                        Text(tr("Next · $label", "Ensuite · $label"), style = ArcadeType.Label, color = Arcade.Muted)
+                        Text(next.title, style = ArcadeType.Strong, color = Arcade.Text, maxLines = 2)
                     }
                 }
             }
         }
         ArcadeButton(tr("Continue", "Continuer"), onClick = onContinue, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** A world's test ended below its mark: what was reached, and a new try. */
+@Composable
+internal fun TestFailed(stage: Stage, clean: Int, passMark: Int, played: Int, onRetry: () -> Unit, onClose: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Arcade.Background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .testTag("test-failed")
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+        ) {
+            Box(
+                Modifier
+                    .size(96.dp)
+                    .clip(CircleShape)
+                    .background(Arcade.Surface2),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(AppIcons.Restart, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(40.dp))
+            }
+            Text(tr("Not this time", "Pas cette fois"), style = ArcadeType.Headline, color = Arcade.Text, textAlign = TextAlign.Center)
+            Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltLight, textAlign = TextAlign.Center)
+            Text(
+                tr("$clean first try out of $played", "$clean du premier coup sur $played"),
+                style = ArcadeType.Label,
+                color = Arcade.TextSoft,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Arcade.Surface2)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            )
+            Text(
+                tr(
+                    "The test asks for $passMark positions out of ${stage.steps} at the first try. New positions every time.",
+                    "Le contrôle demande $passMark positions sur ${stage.steps} du premier coup. Nouvelles positions à chaque essai.",
+                ),
+                style = ArcadeType.Body,
+                color = Arcade.TextSoft,
+                textAlign = TextAlign.Center,
+            )
+        }
+        ArcadeButton(tr("Try again", "Réessayer"), onClick = onRetry, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        QuietButton(tr("Back", "Retour"), onClick = onClose, modifier = Modifier.fillMaxWidth(), height = 46.dp)
     }
 }

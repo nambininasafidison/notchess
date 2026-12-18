@@ -1,9 +1,8 @@
 package app.notchess.ui.settings
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -165,7 +164,6 @@ private fun LanguageOption(language: Language, selected: Boolean, onSelect: () -
             .height(56.dp)
             .clip(shape)
             .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
-            .border(1.dp, if (selected) Arcade.Cobalt else Arcade.Line, shape)
             .semantics { this.selected = selected }
             .clickable(role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 16.dp),
@@ -215,8 +213,7 @@ private fun Switch(checked: Boolean) {
             .width(48.dp)
             .height(28.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(track)
-            .border(1.dp, if (checked) Arcade.Coral else Arcade.Line, RoundedCornerShape(14.dp)),
+            .background(track),
     ) {
         Box(
             Modifier

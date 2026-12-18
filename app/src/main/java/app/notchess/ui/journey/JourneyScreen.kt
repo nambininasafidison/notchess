@@ -14,7 +14,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import app.notchess.core.Language
 import app.notchess.core.coach.DailyPlan
 import app.notchess.core.coach.DailyTask
+import app.notchess.core.coach.EngineSettings
 import app.notchess.core.coach.TaskKind
 import app.notchess.core.course.CourseProgress
 import app.notchess.core.course.Curriculum
@@ -81,6 +81,7 @@ import app.notchess.ui.components.ArcadeSurface
 import app.notchess.ui.components.Chip
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
+import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.semanticsLabel
 import app.notchess.ui.i18n.LocalLanguage
@@ -100,6 +101,7 @@ fun JourneyScreen(
     plan: DailyPlan? = null,
     onStartStage: (Stage) -> Unit = {},
     onTask: (TaskKind) -> Unit = {},
+    onOpenHistory: () -> Unit = {},
 ) {
     val progress = profile.progress
     val current = progress.currentStage
@@ -128,7 +130,7 @@ fun JourneyScreen(
         // On a short screen, the cards leave more room to the map.
         val compact = maxHeight < 620.dp
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Header(profile)
+            Header(profile, onOpenHistory)
             if (plan != null && plan.tasks.isNotEmpty()) TodayCard(plan, onTask)
             if (current != null) {
                 NextStepCard(current, Curriculum.worldOf(current), compact, onStart = { onStartStage(current) })
@@ -145,15 +147,15 @@ fun JourneyScreen(
                     }
                     item(key = "map-${world.number}") {
                         Box(Modifier.graphicsLayer { alpha = if (dimmed) 0.6f else 1f }) {
-                            StageMap(world, progress, onStage = { openStage = it })
+                            StageMap(world, progress, profile.rating.nextOpponent, onStage = { openStage = it })
                         }
                     }
                 }
                 item {
                     Text(
                         tr(
-                            "And then? You play Stockfish again, at full strength.",
-                            "Et après ? Tu rejoues contre Stockfish à pleine puissance.",
+                            "The last boss is Stockfish at full strength.",
+                            "Le dernier boss est Stockfish à pleine puissance.",
                         ),
                         style = ArcadeType.Caption,
                         color = Arcade.Faint,
@@ -166,7 +168,7 @@ fun JourneyScreen(
 
         StageSheet(
             stage = openStage,
-            progress = progress,
+            profile = profile,
             onClose = { openStage = null },
             onStart = { stage ->
                 openStage = null
@@ -177,7 +179,7 @@ fun JourneyScreen(
 }
 
 @Composable
-private fun Header(profile: PlayerProfile) {
+private fun Header(profile: PlayerProfile, onOpenHistory: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -189,15 +191,7 @@ private fun Header(profile: PlayerProfile) {
             Text(formatNumber(profile.elo), style = ArcadeType.Display, color = Arcade.Text)
             Text(
                 when {
-                    profile.gamesPlayed == 0 -> tr("Provisional Elo · play your first game", "Elo provisoire · joue ta première partie")
-                    profile.isProvisional -> {
-                        val left = PlayerProfile.PROVISIONAL_GAMES - profile.ratedGames
-                        if (left == 1) {
-                            tr("Provisional Elo · 1 more rated game", "Elo provisoire · encore 1 partie classée")
-                        } else {
-                            tr("Provisional Elo · $left more rated games", "Elo provisoire · encore $left parties classées")
-                        }
-                    }
+                    profile.isProvisional -> tr("Provisional Elo", "Elo provisoire")
                     else -> {
                         val games = formatNumber(profile.gamesPlayed)
                         tr("Elo · $games games", "Elo · $games parties")
@@ -216,6 +210,7 @@ private fun Header(profile: PlayerProfile) {
                 dot = Arcade.Coral,
             )
         }
+        RoundIconButton(AppIcons.Crown, tr("History: the world champions", "Histoire : les champions du monde"), onOpenHistory)
     }
 }
 
@@ -269,8 +264,19 @@ private fun coachReason(stage: Stage, world: World): String = when {
         tr("We start with the basics, right on the board.", "On commence par les bases, directement sur l'échiquier.")
     stage.kind == StageKind.BOSS -> {
         val elo = formatNumber(world.bossElo)
-        tr("Beat Stockfish $elo to open the next world.", "Bats Stockfish $elo pour ouvrir le monde suivant.")
+        tr(
+            "Win ${Curriculum.BOSS_WINS} games out of ${Curriculum.BOSS_GAMES} against Stockfish $elo to open the next world.",
+            "Gagne ${Curriculum.BOSS_WINS} parties sur ${Curriculum.BOSS_GAMES} contre Stockfish $elo pour ouvrir le monde suivant.",
+        )
     }
+    stage.kind == StageKind.GAME -> tr(
+        "Beat Stockfish once: the world's boss comes next.",
+        "Bats Stockfish une fois : le boss du monde arrive ensuite.",
+    )
+    stage.kind == StageKind.MASTERY -> tr(
+        "The world's test: ${Curriculum.MASTERY_PASS} of ${stage.steps} positions at the first try.",
+        "Le contrôle du monde : ${Curriculum.MASTERY_PASS} positions sur ${stage.steps} du premier coup.",
+    )
     stage.kind == StageKind.REVIEW -> tr(
         "Your mistakes from world ${world.number}, to replay until you master them.",
         "Tes erreurs du monde ${world.number}, à rejouer jusqu'à les maîtriser.",
@@ -337,7 +343,6 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
             .height(34.dp)
             .clip(shape)
             .background(if (task.isDone) Arcade.Surface else Arcade.Surface2)
-            .border(1.dp, if (task.isDone) Arcade.Green.copy(alpha = 0.6f) else Arcade.Line, shape)
             .clickable(onClick = onClick)
             .semanticsLabel(description)
             .padding(horizontal = 6.dp),
@@ -403,7 +408,7 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean,
 
 /** A world's stages, linked by a winding path. */
 @Composable
-private fun StageMap(world: World, progress: CourseProgress, onStage: (Stage) -> Unit) {
+private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, onStage: (Stage) -> Unit) {
     val stages = world.stages
     val height = MapTop + NodeSpacing * (stages.size - 1) + 70.dp
     BoxWithConstraints(
@@ -473,10 +478,14 @@ private fun StageMap(world: World, progress: CourseProgress, onStage: (Stage) ->
                         .width(if (onRight) width - cx - size / 2 - 32.dp else cx - size / 2 - 32.dp),
                     pointerOnLeft = onRight,
                 )
-                stage.kind == StageKind.REVIEW || stage.kind == StageKind.BOSS -> SideLabel(
+                stage.kind == StageKind.REVIEW || stage.kind == StageKind.BOSS || stage.kind == StageKind.GAME -> SideLabel(
                     title = kindLabel(stage.kind, LocalLanguage.current),
-                    subtitle = if (stage.kind == StageKind.BOSS) "Stockfish ${formatNumber(world.bossElo)}" else tr("Your mistakes", "Tes erreurs"),
-                    color = if (stage.kind == StageKind.BOSS) Arcade.CobaltLight else Arcade.CoralLight,
+                    subtitle = if (stage.kind == StageKind.REVIEW) {
+                        tr("Your mistakes", "Tes erreurs")
+                    } else {
+                        stockfishLabel(Curriculum.opponentFor(stage, nextOpponent))
+                    },
+                    color = if (stage.kind == StageKind.REVIEW) Arcade.CoralLight else Arcade.CobaltLight,
                     alignEnd = !onRight,
                     modifier = Modifier
                         .offset(
@@ -499,15 +508,26 @@ private fun nodeSize(stage: Stage, picked: Boolean): Dp = when {
 private fun kindIcon(kind: StageKind): ImageVector = when (kind) {
     StageKind.LESSON -> AppIcons.Book
     StageKind.PRACTICE -> AppIcons.Target
+    StageKind.MASTERY -> AppIcons.Star
     StageKind.REVIEW -> AppIcons.Review
+    StageKind.GAME -> AppIcons.Engine
     StageKind.BOSS -> AppIcons.Crown
 }
 
 fun kindLabel(kind: StageKind, language: Language): String = when (kind) {
     StageKind.LESSON -> language.pick("Lesson", "Leçon")
     StageKind.PRACTICE -> language.pick("Practice", "Exercices")
+    StageKind.MASTERY -> language.pick("Test", "Contrôle")
     StageKind.REVIEW -> language.pick("Review", "Révision")
+    StageKind.GAME -> language.pick("Game", "Partie")
     StageKind.BOSS -> "Boss"
+}
+
+/** "Stockfish 1,950"; the strongest level says so. */
+@Composable
+private fun stockfishLabel(elo: Int): String {
+    val number = formatNumber(elo)
+    return if (EngineSettings.isFullStrength(elo)) tr("Stockfish $number · max", "Stockfish $number · max") else "Stockfish $number"
 }
 
 @Composable
@@ -569,11 +589,6 @@ private fun StageNode(stage: Stage, state: StageState, picked: Boolean, index: I
             shadow = shadow,
             shape = shape,
             depth = depth,
-            border = when {
-                state == StageState.LOCKED && stage.kind == StageKind.REVIEW -> Arcade.Coral
-                state == StageState.CURRENT && !picked -> Arcade.Coral
-                else -> null
-            },
             contentDescription = label,
         ) {
             Box(Modifier.size(size), contentAlignment = Alignment.Center) {
@@ -611,10 +626,11 @@ private fun CurrentBubble(stage: Stage, index: Int, modifier: Modifier, pointerO
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            val detail = if (stage.kind == StageKind.BOSS) {
-                tr("Game against Stockfish", "Partie contre Stockfish")
-            } else {
-                tr("${stage.steps} steps", "${stage.steps} étapes")
+            val detail = when (stage.kind) {
+                StageKind.BOSS -> tr("Match against Stockfish", "Match contre Stockfish")
+                StageKind.GAME -> tr("Game against Stockfish", "Partie contre Stockfish")
+                StageKind.MASTERY -> tr("${stage.steps} positions", "${stage.steps} positions")
+                else -> tr("${stage.steps} steps", "${stage.steps} étapes")
             }
             Text("${kindLabel(stage.kind, LocalLanguage.current)} ${index + 1} · $detail", style = ArcadeType.Label, color = Arcade.CoralShadow)
             Text(stage.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = Arcade.Ink)
@@ -636,7 +652,8 @@ private fun SideLabel(title: String, subtitle: String, color: Color, alignEnd: B
 
 /** Details of a stage, at the bottom of the screen. */
 @Composable
-private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> Unit, onStart: (Stage) -> Unit) {
+private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Unit, onStart: (Stage) -> Unit) {
+    val progress = profile.progress
     var shown by remember { mutableStateOf<Stage?>(null) }
     if (stage != null) shown = stage
     Box(Modifier.fillMaxSize()) {
@@ -711,24 +728,41 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                             "${s.steps} positions guidées : le coach te montre, puis tu joues le coup.",
                         )
                         StageKind.PRACTICE -> tr(
-                            "${s.steps} positions to solve on your own. A mistake? You'll replay it later.",
-                            "${s.steps} positions à résoudre seul. Une erreur ? Tu la rejoues plus tard.",
+                            "${s.steps} positions to solve on your own. Only those found at the first try count.",
+                            "${s.steps} positions à résoudre seul. Seules celles trouvées du premier coup comptent.",
                         )
+                        StageKind.MASTERY -> tr(
+                            "${s.steps} positions on the world's themes, without hints. Pass with ${Curriculum.MASTERY_PASS} found at the first try.",
+                            "${s.steps} positions sur les thèmes du monde, sans indice. Réussi avec ${Curriculum.MASTERY_PASS} trouvées du premier coup.",
+                        )
+                        StageKind.GAME -> {
+                            val elo = formatNumber(Curriculum.opponentFor(s, profile.rating.nextOpponent))
+                            tr(
+                                "A real game against Stockfish $elo, rated. One win clears the stage.",
+                                "Une vraie partie classée contre Stockfish $elo. Une victoire valide l'étape.",
+                            )
+                        }
                         StageKind.REVIEW -> tr(
                             "The positions you got wrong, until the right move becomes a reflex.",
                             "Les positions où tu t'es trompé, jusqu'à ce que le bon coup devienne un réflexe.",
                         )
                         StageKind.BOSS -> {
                             val elo = formatNumber(world.bossElo)
-                            if (early) {
-                                tr(
-                                    "Skip ahead: beat Stockfish $elo to open world ${world.number} now.",
-                                    "Prends de l'avance : bats Stockfish $elo pour ouvrir le monde ${world.number} tout de suite.",
+                            val wins = Curriculum.BOSS_WINS
+                            val games = Curriculum.BOSS_GAMES
+                            val match = profile.bossMatches[s.id]
+                            when {
+                                match != null -> tr(
+                                    "Match in progress against Stockfish $elo: ${match.wins} of $wins wins, game ${match.nextGame} of $games next.",
+                                    "Match en cours contre Stockfish $elo : ${match.wins} victoire${if (match.wins > 1) "s" else ""} sur $wins, partie ${match.nextGame} sur $games ensuite.",
                                 )
-                            } else {
-                                tr(
-                                    "A real game against Stockfish $elo. Win to move on to the next world.",
-                                    "Une vraie partie contre Stockfish $elo. Gagne pour passer au monde suivant.",
+                                early -> tr(
+                                    "Skip ahead: win $wins games out of $games against Stockfish $elo to open world ${world.number} now.",
+                                    "Prends de l'avance : gagne $wins parties sur $games contre Stockfish $elo pour ouvrir le monde ${world.number} tout de suite.",
+                                )
+                                else -> tr(
+                                    "A match against Stockfish $elo: win $wins games out of $games, colours alternating, to open the next world.",
+                                    "Un match contre Stockfish $elo : gagne $wins parties sur $games, en alternant les couleurs, pour ouvrir le monde suivant.",
                                 )
                             }
                         }
@@ -775,6 +809,9 @@ private fun StageSheet(stage: Stage?, progress: CourseProgress, onClose: () -> U
                             s.kind == StageKind.LESSON -> tr("Start the lesson", "Commencer la leçon")
                             s.kind == StageKind.PRACTICE -> tr("Start", "Commencer")
                             s.kind == StageKind.REVIEW -> tr("Review", "Réviser")
+                            s.kind == StageKind.MASTERY -> tr("Take the test", "Passer le contrôle")
+                            s.kind == StageKind.GAME -> tr("Play", "Jouer")
+                            profile.bossMatches[s.id] != null -> tr("Next game", "Partie suivante")
                             else -> tr("Challenge the boss", "Défier le boss")
                         },
                         onClick = { onStart(s) },

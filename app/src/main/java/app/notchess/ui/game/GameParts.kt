@@ -2,14 +2,11 @@ package app.notchess.ui.game
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,7 +16,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.notchess.core.EndReason
@@ -57,34 +53,17 @@ data class QualityStyle(val color: Color, val ink: Color, val text: Color) {
     }
 }
 
-/** What is going on during the game. */
+/** Whose turn it is. A hint shows on the board itself. */
 @Composable
 internal fun StatusPanel(state: SessionState) {
     // While the engine starts, the game screen shows the loading emblem instead.
-    val (title, body) = when (state.phase) {
-        Phase.OPPONENT_TURN -> tr("Stockfish is thinking", "Stockfish réfléchit") to
-            tr("Meanwhile, look for what its last move threatens.", "Pendant ce temps, cherche ce que menace son dernier coup.")
-        else -> {
-            val hint = state.hint
-            when {
-                state.hintPending -> tr("Hint", "Indice") to tr("The coach is looking for the best move…", "Le coach cherche le meilleur coup…")
-                hint?.move != null -> tr("Hint", "Indice") to tr("The blue arrow shows the move to play.", "La flèche bleue montre le coup à jouer.")
-                hint != null -> tr("Hint", "Indice") to tr(
-                    "The blue piece has the right move. Tap “Hint” again to see which one.",
-                    "La pièce en bleu a le bon coup. Touche encore « Indice » pour voir lequel.",
-                )
-                state.isPlayerTurn -> tr("Your move", "À toi de jouer") to tr(
-                    "Play freely: the coach reviews the whole game once it's over.",
-                    "Joue librement : le coach analyse toute la partie à la fin.",
-                )
-                else -> "" to ""
-            }
-        }
+    val title = when {
+        state.phase == Phase.OPPONENT_TURN -> tr("Stockfish is thinking…", "Stockfish réfléchit…")
+        state.isPlayerTurn -> tr("Your move", "À toi de jouer")
+        else -> return
     }
-    if (title.isEmpty()) return
     Panel {
         Text(title, style = ArcadeType.TitleSmall, color = Arcade.Text)
-        Text(body, style = ArcadeType.BodySmall, color = Arcade.Muted)
     }
 }
 
@@ -106,6 +85,8 @@ internal fun EndPanel(
     onBack: () -> Unit,
     /** Opens the game's report; null hides the button. */
     onReport: (() -> Unit)? = null,
+    /** Label of the new-game button, "New game" when null. */
+    newGameLabel: String? = null,
 ) {
     val analysed = report?.takeIf { it.analysed }
     val counts = analysed?.let { GameReport.counts(it) }
@@ -116,7 +97,7 @@ internal fun EndPanel(
         0.0 -> tr("Defeat", "Défaite") to Arcade.RedLight
         else -> tr("Draw", "Nulle") to Arcade.CobaltLight
     }
-    Panel(Modifier.testTag("summary"), accent = color) {
+    Panel(Modifier.testTag("summary")) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = ArcadeType.Headline, color = color)
             Text(reasonText(summary, language), style = ArcadeType.BodySmall, color = Arcade.Muted)
@@ -134,7 +115,12 @@ internal fun EndPanel(
                 eloChange.delta < 0 -> Arcade.RedLight
                 else -> Arcade.Text
             }
-            StatTile(elo, eloChange?.let { "Elo · ${formatNumber(it.after)}" } ?: "Elo", eloColor, Modifier.weight(1f))
+            val eloLabel = when {
+                !summary.rated -> tr("Unrated", "Non classée")
+                eloChange != null -> "Elo · ${formatNumber(eloChange.after)}"
+                else -> "Elo"
+            }
+            StatTile(elo, eloLabel, eloColor, Modifier.weight(1f))
             // "87%" in English, "87 %" (no-break space) in French; "…" while the coach analyses.
             val accuracy = analysed?.accuracy?.let {
                 val percent = kotlin.math.round(it).toInt()
@@ -165,14 +151,7 @@ internal fun EndPanel(
                 color = QualityStyle.of(MoveQuality.BRILLIANT).text,
             )
         }
-        if (!summary.rated) {
-            Text(
-                tr("Unrated: you took help, so your Elo stays put.", "Non classée : tu as pris une aide, ton Elo ne bouge pas."),
-                style = ArcadeType.Caption,
-                color = Arcade.Muted,
-            )
-        }
-        ButtonPair(tr("New game", "Nouvelle partie"), AppIcons.Restart, onNewGame, tr("Back", "Retour"), onBack)
+        ButtonPair(newGameLabel ?: tr("New game", "Nouvelle partie"), AppIcons.Restart, onNewGame, tr("Back", "Retour"), onBack)
         if (onReport != null) {
             QuietButton(tr("Game report", "Bilan de la partie"), onClick = onReport, icon = AppIcons.Trend, modifier = Modifier.fillMaxWidth(), height = 46.dp)
         }
@@ -256,7 +235,7 @@ private fun ButtonPair(
 /** Confirmation before resigning. */
 @Composable
 internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
-    Panel(accent = Arcade.Red) {
+    Panel {
         Text(tr("Resign the game?", "Abandonner la partie ?"), style = ArcadeType.TitleSmall, color = Arcade.Text)
         Text(tr("It will count as a loss.", "Elle comptera comme une défaite."), style = ArcadeType.BodySmall, color = Arcade.Muted)
         ButtonPair(
@@ -274,11 +253,11 @@ internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
 
 /** The engine stopped responding: offer to restart it. */
 @Composable
-internal fun EngineErrorPanel(error: String?, onRetry: () -> Unit) {
-    Panel(accent = Arcade.Orange) {
+internal fun EngineErrorPanel(onRetry: () -> Unit) {
+    Panel {
         Text(tr("Stockfish isn't responding", "Stockfish ne répond pas"), style = ArcadeType.TitleSmall, color = Arcade.Text)
         Text(
-            error ?: tr("The engine stopped.", "Le moteur s'est arrêté."),
+            tr("Restart it to go on with the game.", "Relance-le pour continuer la partie."),
             style = ArcadeType.BodySmall,
             color = Arcade.Muted,
         )

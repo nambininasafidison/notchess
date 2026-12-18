@@ -85,20 +85,54 @@ class MistakeDrill(val fen: String, val best: Move) : DrillPosition {
     }
 }
 
+/** What makes a position count in a set. */
+enum class DrillRule {
+    /** Solved, even after misses (the review of the player's own mistakes). */
+    SOLVED,
+
+    /** Solved at the first try (practice): a miss can be fixed, but it does not count. */
+    FIRST_TRY,
+
+    /**
+     * A test: [DrillScore.goal] positions, each one try; passed with [DrillScore.passMark]
+     * first-try answers. Over as soon as the mark is out of reach.
+     */
+    TEST,
+}
+
 /**
- * Score of a practice or review set: [goal] positions to solve. A position counts once
- * solved, even after misses (it can be retried as often as needed); one whose solution
- * was shown does not count and is replaced by another, so the set never blocks.
+ * Score of a practice, review or test set: [goal] positions. Positions are retried as
+ * often as needed, a solution shown replaces the position by another (so a set never
+ * blocks); which positions count is the [rule]'s.
  */
 data class DrillScore(
     val goal: Int,
+    val rule: DrillRule = DrillRule.SOLVED,
     val solved: Int = 0,
     /** Solved at the first try. */
     val clean: Int = 0,
     /** Solutions shown, positions replaced. */
     val replaced: Int = 0,
+    /** First-try answers a test asks for. */
+    val passMark: Int = goal,
 ) {
-    val isComplete: Boolean get() = solved >= goal
+    /** Positions played to their end, solved or shown. */
+    val played: Int get() = solved + replaced
+
+    /** Positions that count toward the [goal]. */
+    val counted: Int get() = when (rule) {
+        DrillRule.SOLVED -> solved
+        DrillRule.FIRST_TRY -> clean
+        DrillRule.TEST -> played
+    }
+
+    val isComplete: Boolean get() = when (rule) {
+        DrillRule.TEST -> played >= goal || played - clean > goal - passMark
+        else -> counted >= goal
+    }
+
+    /** The set is complete and its stage cleared (a test: the mark reached). */
+    val isPassed: Boolean get() = if (rule == DrillRule.TEST) clean >= passMark else isComplete
 
     fun onSolved(firstTry: Boolean): DrillScore = copy(solved = solved + 1, clean = clean + if (firstTry) 1 else 0)
 

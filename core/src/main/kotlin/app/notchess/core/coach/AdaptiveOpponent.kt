@@ -6,20 +6,24 @@ import kotlin.math.exp
 import kotlin.random.Random
 
 /**
- * Engine settings for a given strength.
+ * How the engine plays one opponent level, and how strong that level measured
+ * ([EngineLadder]). Every limit is a depth or a number of nodes, never a time: the
+ * same level plays the same way on any phone, and as it played when it was measured.
  *
- * Above 3190 Elo there is no limit: Stockfish plays at full strength.
- * From 1320 Elo, Stockfish can limit itself (UCI_LimitStrength / UCI_Elo).
- * Below that, we reduce the depth and pick at random among several moves (MultiPV),
- * favoring the best ones: the engine then makes human-like mistakes, including
- * leaving a piece hanging at the lowest levels.
+ * - Below Stockfish's own weakest level, a shallow search, then a random pick among
+ *   several moves (MultiPV), favouring the best ones: the engine makes human-like
+ *   mistakes, down to leaving a piece hanging.
+ * - Then Stockfish limits itself (UCI_LimitStrength / UCI_Elo) within a fixed budget
+ *   of nodes.
+ * - At the top, Stockfish at full strength, searching to a fixed depth.
  */
 data class EngineSettings(
-    val targetElo: Int,
+    /** Measured strength of these settings. */
+    val elo: Int,
     val limitStrength: Boolean,
     val uciElo: Int?,
     val depth: Int?,
-    val moveTimeMs: Int,
+    val nodes: Long?,
     val multiPv: Int,
     /** Sampling tolerance in centipawns: 0 = always the best move. */
     val samplingTemperatureCp: Double,
@@ -32,53 +36,43 @@ data class EngineSettings(
         put("MultiPV", multiPv.toString())
     }
 
-    /** Limits of the opponent's search. */
-    fun limits(): SearchLimits = SearchLimits(depth = depth, moveTimeMs = moveTimeMs)
+    /** Limits of the opponent's search (the time is only a guard against a stuck search). */
+    fun limits(): SearchLimits = SearchLimits(depth = depth, nodes = nodes, moveTimeMs = GUARD_MS)
 
     companion object {
+        /** Stockfish's own range for UCI_Elo. */
         const val STOCKFISH_MIN_ELO = 1320
         const val STOCKFISH_MAX_ELO = 3190
 
-        /** True if this strength exceeds what Stockfish can emulate: it then plays without limit. */
-        fun isFullStrength(elo: Int): Boolean = elo > STOCKFISH_MAX_ELO
+        /** Nodes searched by a limited Stockfish: enough for its strength to stop depending on them. */
+        const val SKILL_NODES = 150_000L
 
-        fun forElo(elo: Int): EngineSettings {
-            if (isFullStrength(elo)) {
-                return EngineSettings(
-                    targetElo = elo,
-                    limitStrength = false,
-                    uciElo = null,
-                    depth = null,
-                    moveTimeMs = 1_500,
-                    multiPv = 1,
-                    samplingTemperatureCp = 0.0,
-                )
-            }
-            val target = elo.coerceAtLeast(200)
-            if (target >= STOCKFISH_MIN_ELO) {
-                return EngineSettings(
-                    targetElo = target,
-                    limitStrength = true,
-                    uciElo = target,
-                    depth = null,
-                    moveTimeMs = if (target < 2000) 400 else 700,
-                    multiPv = 1,
-                    samplingTemperatureCp = 0.0,
-                )
-            }
-            // 200 Elo → depth 1, 10 candidate moves, very wide sampling;
-            // 1320 Elo → depth 8, 4 candidates, tight sampling.
-            val t = (target - 200) / (STOCKFISH_MIN_ELO - 200).toDouble()
-            return EngineSettings(
-                targetElo = target,
-                limitStrength = false,
-                uciElo = null,
-                depth = 1 + Math.round(t * 7).toInt(),
-                moveTimeMs = 300,
-                multiPv = Math.round(10 - 6 * t).toInt(),
-                samplingTemperatureCp = 260.0 - 210.0 * t,
-            )
-        }
+        /** A search that runs this long is stopped, whatever its limit. */
+        const val GUARD_MS = 30_000
+
+        /** Settings of the measured level closest to [elo]. */
+        fun forElo(elo: Int): EngineSettings = EngineLadder.nearest(elo).settings
+
+        /** True for the strongest level: Stockfish at the deepest search the app uses. */
+        fun isFullStrength(elo: Int): Boolean = elo >= EngineLadder.strongest.elo
+
+        /** A shallow search, then a weighted random pick among [multiPv] moves. */
+        fun sampled(elo: Int, depth: Int, multiPv: Int, temperatureCp: Double) = EngineSettings(
+            elo = elo, limitStrength = false, uciElo = null, depth = depth, nodes = null,
+            multiPv = multiPv, samplingTemperatureCp = temperatureCp,
+        )
+
+        /** Stockfish limited to [uciElo]. */
+        fun skill(elo: Int, uciElo: Int) = EngineSettings(
+            elo = elo, limitStrength = true, uciElo = uciElo, depth = null, nodes = SKILL_NODES,
+            multiPv = 1, samplingTemperatureCp = 0.0,
+        )
+
+        /** Stockfish at full strength, to [depth]. */
+        fun full(elo: Int, depth: Int) = EngineSettings(
+            elo = elo, limitStrength = false, uciElo = null, depth = depth, nodes = null,
+            multiPv = 1, samplingTemperatureCp = 0.0,
+        )
 
         /** Options for the coach's analysis: full strength, [multiPv] lines. */
         fun analysis(multiPv: Int = 1): Map<String, String> = mapOf(
@@ -120,7 +114,8 @@ object AdaptiveOpponent {
     /**
      * Opponent Elo: one notch above the player; more while the player keeps winning or
      * beating expectations, with no cap, up to Stockfish at full strength; a little less
-     * (but still above) while the player is struggling.
+     * (but still above) while the player is struggling. A strength to aim at: the game
+     * is played against the measured level closest to it ([EngineLadder.nearest]).
      */
     fun targetElo(playerElo: Int, winStreak: Int = 0, momentum: Double = 0.0): Int {
         val pull = if (momentum < 0) {
