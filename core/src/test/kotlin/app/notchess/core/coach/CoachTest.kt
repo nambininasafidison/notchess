@@ -81,29 +81,40 @@ class CoachTest {
     @Test
     fun elo() {
         assertEquals(0.5, Elo.expectedScore(1200, 1200), 1e-9)
-        assertEquals(849, Elo.update(800, 875, 1.0, gamesPlayed = 0))
-        assertEquals(769, Elo.update(800, 875, 0.0, gamesPlayed = 0))
-        assertEquals(815, Elo.update(800, 875, 1.0, gamesPlayed = 100))
-        assertEquals(Elo.MIN, Elo.update(Elo.MIN, 300, 0.0, 0))
+        assertEquals(0.76, Elo.expectedScore(1400, 1200), 0.01)
+        assertEquals(Elo.MIN, Rating(value = Elo.MIN.toDouble(), deviation = 300.0).after(300, 0.0).elo)
     }
 
     @Test
     fun adaptiveSettings() {
-        val weak = EngineSettings.forElo(500)
+        val weak = EngineSettings.forElo(EngineLadder.weakest.elo)
         assertEquals(false, weak.limitStrength)
         assertTrue(weak.multiPv > 1 && weak.samplingTemperatureCp > 0)
-        val strong = EngineSettings.forElo(1800)
-        assertEquals(true, strong.limitStrength)
-        assertEquals(1800, strong.uciElo)
-        assertEquals("1800", strong.options()["UCI_Elo"])
-        assertEquals("true", strong.options()["UCI_LimitStrength"])
-        assertEquals("go depth 1 movetime 300", EngineSettings.forElo(200).limits().goCommand())
-        assertEquals(true, EngineSettings.forElo(EngineSettings.STOCKFISH_MAX_ELO).limitStrength)
-        val full = EngineSettings.forElo(3275)
+        assertEquals("go depth ${weak.depth} movetime ${EngineSettings.GUARD_MS}", weak.limits().goCommand())
+        val limited = EngineLadder.levels.first { it.settings.limitStrength }
+        assertEquals(limited.elo, EngineSettings.forElo(limited.elo).elo)
+        assertEquals("true", limited.settings.options()["UCI_LimitStrength"])
+        assertEquals(limited.settings.uciElo.toString(), limited.settings.options()["UCI_Elo"])
+        assertEquals("go nodes ${EngineSettings.SKILL_NODES} movetime ${EngineSettings.GUARD_MS}", limited.settings.limits().goCommand())
+        val full = EngineSettings.forElo(Elo.MAX)
+        assertEquals(EngineLadder.strongest.settings, full)
         assertEquals(false, full.limitStrength)
         assertEquals(null, full.uciElo)
         assertEquals("false", full.options()["UCI_LimitStrength"])
-        assertEquals("go movetime 1500", full.limits().goCommand())
+        assertTrue(EngineSettings.isFullStrength(full.elo))
+        assertTrue(!EngineSettings.isFullStrength(limited.elo))
+    }
+
+    @Test
+    fun theLadderClimbsWithoutGaps() {
+        val levels = EngineLadder.levels
+        assertTrue(levels.zipWithNext().all { (a, b) -> b.elo > a.elo }, "each level stronger than the last")
+        assertTrue(levels.zipWithNext().all { (a, b) -> b.elo - a.elo <= 160 }, "no big jump between two levels")
+        for (elo in listOf(300, 800, 1500, 2200, 2900, 4000)) {
+            val level = EngineLadder.nearest(elo)
+            assertTrue(levels.none { kotlin.math.abs(it.elo - elo) < kotlin.math.abs(level.elo - elo) })
+            assertEquals(level.elo, EngineLadder.playable(elo))
+        }
     }
 
     @Test

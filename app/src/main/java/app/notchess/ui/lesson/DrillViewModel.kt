@@ -54,6 +54,9 @@ enum class DrillStage {
 
     /** The whole set is done: the stage is cleared. */
     CLEARED,
+
+    /** A test ended below its mark: the stage is to be tried again. */
+    FAILED,
 }
 
 /** One position of the set: a pack puzzle, or one of the player's mistakes. */
@@ -67,10 +70,11 @@ sealed interface DrillItem {
 }
 
 /**
- * A practice stage (puzzles of its themes) or a review stage (the player's own
- * mistakes, completed with puzzles of the world's themes), played like the Tactics tab:
- * [Stage.steps] positions to solve, retried as often as needed; a position whose
- * solution is shown is replaced by another. Pack puzzles count for the puzzle rating.
+ * A practice stage (puzzles of its themes), a world's test (its themes mixed, at the
+ * world's level) or a review stage (the player's own mistakes, completed with puzzles of
+ * the world's themes), played like the Tactics tab. Positions are retried as often as
+ * needed and a position whose solution is shown is replaced by another; which positions
+ * count is the stage's [DrillScore] rule. Pack puzzles count for the puzzle rating.
  */
 class DrillViewModel(
     private val puzzles: PuzzleRepository,
@@ -93,7 +97,7 @@ class DrillViewModel(
         private set
     var hintSquare by mutableStateOf<Int?>(null)
         private set
-    var score by mutableStateOf(DrillScore(stage.steps))
+    var score by mutableStateOf(Curriculum.drillScore(stage))
         private set
     var ratingChange by mutableStateOf<EloChange?>(null)
         private set
@@ -105,6 +109,9 @@ class DrillViewModel(
     /** Right moves found in the current position. */
     var found by mutableStateOf(0)
         private set
+
+    /** A hint was taken in the current position: it is no longer a first try. */
+    private var hinted = false
 
     private var set: PracticeSet = setFor(stage)
     private val mistakes = ArrayDeque<DrillItem.FromMistake>()
@@ -119,7 +126,7 @@ class DrillViewModel(
 
     /** Opens [newStage] from the start, unless it is the set already in progress. */
     fun open(newStage: Stage) {
-        if (newStage.id == stage.id && state != DrillStage.CLEARED) return
+        if (newStage.id == stage.id && state != DrillStage.CLEARED && state != DrillStage.FAILED) return
         stage = newStage
         set = setFor(newStage)
         start()
@@ -127,7 +134,7 @@ class DrillViewModel(
 
     private fun start() {
         job?.cancel()
-        score = DrillScore(stage.steps)
+        score = Curriculum.drillScore(stage)
         used.clear()
         mistakes.clear()
         if (stage.kind == StageKind.REVIEW) {
@@ -154,7 +161,7 @@ class DrillViewModel(
         job?.cancel()
         resetItem()
         if (score.isComplete) {
-            clear()
+            if (score.isPassed) clear() else fail()
             return
         }
         val mistake = mistakes.removeFirstOrNull()
@@ -167,7 +174,11 @@ class DrillViewModel(
         }
         job = viewModelScope.launch {
             state = DrillStage.LOADING
-            val puzzle = puzzles.nextFor(set, exclude = used)
+            val puzzle = if (stage.kind == StageKind.MASTERY) {
+                puzzles.nextFor(set, exclude = used, target = set.testTarget)
+            } else {
+                puzzles.nextFor(set, exclude = used)
+            }
             if (puzzle == null) {
                 state = DrillStage.UNAVAILABLE
                 return@launch
@@ -221,6 +232,7 @@ class DrillViewModel(
         val current = item ?: return
         if (state != DrillStage.SOLVING && state != DrillStage.WRONG) return
         hintSquare = current.drill.hint()
+        if (hintSquare != null) hinted = true
     }
 
     /** Plays the next move of the solution; the position will be replaced by another. */
@@ -296,13 +308,22 @@ class DrillViewModel(
         if (solutionShown) {
             score = score.onReplaced()
         } else {
-            score = score.onSolved(firstTry = !current.drill.failed)
+            score = score.onSolved(firstTry = !current.drill.failed && !hinted)
             if (current is DrillItem.FromMistake) activity?.recordReviews(1)
             sounds.play(Sound.CORRECT)
             // Cleared now, even if the player leaves before the end screen.
-            if (score.isComplete) profiles.completeStage(stage)
+            if (score.isComplete && score.isPassed) profiles.completeStage(stage)
         }
         state = DrillStage.SOLVED
+    }
+
+    /** Tries a failed test again, from its first position. */
+    fun restart() {
+        if (state == DrillStage.FAILED) start()
+    }
+
+    private fun fail() {
+        state = DrillStage.FAILED
     }
 
     private fun clear() {
@@ -313,6 +334,7 @@ class DrillViewModel(
 
     private fun resetItem() {
         recorded = false
+        hinted = false
         solutionShown = false
         found = 0
         wrongMove = null

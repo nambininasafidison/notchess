@@ -15,11 +15,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -27,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Move
 import app.notchess.core.Squares
+import app.notchess.core.course.History
 import app.notchess.core.course.Lesson
 import app.notchess.core.course.LessonStep
 import app.notchess.core.course.PlayGoal
@@ -49,6 +54,7 @@ import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.OptionsAction
 import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.Panel
+import app.notchess.ui.history.championLabel
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.i18n.tr
@@ -71,6 +77,8 @@ fun LessonScreen(
     val ui = viewModel.ui
     if (viewModel.finished) {
         val progress = services.profiles.profile.progress
+        val chapter = History.champion(viewModel.stage.id)
+        val language = LocalLanguage.current
         StageCleared(
             stage = viewModel.stage,
             stats = listOf(
@@ -80,12 +88,20 @@ fun LessonScreen(
                     else -> tr("$mistakes mistakes", "$mistakes erreurs")
                 },
             ),
-            next = progress.currentStage,
+            next = if (chapter == null) {
+                journeyNext(progress.currentStage)
+            } else {
+                History.next(chapter.id)?.let { UpNext(championLabel(it.number), it.name.get(language)) }
+            },
             onContinue = onClose,
+            headline = if (chapter == null) tr("Stage cleared!", "Étape validée !") else tr("Chapter read!", "Chapitre lu !"),
         )
         return
     }
     var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    var promptPx by remember(stage.id) { mutableIntStateOf(0) }
+    var panelPx by remember(stage.id) { mutableIntStateOf(0) }
+    var roomPx by remember(stage.id) { mutableIntStateOf(0) }
     Box(
         Modifier
             .fillMaxSize()
@@ -119,9 +135,17 @@ fun LessonScreen(
                 }
                 return@Column
             }
-            // Most panels fit in the room kept under the board: it rarely moves.
-            BoardArea(reserve = 200.dp) { slot ->
-                Prompt(ui)
+            // The board leaves room for the line above it and the panel below it, as they
+            // measure: a long text and its button stay on screen. The room only grows during
+            // the lesson, so the board moves at most once, and only on a short screen.
+            BoardArea(reserve = maxOf(200.dp, with(LocalDensity.current) { roomPx.toDp() })) { slot ->
+                Prompt(
+                    ui,
+                    Modifier.onSizeChanged {
+                        promptPx = it.height
+                        roomPx = maxOf(roomPx, promptPx + panelPx)
+                    },
+                )
                 Box(Modifier.size(slot.size)) {
                     ChessBoard(
                         position = ui.position,
@@ -139,6 +163,10 @@ fun LessonScreen(
                 }
                 Column(
                     Modifier
+                        .onSizeChanged {
+                            panelPx = it.height
+                            roomPx = maxOf(roomPx, promptPx + panelPx)
+                        }
                         .fillMaxWidth()
                         .heightIn(min = 150.dp)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -167,7 +195,7 @@ fun LessonScreen(
 
 /** The step's line, above the board. */
 @Composable
-private fun Prompt(ui: LessonUi) {
+private fun Prompt(ui: LessonUi, modifier: Modifier = Modifier) {
     val step = ui.step
     val text = when (step) {
         is LessonStep.Show -> null
@@ -176,7 +204,7 @@ private fun Prompt(ui: LessonUi) {
         is LessonStep.PlayOut -> step.prompt.localized()
     }
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -4,6 +4,16 @@ import app.notchess.core.LocalizedText
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.course.lessons.world10Lessons
+import app.notchess.core.course.lessons.world11Lessons
+import app.notchess.core.course.lessons.world12Lessons
+import app.notchess.core.course.lessons.world13Lessons
+import app.notchess.core.course.lessons.world14Lessons
+import app.notchess.core.course.lessons.world15Lessons
+import app.notchess.core.course.lessons.world16Lessons
+import app.notchess.core.course.lessons.world17Lessons
+import app.notchess.core.course.lessons.world18Lessons
+import app.notchess.core.course.lessons.world19Lessons
+import app.notchess.core.course.lessons.world20Lessons
 import app.notchess.core.course.lessons.world1Lessons
 import app.notchess.core.course.lessons.world2Lessons
 import app.notchess.core.course.lessons.world3Lessons
@@ -97,11 +107,14 @@ data class Lesson(val stageId: String, val steps: List<LessonStep>)
 object Lessons {
     val all: List<Lesson> by lazy {
         world1Lessons + world2Lessons + world3Lessons + world4Lessons + world5Lessons +
-            world6Lessons + world7Lessons + world8Lessons + world9Lessons + world10Lessons
+            world6Lessons + world7Lessons + world8Lessons + world9Lessons + world10Lessons +
+            world11Lessons + world12Lessons + world13Lessons + world14Lessons + world15Lessons +
+            world16Lessons + world17Lessons + world18Lessons + world19Lessons + world20Lessons
     }
 
-    private val byStage: Map<String, Lesson> by lazy { all.associateBy { it.stageId } }
+    private val byStage: Map<String, Lesson> by lazy { (all + History.lessons).associateBy { it.stageId } }
 
+    /** The lesson of a journey stage or of a History chapter. */
     fun forStage(stageId: String): Lesson? = byStage[stageId]
 
     /** Practice stages that are authored (play-outs) instead of drawn from the puzzle pack. */

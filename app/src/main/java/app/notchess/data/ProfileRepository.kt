@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import app.notchess.core.Move
 import app.notchess.core.Side
 import app.notchess.core.coach.Elo
+import app.notchess.core.coach.EngineLadder
 import app.notchess.core.coach.MoveQuality
+import app.notchess.core.course.BossMatch
 import app.notchess.core.course.CourseProgress
 import app.notchess.core.course.Stage
 import app.notchess.core.play.GameSummary
@@ -32,8 +34,15 @@ class ProfileRepository(
     private val store: KeyValueStore,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val ratings = RatingCodec(store, "", KEY_ELO, KEY_RATED, KEY_STREAK, KEY_MOMENTUM)
+
     var profile by mutableStateOf(load())
         private set
+
+    init {
+        // Progress saved by the first release is brought up to date once.
+        if (store.get(KEY_JOURNEY) == null) save(profile)
+    }
 
     /** Game against Stockfish in progress, to resume; null if there is none. */
     var savedGame by mutableStateOf(SessionSnapshot.decode(store.get(KEY_GAME)))
@@ -42,10 +51,13 @@ class ProfileRepository(
     /** The player's color for the next game: it alternates, starting with White. */
     fun nextSide(): Side = if (store.get(KEY_LAST_SIDE) == "w") Side.BLACK else Side.WHITE
 
+    /** The color for a game that is not saved (a journey game): [nextSide], then it alternates. */
+    fun takeSide(): Side = nextSide().also(::noteSide)
+
+    private fun noteSide(side: Side) = store.put(KEY_LAST_SIDE, if (side == Side.WHITE) "w" else "b")
+
     fun saveGame(snapshot: SessionSnapshot?) {
-        if (snapshot != null && savedGame == null) {
-            store.put(KEY_LAST_SIDE, if (snapshot.config.playerSide == Side.WHITE) "w" else "b")
-        }
+        if (snapshot != null && savedGame == null) noteSide(snapshot.config.playerSide)
         savedGame = snapshot
         store.put(KEY_GAME, snapshot?.encode())
     }
@@ -99,14 +111,16 @@ class ProfileRepository(
     /** End of game: result and, if rated, the new Elo. The accuracy comes later, from the analysis. */
     fun recordGame(summary: GameSummary): EloChange {
         val p = profile
-        val rating = if (summary.rated) p.rating.after(summary.opponentElo, summary.playerScore) else p.rating
+        val rating = if (summary.rated) {
+            val opponent = EngineLadder.nearest(summary.opponentElo)
+            p.rating.after(opponent.elo, summary.playerScore, opponent.error.toDouble(), clock())
+        } else {
+            p.rating
+        }
         update(
             p.copy(
-                elo = rating.elo,
+                rating = rating,
                 gamesPlayed = p.gamesPlayed + 1,
-                ratedGames = rating.ratedGames,
-                winStreak = rating.winStreak,
-                momentum = rating.momentum,
                 wins = p.wins + if (summary.playerScore == 1.0) 1 else 0,
                 draws = p.draws + if (summary.playerScore == 0.5) 1 else 0,
                 losses = p.losses + if (summary.playerScore == 0.0) 1 else 0,
@@ -123,11 +137,35 @@ class ProfileRepository(
     /** Starting Elo from the placement test; only before the first rated game. */
     fun applyPlacement(elo: Int) {
         if (profile.ratedGames > 0) return
-        update(profile.copy(elo = elo.coerceIn(Elo.MIN, Elo.MAX)))
+        update(profile.copy(rating = profile.rating.copy(value = elo.coerceIn(Elo.MIN, Elo.MAX).toDouble())))
     }
 
     fun completeStage(stage: Stage) {
         update(profile.copy(progress = profile.progress.complete(stage)))
+    }
+
+    /** A History chapter was read to the end. */
+    fun completeChapter(id: String) {
+        update(profile.copy(historyDone = profile.historyDone + id))
+    }
+
+    /** The boss match of [stageId] in progress, or a new one. */
+    fun bossMatch(stageId: String): BossMatch = profile.bossMatches[stageId] ?: BossMatch()
+
+    /**
+     * A game of a boss match is over: the match goes on, or it is won (the stage is
+     * completed) or lost (the next challenge starts a new match).
+     */
+    fun recordBossGame(stage: Stage, score: Double): BossMatch {
+        val match = bossMatch(stage.id).after(score)
+        val p = profile
+        update(
+            p.copy(
+                bossMatches = if (match.isOver) p.bossMatches - stage.id else p.bossMatches + (stage.id to match),
+                progress = if (match.isWon) p.progress.complete(stage) else p.progress,
+            ),
+        )
+        return match
     }
 
     private fun update(newProfile: PlayerProfile) {
@@ -138,17 +176,20 @@ class ProfileRepository(
     private fun load(): PlayerProfile {
         fun int(key: String, default: Int) = store.get(key)?.toIntOrNull() ?: default
         return PlayerProfile(
-            elo = int(KEY_ELO, Elo.INITIAL),
+            rating = ratings.load(),
             gamesPlayed = int(KEY_GAMES, 0),
-            ratedGames = int(KEY_RATED, 0),
-            winStreak = int(KEY_STREAK, 0),
-            momentum = store.get(KEY_MOMENTUM)?.toDoubleOrNull() ?: 0.0,
             wins = int(KEY_WINS, 0),
             draws = int(KEY_DRAWS, 0),
             losses = int(KEY_LOSSES, 0),
             recentAccuracy = store.get(KEY_ACCURACY).orEmpty().split(',').mapNotNull { it.toDoubleOrNull() },
-            progress = CourseProgress(store.get(KEY_STAGES).orEmpty().split(',').filter { it.isNotBlank() }.toSet()),
+            progress = CourseProgress(store.get(KEY_STAGES).orEmpty().split(',').filter { it.isNotBlank() }.toSet())
+                .let { if (store.get(KEY_JOURNEY) == null) it.fromFirstRelease() else it },
+            bossMatches = store.get(KEY_BOSS_MATCHES).orEmpty().split(',').mapNotNull { entry ->
+                val (id, match) = entry.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
+                BossMatch.decode(match)?.let { id to it }
+            }.toMap(),
             // One review per position (older saves could hold several): the latest stays.
+            historyDone = store.get(KEY_HISTORY).orEmpty().split(',').filter { it.isNotBlank() }.toSet(),
             reviews = store.get(KEY_REVIEWS).orEmpty().lines().mapNotNull(::decodeReview)
                 .asReversed().distinctBy { it.key }.asReversed(),
             reviewAnswers = store.get(KEY_REVIEW_ANSWERS).orEmpty().map { it == '1' },
@@ -156,16 +197,16 @@ class ProfileRepository(
     }
 
     private fun save(p: PlayerProfile) {
-        store.put(KEY_ELO, p.elo.toString())
+        ratings.save(p.rating)
         store.put(KEY_GAMES, p.gamesPlayed.toString())
-        store.put(KEY_RATED, p.ratedGames.toString())
-        store.put(KEY_STREAK, p.winStreak.toString())
-        store.put(KEY_MOMENTUM, String.format(Locale.ROOT, "%.4f", p.momentum))
         store.put(KEY_WINS, p.wins.toString())
         store.put(KEY_DRAWS, p.draws.toString())
         store.put(KEY_LOSSES, p.losses.toString())
         store.put(KEY_ACCURACY, p.recentAccuracy.joinToString(",") { String.format(Locale.ROOT, "%.1f", it) })
         store.put(KEY_STAGES, p.progress.completed.sorted().joinToString(","))
+        store.put(KEY_JOURNEY, JOURNEY_VERSION)
+        store.put(KEY_BOSS_MATCHES, p.bossMatches.entries.joinToString(",") { "${it.key}=${it.value.encode()}" })
+        store.put(KEY_HISTORY, p.historyDone.sorted().joinToString(","))
         store.put(KEY_REVIEWS, p.reviews.joinToString("\n", transform = ::encodeReview))
         store.put(KEY_REVIEW_ANSWERS, p.reviewAnswers.joinToString("") { if (it) "1" else "0" })
     }
@@ -227,6 +268,12 @@ class ProfileRepository(
         private const val KEY_LOSSES = "losses"
         private const val KEY_ACCURACY = "accuracy"
         private const val KEY_STAGES = "stages"
+
+        /** Version of the journey the saved stages belong to; absent for the first release. */
+        private const val KEY_JOURNEY = "journey"
+        private const val JOURNEY_VERSION = "2"
+        private const val KEY_BOSS_MATCHES = "boss_matches"
+        private const val KEY_HISTORY = "history_chapters"
         private const val KEY_REVIEWS = "reviews"
         private const val KEY_REVIEW_ANSWERS = "review_answers"
         private const val KEY_GAME = "game"

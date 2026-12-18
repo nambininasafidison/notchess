@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Side
 import app.notchess.core.coach.EngineSettings
+import app.notchess.core.course.Curriculum
 import app.notchess.core.play.Phase
 import app.notchess.core.play.SessionState
 import app.notchess.data.AppServices
@@ -72,13 +73,13 @@ fun GameScreen(
     onBack: () -> Unit,
     /** Opens the report of the finished game (its id in the history). */
     onOpenReport: ((Long) -> Unit)? = null,
-    /** A world's boss to challenge instead of the adaptive opponent. */
-    boss: BossChallenge? = null,
+    /** A journey stage's game (a world's game or boss) instead of the adaptive opponent. */
+    stageGame: StageGame? = null,
     viewModel: GameViewModel = viewModel {
-        GameViewModel(services.engines, services.profiles, services.sounds, history = services.history, reports = services.reports, boss = boss)
+        GameViewModel(services.engines, services.profiles, services.sounds, history = services.history, reports = services.reports, stageGame = stageGame)
     },
 ) {
-    LaunchedEffect(boss) { viewModel.ensureGame(boss) }
+    LaunchedEffect(stageGame) { viewModel.ensureGame(stageGame) }
     val state = viewModel.state ?: return
     val browsing = rememberMoveBrowsing(state.moves.size)
 
@@ -106,7 +107,7 @@ fun GameScreen(
                 .testTag("game")
                 .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" + hintState(state) },
         ) {
-            TopBar(state, viewModel.boss, onBack.takeIf { !playing })
+            TopBar(state, viewModel.stageGame, viewModel.matchGame, onBack.takeIf { !playing })
             BoardArea(reserve = 148.dp, scroll = scroll) { slot ->
                 // Looking back at an earlier position: nothing to play there, no hint drawn.
                 val shown = browsing.shown
@@ -142,7 +143,8 @@ fun GameScreen(
                             ResignPanel(onResign = viewModel::resign, onCancel = viewModel::cancelResign)
                         over -> state.summary?.let { summary ->
                             val reportId = viewModel.reportId
-                            viewModel.boss?.let { BossResult(it, viewModel.bossBeaten) }
+                            val outcome = viewModel.outcome
+                            viewModel.stageGame?.let { game -> outcome?.let { StageGameResult(game, it) } }
                             EndPanel(
                                 summary = summary,
                                 eloChange = viewModel.eloChange,
@@ -151,6 +153,7 @@ fun GameScreen(
                                 analysisFailed = viewModel.analysisFailed,
                                 onRetryAnalysis = viewModel::retryAnalysis,
                                 onNewGame = viewModel::newGame,
+                                newGameLabel = if (outcome?.match?.isOver == false) tr("Next game", "Partie suivante") else null,
                                 onBack = onBack,
                                 onReport = if (onOpenReport != null && reportId != null) ({ onOpenReport(reportId) }) else null,
                             )
@@ -192,13 +195,17 @@ fun GameScreen(
 }
 
 @Composable
-private fun TopBar(state: SessionState, boss: BossChallenge?, onBack: (() -> Unit)?) {
+private fun TopBar(state: SessionState, stageGame: StageGame?, matchGame: Int, onBack: (() -> Unit)?) {
     val opponent = state.config.opponentElo
     val subtitle = when (state.phase) {
         Phase.STARTING -> tr("Getting ready…", "Se prépare…")
         Phase.OPPONENT_TURN -> tr("Thinking…", "Réfléchit…")
         else -> when {
-            boss != null -> tr("Boss of world ${boss.world}", "Boss du monde ${boss.world}")
+            stageGame?.isBoss == true -> tr(
+                "Boss of world ${stageGame.world} · game $matchGame of ${Curriculum.BOSS_GAMES}",
+                "Boss du monde ${stageGame.world} · partie $matchGame sur ${Curriculum.BOSS_GAMES}",
+            )
+            stageGame != null -> tr("World ${stageGame.world} game", "Partie du monde ${stageGame.world}")
             state.aids > 0 -> tr("Unrated game", "Partie non classée")
             else -> tr("Rated game", "Partie classée")
         }

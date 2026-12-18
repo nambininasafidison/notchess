@@ -10,6 +10,7 @@ import app.notchess.core.Move
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.audio.Sound
+import app.notchess.core.course.History
 import app.notchess.core.course.Lesson
 import app.notchess.core.course.LessonAnswer
 import app.notchess.core.course.LessonSession
@@ -340,7 +341,7 @@ class LessonViewModel(
     private fun finish() {
         if (finished) return
         finished = true
-        profiles.completeStage(stage)
+        if (History.isChapter(stage.id)) profiles.completeChapter(stage.id) else profiles.completeStage(stage)
         sounds.play(Sound.SUCCESS)
         closeEngine()
     }

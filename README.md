@@ -10,23 +10,41 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 
 ## Ce que fait l'app
 
-- **Parcours arcade** : 10 mondes, 108 étapes, des règles jusqu'à la maîtrise.
-  Chaque étape se joue sur l'échiquier, pas de blabla :
+- **Parcours arcade** : 20 mondes, 228 étapes, des règles jusqu'au niveau du
+  moteur. Chaque étape se joue sur l'échiquier, pas de blabla :
   - **leçons** : le coach montre (flèches, cases), puis tu trouves le coup,
     tu ramasses des cibles, ou tu joues la position jusqu'au mat, à la
     promotion ou à la nulle contre Stockfish ;
-  - **séries d'entraînement** : des puzzles du thème de l'étape, à ton niveau ;
+  - **séries d'entraînement** : des puzzles du thème de l'étape ; seules les
+    positions trouvées du premier coup comptent. Plus fort que le monde ? Les
+    puzzles montent avec toi (jusqu'à 300 points au-dessus du monde) ;
+  - **contrôle du monde** : 10 positions sur ses thèmes, sans indice, réussi
+    avec 7 trouvées du premier coup ;
+  - **partie** contre Stockfish un peu sous le boss (à ton niveau si tu es plus
+    fort), une victoire suffit ;
   - **révisions** : tes propres erreurs, rejouées ;
-  - **boss** à la fin de chaque monde : une partie contre Stockfish. Tu vas
-    vite ? Défie le boss suivant en avance et le monde s'ouvre tout de suite.
+  - **boss** à la fin de chaque monde : un match contre Stockfish, **2 victoires
+    sur 3** en alternant les couleurs. Tu vas vite ? Défie le boss suivant en
+    avance et le monde s'ouvre tout de suite.
+  - Les bosses montent d'un niveau mesuré à l'autre, du débutant au monde 1
+    jusqu'à **Stockfish à pleine puissance** au monde 20 : finir le parcours,
+    c'est battre le moteur en match.
+- **Histoire** : les 19 champions du monde, de Steinitz à Sindarov, dans
+  l'ordre. Pour chacun, une de ses parties rejouée sur l'échiquier : tu trouves
+  les coups décisifs, et une phrase dit ce qu'il a apporté aux échecs.
 - **Plan du jour** : une étape, des révisions, des puzzles et une partie
   classée, dosés selon tes 14 derniers jours.
 - **Test de placement** au premier lancement : 8 puzzles pour fixer ton niveau
   de départ (ou choisis-le toi-même).
 - **Parties contre Stockfish 19**, embarqué dans l'app (hors ligne).
-  L'adversaire joue un peu au-dessus de ton Elo (+60), de ~200 jusqu'à 3190,
-  puis à pleine puissance, sans limite. Indice en deux temps (la pièce, puis le
-  coup), annuler, tourner, abandonner, et ◀ ▶ pour revoir les coups déjà joués.
+  L'adversaire joue un peu au-dessus de ton Elo (+60), d'environ 350 jusqu'à
+  Stockfish à pleine puissance (environ 3350). Indice en deux temps (la pièce,
+  puis le coup), annuler, tourner, abandonner, et ◀ ▶ pour revoir les coups.
+- **Un Elo mesuré, pas inventé** : chaque niveau de l'adversaire a été mesuré
+  sur plus de 2 000 parties contre les niveaux calibrés de Stockfish (UCI_Elo
+  1320 à 2700, son échelle CCRL blitz), avec `tools/calibrate_elo.py`. Ton Elo
+  (Glicko-2) bouge selon la force mesurée de l'adversaire. C'est l'échelle des
+  moteurs : elle ne se convertit pas exactement en Elo FIDE ou chess.com.
 - **Analyse de fin de partie** : toute la partie est analysée en une passe
   après le dernier coup (deux lignes avant chacun de tes coups, et chaque erreur
   ou coup brillant revérifié plus profond : pas de fausse alerte).
@@ -87,7 +105,7 @@ partie et résout des puzzles sur un émulateur Android 14 et joint les captures
 | --- | --- |
 | `core/` | Kotlin pur, sans Android : règles, coach, parcours. Testé en local. |
 | `app/` | L'app Android (Compose). |
-| `tools/` | Compilation de Stockfish, pièces SVG et script qui génère `PieceVectors.kt`. |
+| `tools/` | Compilation de Stockfish, calibration de l'Elo (`calibrate_elo.py`), pièces SVG et script qui génère `PieceVectors.kt`. |
 
 Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src/main/java/app/notchess/ui/board/PieceVectors.kt`.
 
@@ -97,7 +115,7 @@ Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src
 2. **Parties contre Stockfish** : moteur embarqué, adversaire adaptatif, coach
    coup par coup. ✅
 3. **Bilan de partie** et **révisions espacées**. ✅
-4. **Leçons interactives**, séries, boss et contenu des 10 mondes. ✅
+4. **Leçons interactives**, séries, contrôles, boss et contenu des 20 mondes. ✅
 5. **Tactiques** Lichess, placement, plan du jour. ✅
 6. **Import** chess.com / Lichess et **jeu en ligne** via Lichess. ✅
 7. **Play Store** : fiche, captures et règles prêtes dans

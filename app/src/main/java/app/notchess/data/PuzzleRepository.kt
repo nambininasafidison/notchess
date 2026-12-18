@@ -11,7 +11,6 @@ import app.notchess.core.puzzle.PuzzleLibrary
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
-import java.util.Locale
 import kotlin.random.Random
 
 /** Puzzle runs, unrated, scored by the number of puzzles solved. */
@@ -32,9 +31,12 @@ class PuzzleRepository(
     private val loadPack: suspend () -> PuzzleLibrary?,
     private val today: () -> LocalDate = LocalDate::now,
     private val random: Random = Random.Default,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** Puzzle rating; starts from the game rating the first time tactics are opened. */
-    var rating by mutableStateOf(loadRating())
+    private val ratings = RatingCodec(store, "puzzle_", KEY_ELO, KEY_RATED, KEY_STREAK, KEY_MOMENTUM)
+
+    var rating by mutableStateOf(ratings.load())
         private set
 
     /** Puzzles solved today, for the daily plan. */
@@ -45,7 +47,7 @@ class PuzzleRepository(
     private val loadLock = Mutex()
     private var library: PuzzleLibrary? = null
 
-    val hasRating: Boolean get() = store.get(KEY_ELO) != null
+    val hasRating: Boolean get() = ratings.exists
 
     /** Best number of puzzles solved in a survival run. */
     var bestSurvival by mutableStateOf(store.get(KEY_BEST_SURVIVAL)?.toIntOrNull() ?: 0)
@@ -84,9 +86,9 @@ class PuzzleRepository(
      * A puzzle for a practice or review set: [set]'s themes, around the player's next
      * level kept in the set's band, not seen recently nor in [exclude].
      */
-    suspend fun nextFor(set: PracticeSet, exclude: Set<String> = emptySet()): Puzzle? {
+    suspend fun nextFor(set: PracticeSet, exclude: Set<String> = emptySet(), target: Int = set.target(rating.nextOpponent)): Puzzle? {
         val pack = library() ?: return null
-        return PracticeSets.pick(pack, set, set.target(rating.nextOpponent), exclude + seen, random)
+        return PracticeSets.pick(pack, set, target, exclude + seen, random)
     }
 
     /**
@@ -124,7 +126,7 @@ class PuzzleRepository(
     /** Records a rated result (1 solved, 0 failed) and returns the rating change. */
     fun record(puzzle: Puzzle, score: Double): EloChange {
         val before = rating
-        update(rating.after(puzzle.rating, score))
+        update(rating.after(puzzle.rating, score, PUZZLE_DEVIATION, clock()))
         return EloChange(before.elo, rating.elo, rated = true)
     }
 
@@ -143,20 +145,7 @@ class PuzzleRepository(
 
     private fun update(newRating: Rating) {
         rating = newRating
-        store.put(KEY_ELO, newRating.elo.toString())
-        store.put(KEY_RATED, newRating.ratedGames.toString())
-        store.put(KEY_STREAK, newRating.winStreak.toString())
-        store.put(KEY_MOMENTUM, String.format(Locale.ROOT, "%.4f", newRating.momentum))
-    }
-
-    private fun loadRating(): Rating {
-        fun int(key: String) = store.get(key)?.toIntOrNull()
-        return Rating(
-            elo = int(KEY_ELO) ?: Rating().elo,
-            ratedGames = int(KEY_RATED) ?: 0,
-            winStreak = int(KEY_STREAK) ?: 0,
-            momentum = store.get(KEY_MOMENTUM)?.toDoubleOrNull() ?: 0.0,
-        )
+        ratings.save(newRating)
     }
 
     private fun loadToday(): Int =
@@ -164,6 +153,9 @@ class PuzzleRepository(
 
     companion object {
         private const val MAX_SEEN = 3_000
+
+        /** How sure a pack puzzle's rating is: the pack keeps puzzles rated within 100 points. */
+        private const val PUZZLE_DEVIATION = 80.0
         private const val KEY_ELO = "puzzle_elo"
         private const val KEY_RATED = "puzzle_rated"
         private const val KEY_STREAK = "puzzle_streak"

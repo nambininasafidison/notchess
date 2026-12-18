@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.notchess.core.Position
 import app.notchess.core.Side
+import app.notchess.core.coach.EngineLadder
 import app.notchess.core.coach.EngineSettings
 import app.notchess.core.play.SessionSnapshot
 import app.notchess.ui.PlayerProfile
@@ -90,7 +91,7 @@ fun PlayScreen(
 
 @Composable
 private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, nextSide: Side, onPlay: () -> Unit) {
-    val opponent = savedGame?.config?.opponentElo ?: profile.rating.nextOpponent
+    val opponent = savedGame?.config?.opponentElo ?: EngineLadder.playable(profile.rating.nextOpponent)
     val side = savedGame?.config?.playerSide ?: nextSide
     ArcadeSurface(
         onClick = null,

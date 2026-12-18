@@ -57,7 +57,7 @@ class LessonContentTest {
         val engine = startEngine() ?: return@runBlocking
         val problems = mutableListOf<String>()
         engine.use {
-            for (lesson in Lessons.all) {
+            for (lesson in Lessons.all + History.lessons) {
                 lesson.steps.forEachIndexed { i, step ->
                     val where = "${lesson.stageId} step ${i + 1}"
                     when (step) {
@@ -185,7 +185,7 @@ class LessonContentTest {
     @Test
     fun everyStepCanBeCompleted() {
         val problems = mutableListOf<String>()
-        for (lesson in Lessons.all) {
+        for (lesson in Lessons.all + History.lessons) {
             lesson.steps.forEachIndexed { i, step ->
                 val where = "${lesson.stageId} step ${i + 1}"
                 val session = LessonSession(Lesson(lesson.stageId, listOf(step)))

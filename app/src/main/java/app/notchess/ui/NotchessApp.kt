@@ -41,14 +41,16 @@ import androidx.compose.ui.unit.dp
 import app.notchess.core.LocalizedText
 import app.notchess.core.coach.TaskKind
 import app.notchess.core.course.Curriculum
+import app.notchess.core.course.History
 import app.notchess.core.course.Stage
 import app.notchess.core.course.StageKind
 import app.notchess.data.AppServices
 import app.notchess.ui.board.LocalBoardCoordinates
 import app.notchess.ui.coach.CoachScreen
 import app.notchess.ui.components.AppIcons
-import app.notchess.ui.game.BossChallenge
+import app.notchess.ui.game.StageGame
 import app.notchess.ui.game.GameScreen
+import app.notchess.ui.history.HistoryScreen
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.importing.ImportScreen
@@ -87,8 +89,8 @@ enum class Overlay {
     /** A journey stage: a lesson, a practice set or a review. */
     STAGE,
 
-    /** A world's boss game. */
-    BOSS,
+    /** A journey game: a world's game stage or its boss. */
+    STAGE_GAME,
 
     /** Importing games from chess.com or Lichess. */
     IMPORT,
@@ -101,6 +103,12 @@ enum class Overlay {
 
     /** The due reviews, from the Reviews tab. */
     REVIEW_DRILL,
+
+    /** The world champions, from the journey. */
+    HISTORY,
+
+    /** A History chapter, on the board. */
+    CHAPTER,
 }
 
 /** App root: four tabs, with the free board or the game full screen on top. */
@@ -137,6 +145,10 @@ private fun AppContent(services: AppServices) {
     // (fixed at launch: winning changes the progress, not the challenge).
     var stageId by rememberSaveable { mutableStateOf<String?>(null) }
     var bossEarly by rememberSaveable { mutableStateOf(false) }
+    // The opponent of a journey game, fixed at launch (the rating moves after each game).
+    var stageGameElo by rememberSaveable { mutableStateOf(0) }
+    // The History chapter being read.
+    var chapterId by rememberSaveable { mutableStateOf<String?>(null) }
     // The import opened from the settings goes back to them.
     var importFromSettings by rememberSaveable { mutableStateOf(false) }
     val profiles = services.profiles
@@ -148,9 +160,10 @@ private fun AppContent(services: AppServices) {
 
     fun startStage(stage: Stage) {
         stageId = stage.id
-        if (stage.kind == StageKind.BOSS) {
-            bossEarly = !profile.progress.isOpen(Curriculum.worldOf(stage))
-            overlay = Overlay.BOSS
+        if (stage.kind == StageKind.BOSS || stage.kind == StageKind.GAME) {
+            bossEarly = stage.kind == StageKind.BOSS && !profile.progress.isOpen(Curriculum.worldOf(stage))
+            stageGameElo = Curriculum.opponentFor(stage, profile.rating.nextOpponent)
+            overlay = Overlay.STAGE_GAME
         } else {
             overlay = Overlay.STAGE
         }
@@ -159,6 +172,7 @@ private fun AppContent(services: AppServices) {
     PlatformBackHandler(enabled = overlay != Overlay.NONE) {
         overlay = when {
             overlay == Overlay.ABOUT || (overlay == Overlay.IMPORT && importFromSettings) -> Overlay.SETTINGS
+            overlay == Overlay.CHAPTER -> Overlay.HISTORY
             else -> Overlay.NONE
         }
     }
@@ -215,9 +229,9 @@ private fun AppContent(services: AppServices) {
                         else -> DrillScreen(services, stage, onClose = { overlay = Overlay.NONE })
                     }
                 }
-                Overlay.BOSS -> {
+                Overlay.STAGE_GAME -> {
                     val stage = stageId?.let(Curriculum::stage)
-                    if (stage == null) {
+                    if (stage == null || stageGameElo == 0) {
                         LaunchedEffect(Unit) { overlay = Overlay.NONE }
                     } else {
                         val world = Curriculum.worldOf(stage)
@@ -225,7 +239,7 @@ private fun AppContent(services: AppServices) {
                             services,
                             onBack = { overlay = Overlay.NONE },
                             onOpenReport = openReport,
-                            boss = BossChallenge(stage.id, world.number, world.bossElo, early = bossEarly),
+                            stageGame = StageGame(stage.id, world.number, stageGameElo, stage.kind, early = bossEarly),
                         )
                     }
                 }
@@ -247,6 +261,22 @@ private fun AppContent(services: AppServices) {
                 )
                 Overlay.PUZZLES -> PuzzleScreen(services.puzzles, profiles, services.sounds, onBack = { overlay = Overlay.NONE })
                 Overlay.REVIEW_DRILL -> ReviewDrillScreen(profiles, services.sounds, onClose = { overlay = Overlay.NONE })
+                Overlay.HISTORY -> HistoryScreen(
+                    profile,
+                    onBack = { overlay = Overlay.NONE },
+                    onOpen = { champion ->
+                        chapterId = champion.id
+                        overlay = Overlay.CHAPTER
+                    },
+                )
+                Overlay.CHAPTER -> {
+                    val champion = chapterId?.let(History::champion)
+                    if (champion == null) {
+                        LaunchedEffect(Unit) { overlay = Overlay.HISTORY }
+                    } else {
+                        LessonScreen(services, champion.stage, onClose = { overlay = Overlay.HISTORY })
+                    }
+                }
                 Overlay.NONE -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
@@ -262,6 +292,7 @@ private fun AppContent(services: AppServices) {
                                         TaskKind.GAME -> tab = Tab.PLAY
                                     }
                                 },
+                                onOpenHistory = { overlay = Overlay.HISTORY },
                             )
                             Tab.PLAY -> PlayScreen(
                                 profile = profile,

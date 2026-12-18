@@ -85,6 +85,8 @@ internal fun EndPanel(
     onBack: () -> Unit,
     /** Opens the game's report; null hides the button. */
     onReport: (() -> Unit)? = null,
+    /** Label of the new-game button, "New game" when null. */
+    newGameLabel: String? = null,
 ) {
     val analysed = report?.takeIf { it.analysed }
     val counts = analysed?.let { GameReport.counts(it) }
@@ -149,7 +151,7 @@ internal fun EndPanel(
                 color = QualityStyle.of(MoveQuality.BRILLIANT).text,
             )
         }
-        ButtonPair(tr("New game", "Nouvelle partie"), AppIcons.Restart, onNewGame, tr("Back", "Retour"), onBack)
+        ButtonPair(newGameLabel ?: tr("New game", "Nouvelle partie"), AppIcons.Restart, onNewGame, tr("Back", "Retour"), onBack)
         if (onReport != null) {
             QuietButton(tr("Game report", "Bilan de la partie"), onClick = onReport, icon = AppIcons.Trend, modifier = Modifier.fillMaxWidth(), height = 46.dp)
         }

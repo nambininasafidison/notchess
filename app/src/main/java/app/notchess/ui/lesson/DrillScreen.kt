@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Side
+import app.notchess.core.course.DrillRule
 import app.notchess.core.course.Stage
 import app.notchess.data.AppServices
 import app.notchess.ui.board.BoardArrow
@@ -54,6 +55,10 @@ fun DrillScreen(
 ) {
     LaunchedEffect(stage.id) { viewModel.open(stage) }
     val score = viewModel.score
+    if (viewModel.state == DrillStage.FAILED) {
+        TestFailed(viewModel.stage, score.clean, score.passMark, score.played, onRetry = viewModel::restart, onClose = onClose)
+        return
+    }
     if (viewModel.state == DrillStage.CLEARED) {
         val language = LocalLanguage.current
         StageCleared(
@@ -64,7 +69,7 @@ fun DrillScreen(
                     add(if (score.clean == score.solved) tr("All first try", "Tout du premier coup") else tr("${score.clean} first try", "${score.clean} du premier coup"))
                 }
             }.takeIf { score.solved > 0 } ?: listOf(language.pick("Skipped", "Passée")),
-            next = services.profiles.profile.progress.currentStage,
+            next = journeyNext(services.profiles.profile.progress.currentStage),
             onContinue = onClose,
         )
         return
@@ -85,17 +90,25 @@ fun DrillScreen(
                         is DrillItem.FromMistake -> "mistake"
                         null -> "-"
                     }
-                    stateDescription = "${viewModel.state.name}:$id:${score.solved}/${score.goal}"
+                    stateDescription = "${viewModel.state.name}:$id:${score.counted}/${score.goal}"
                 },
         ) {
             StageTopBar(
                 stage = viewModel.stage,
-                progress = score.solved.toFloat() / score.goal,
-                count = "${score.solved}/${score.goal}",
+                progress = score.counted.toFloat() / score.goal,
+                count = "${score.counted}/${score.goal}",
                 onClose = onClose,
             ) {
                 val change = viewModel.ratingChange
-                if (viewModel.item is DrillItem.FromPack) {
+                if (score.rule == DrillRule.TEST) {
+                    // First-try answers so far, against the test's mark.
+                    Chip(
+                        "${score.clean}/${score.passMark}",
+                        color = Arcade.Surface2,
+                        contentColor = if (score.clean >= score.passMark) Arcade.GreenLight else Arcade.Text,
+                        dot = Arcade.GreenLight,
+                    )
+                } else if (viewModel.item is DrillItem.FromPack) {
                     Chip(
                         buildString {
                             append(formatNumber(services.puzzles.rating.elo))
@@ -150,7 +163,8 @@ fun DrillScreen(
                             tr("Hint", "Indice"),
                             AppIcons.Bulb,
                             viewModel::hint,
-                            enabled = state == DrillStage.SOLVING,
+                            // A test is taken without help.
+                            enabled = state == DrillStage.SOLVING && viewModel.score.rule != DrillRule.TEST,
                             highlight = if (viewModel.hintSquare != null) Arcade.Yellow else null,
                         )
                         BoardAction(
@@ -196,7 +210,11 @@ private fun Prompt(viewModel: DrillViewModel) {
         }
         Text(text, style = ArcadeType.Title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            if (viewModel.state == DrillStage.WRONG) tr("Look at what your opponent can reply.", "Regarde ce que l'adversaire peut répondre.") else "",
+            when {
+                viewModel.state != DrillStage.WRONG -> ""
+                viewModel.score.rule == DrillRule.SOLVED -> tr("Look at what your opponent can reply.", "Regarde ce que l'adversaire peut répondre.")
+                else -> tr("Only first tries count. Find it anyway.", "Seuls les premiers essais comptent. Trouve-le quand même.")
+            },
             style = ArcadeType.BodySmall,
             color = Arcade.Muted,
             maxLines = 2,
