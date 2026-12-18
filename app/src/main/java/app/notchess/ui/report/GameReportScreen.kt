@@ -68,11 +68,15 @@ import app.notchess.core.coach.Score
 import app.notchess.core.engine.EngineException
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.review.Exploration
+import app.notchess.core.review.GameRating
 import app.notchess.core.review.GameRecord
 import app.notchess.core.review.GameReport
+import app.notchess.core.review.GameSkill
+import app.notchess.core.review.GameStats
 import app.notchess.core.review.KeyMoment
 import app.notchess.core.review.Opening
 import app.notchess.core.review.PositionExplorer
+import app.notchess.core.review.SkillMark
 import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.board.BadgeIcon
 import app.notchess.ui.board.BoardArrow
@@ -778,11 +782,11 @@ private fun ReportSummary(
         ) {
             if (record.analysed) {
                 EvalPanel(record, moments, select = onReview)
-                ScoreTable(record)
+                ScoreTable(record, positions)
                 record.opening?.let { OpeningPanel(it) }
                 MomentsPanel(record, positions, sans, moments, select = onReview)
             } else {
-                ScoreTable(record)
+                ScoreTable(record, positions)
                 Panel {
                     if (analysisFailed && analysisProgress == null) {
                         AnalysisFailed(onAnalyse)
@@ -809,10 +813,10 @@ private val ICON_COLUMN = 40.dp
  * The players side by side, as on chess sites: the titles on the left, then the player's
  * column, the kinds of moves between, and the opponent's column (White and Black on the
  * free board). Names, ratings and accuracy; once analysed, each side's moves by kind, only
- * the kinds played in this game.
+ * the kinds played in this game, the rating each side played at and the advanced stats.
  */
 @Composable
-private fun ScoreTable(record: GameRecord) {
+private fun ScoreTable(record: GameRecord, positions: List<Position>) {
     val language = LocalLanguage.current
     val me = record.playerSide
     val them = me.opposite
@@ -842,7 +846,68 @@ private fun ScoreTable(record: GameRecord) {
                 )
             }
         }
+        val ratings = remember(record) { Side.entries.associateWith { GameRating.of(record, it) } }
+        if (ratings.values.any { it != null }) {
+            Spacer(Modifier.height(4.dp))
+            TableRow(
+                "Game rating",
+                modifier = Modifier.testTag("game-rating"),
+                mine = { SideChip(ratings[me]?.toString(), me) },
+                theirs = { SideChip(ratings[them]?.toString(), them) },
+            )
+        }
+        if (record.analysed) AdvancedStats(record, positions)
     }
+}
+
+/**
+ * Each side's play in the parts of the game, as chess sites rate it: the opening, the
+ * tactical moves and the quiet ones after it, the endgame. A part a side hardly played
+ * shows a dash.
+ */
+@Composable
+private fun AdvancedStats(record: GameRecord, positions: List<Position>) {
+    val language = LocalLanguage.current
+    val me = record.playerSide
+    val them = me.opposite
+    val skills = remember(record, positions) { Side.entries.associateWith { GameStats.skills(record, it, positions) } }
+    if (skills.values.all { marks -> marks.values.all { it == null } }) return
+    Column(Modifier.fillMaxWidth().testTag("advanced-stats")) {
+        Text(
+            tr("Advanced stats", "Statistiques avancées"),
+            style = ArcadeType.Title,
+            color = Arcade.Text,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+        )
+        for (skill in GameSkill.entries) {
+            TableRow(
+                skillLabel(skill),
+                modifier = Modifier.height(40.dp),
+                mine = { SkillCell(skills.getValue(me)[skill], language) },
+                theirs = { SkillCell(skills.getValue(them)[skill], language) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun skillLabel(skill: GameSkill): String = when (skill) {
+    GameSkill.OPENING -> tr("Opening", "Ouverture")
+    GameSkill.TACTICS -> tr("Tactics", "Tactique")
+    GameSkill.STRATEGY -> tr("Strategy", "Stratégie")
+    GameSkill.ENDGAME -> tr("Endgame", "Finale")
+}
+
+/** A side's mark in one part of the game: the icon of a move of that quality, its accuracy read aloud. */
+@Composable
+private fun SkillCell(mark: SkillMark?, language: Language) {
+    if (mark == null) {
+        Text("—", style = ArcadeType.Title, color = Arcade.Faint, maxLines = 1)
+        return
+    }
+    val description = percent(mark.accuracy, language)
+    QualityDot(mark.quality, Modifier.size(26.dp).semantics { contentDescription = description })
 }
 
 /** One row of the table: its title on the left, then the player, the middle and the opponent. */
@@ -901,17 +966,23 @@ private fun shortLabel(quality: MoveQuality): String = when (quality) {
 /** An accuracy in the colour of its side, as on the chess sites. */
 @Composable
 private fun AccuracyChip(accuracy: Double?, side: Side, language: Language) {
+    SideChip(accuracy?.let { percent(it, language) }, side)
+}
+
+/** A figure of one side in the side's colour, a dash when unknown. */
+@Composable
+private fun SideChip(text: String?, side: Side) {
     val white = side == Side.WHITE
     Box(
         Modifier
             .width(SIDE_COLUMN)
             .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (white) Color.White else Color(0xFF15171C)),
+            .background(if (white) Color.White else Color(0xFF3A3D46)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            accuracy?.let { percent(it, language) } ?: "—",
+            text ?: "—",
             style = ArcadeType.Title,
             color = if (white) Color(0xFF15171C) else Color.White,
             maxLines = 1,
