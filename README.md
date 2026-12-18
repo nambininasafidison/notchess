@@ -80,6 +80,10 @@ Chaque push sur `main` construit l'APK et le publie dans la release
 `notchess.apk`, l'ouvrir, autoriser l'installation. Les versions suivantes
 s'installent par-dessus (même clé de signature).
 
+Chaque nouvelle version garde aussi sa propre release, avec ses notes
+(par exemple [**v2.0.0**](../../releases/tag/v2.0.0), notes dans
+`release-notes/`).
+
 Chaque branche a aussi son APK dans l'onglet **Actions** (artefact
 `notchess-apk`).
 

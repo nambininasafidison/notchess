@@ -137,12 +137,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           cp app/build/outputs/apk/debug/app-debug.apk notchess.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest notchess.apk \
-            --title "Notchess · latest" \
-            --notes "APK construit automatiquement depuis main (${GITHUB_SHA::7})." \
+            --title "Notchess $version · latest" \
+            --notes "Version $version, APK construit automatiquement depuis main (${GITHUB_SHA::7})." \
             --prerelease
+          # The first build of a new version also gets a release of its own, which later pushes leave as it is.
+          if ! gh release view "v$version" > /dev/null 2>&1; then
+            notes="release-notes/$version.md"
+            if [ ! -f "$notes" ]; then
+              notes="$RUNNER_TEMP/notes.md"
+              echo "Notchess $version." > "$notes"
+            fi
+            gh release create "v$version" notchess.apk \
+              --title "Notchess $version" \
+              --notes-file "$notes" \
+              --target "$GITHUB_SHA"
+          fi
 
   emulator:
     needs: build
