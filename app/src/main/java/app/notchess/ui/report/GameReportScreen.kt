@@ -776,13 +776,13 @@ private fun ReportSummary(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PlayersPanel(record)
             if (record.analysed) {
                 EvalPanel(record, moments, select = onReview)
+                ScoreTable(record)
                 record.opening?.let { OpeningPanel(it) }
-                QualityPanel(record)
                 MomentsPanel(record, positions, sans, moments, select = onReview)
             } else {
+                ScoreTable(record)
                 Panel {
                     if (analysisFailed && analysisProgress == null) {
                         AnalysisFailed(onAnalyse)
@@ -801,56 +801,101 @@ private fun ReportSummary(
     }
 }
 
-/** White and Black side by side: names, ratings and accuracy. */
+/** The width of a player's column in the summary's table, and of the kinds of moves between them. */
+private val SIDE_COLUMN = 72.dp
+private val ICON_COLUMN = 40.dp
+
+/**
+ * The players side by side, as on chess sites: the titles on the left, then the player's
+ * column, the kinds of moves between, and the opponent's column (White and Black on the
+ * free board). Names, ratings and accuracy; once analysed, each side's moves by kind, only
+ * the kinds played in this game.
+ */
 @Composable
-private fun PlayersPanel(record: GameRecord) {
+private fun ScoreTable(record: GameRecord) {
     val language = LocalLanguage.current
-    Panel {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (side in listOf(Side.WHITE, Side.BLACK)) {
-                Column(
-                    Modifier.weight(1f),
-                    horizontalAlignment = if (side == Side.WHITE) Alignment.Start else Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (side == Side.WHITE) SideDot(side)
-                        Text(
-                            playerName(record, side),
-                            style = ArcadeType.Strong,
-                            color = Arcade.Text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (side == Side.BLACK) SideDot(side)
-                    }
-                    Text(playerRating(record, side) ?: " ", style = ArcadeType.Caption, color = Arcade.Muted, maxLines = 1)
-                }
+    val me = record.playerSide
+    val them = me.opposite
+    val counts = remember(record) { Side.entries.associateWith { GameReport.counts(record, it) } }
+    val played = if (record.analysed) {
+        MoveQuality.entries.filter { q -> Side.entries.sumOf { counts.getValue(it)[q] ?: 0 } > 0 }
+    } else {
+        emptyList()
+    }
+    Panel(Modifier.testTag("score-table")) {
+        TableRow(tr("Players", "Joueurs"), mine = { PlayerCell(record, me) }, theirs = { PlayerCell(record, them) })
+        TableRow(
+            tr("Accuracy", "Précision"),
+            mine = { AccuracyChip(record.accuracyOf(me), me, language) },
+            theirs = { AccuracyChip(record.accuracyOf(them), them, language) },
+        )
+        if (played.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            for (q in played) {
+                val color = QualityStyle.of(q).text
+                TableRow(
+                    shortLabel(q),
+                    modifier = Modifier.height(36.dp),
+                    mine = { CountCell(counts.getValue(me)[q] ?: 0, color) },
+                    middle = { QualityDot(q, Modifier.size(26.dp)) },
+                    theirs = { CountCell(counts.getValue(them)[q] ?: 0, color) },
+                )
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AccuracyChip(record.accuracyOf(Side.WHITE), Side.WHITE, language)
-            Text(
-                tr("Accuracy", "Précision"),
-                style = ArcadeType.Label,
-                color = Arcade.TextSoft,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            AccuracyChip(record.accuracyOf(Side.BLACK), Side.BLACK, language)
         }
     }
 }
 
+/** One row of the table: its title on the left, then the player, the middle and the opponent. */
 @Composable
-private fun SideDot(side: Side) {
-    Box(
-        Modifier
-            .size(12.dp)
-            .clip(CircleShape)
-            .background(if (side == Side.WHITE) Color.White else Color(0xFF15171C)),
-    )
+private fun TableRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    mine: @Composable () -> Unit,
+    middle: @Composable () -> Unit = {},
+    theirs: @Composable () -> Unit,
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Box(Modifier.width(SIDE_COLUMN), contentAlignment = Alignment.Center) { mine() }
+        Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { middle() }
+        Box(Modifier.width(SIDE_COLUMN), contentAlignment = Alignment.Center) { theirs() }
+    }
+}
+
+@Composable
+private fun PlayerCell(record: GameRecord, side: Side) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            playerName(record, side),
+            style = ArcadeType.Label,
+            color = Arcade.Text,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        playerRating(record, side)?.let { Text(it, style = ArcadeType.Caption, color = Arcade.Muted, maxLines = 1) }
+    }
+}
+
+/** A side's number of moves of one kind, in the kind's colour; none, faint. */
+@Composable
+private fun CountCell(count: Int, color: Color) {
+    Text(count.toString(), style = ArcadeType.Title, color = if (count == 0) Arcade.Faint else color, maxLines = 1)
+}
+
+/** The short name of a kind of move, for the table (the review names it in full). */
+@Composable
+private fun shortLabel(quality: MoveQuality): String = when (quality) {
+    MoveQuality.BRILLIANT -> tr("Brilliant", "Brillant")
+    MoveQuality.GREAT -> tr("Great", "Remarquable")
+    MoveQuality.BEST -> tr("Best", "Meilleur")
+    MoveQuality.EXCELLENT -> tr("Excellent", "Excellent")
+    MoveQuality.GOOD -> tr("Good", "Bon")
+    MoveQuality.BOOK -> tr("Book", "Théorique")
+    MoveQuality.INACCURACY -> tr("Inaccuracy", "Imprécision")
+    MoveQuality.MISTAKE -> tr("Mistake", "Erreur")
+    MoveQuality.MISS -> tr("Miss", "Manqué")
+    MoveQuality.BLUNDER -> tr("Blunder", "Gaffe")
 }
 
 /** An accuracy in the colour of its side, as on the chess sites. */
@@ -859,8 +904,8 @@ private fun AccuracyChip(accuracy: Double?, side: Side, language: Language) {
     val white = side == Side.WHITE
     Box(
         Modifier
-            .width(88.dp)
-            .height(48.dp)
+            .width(SIDE_COLUMN)
+            .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (white) Color.White else Color(0xFF15171C)),
         contentAlignment = Alignment.Center,
@@ -934,59 +979,6 @@ private fun OpeningPanel(opening: Opening) {
                 Text(opening.name, style = ArcadeType.Strong, color = Arcade.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text(opening.eco, style = ArcadeType.Label, color = Arcade.TextSoft)
-        }
-    }
-}
-
-/** Both sides' moves by quality: White's count, the quality, Black's count. */
-@Composable
-private fun QualityPanel(record: GameRecord) {
-    val white = remember(record) { GameReport.counts(record, Side.WHITE) }
-    val black = remember(record) { GameReport.counts(record, Side.BLACK) }
-    val language = LocalLanguage.current
-    // Only the kinds of moves played in this game, by either side.
-    val played = MoveQuality.entries.filter { (white[it] ?: 0) + (black[it] ?: 0) > 0 }
-    if (played.isEmpty()) return
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(playerName(record, Side.WHITE), style = ArcadeType.Caption, color = Arcade.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(playerName(record, Side.BLACK), style = ArcadeType.Caption, color = Arcade.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (q in played) {
-                val style = QualityStyle.of(q)
-                val w = white[q] ?: 0
-                val b = black[q] ?: 0
-                Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        w.toString(),
-                        style = ArcadeType.TitleSmall,
-                        color = if (w == 0) Arcade.Faint else style.text,
-                        modifier = Modifier.width(40.dp),
-                    )
-                    Row(
-                        Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                    ) {
-                        QualityDot(q, Modifier.size(24.dp))
-                        Text(
-                            q.label(language),
-                            style = ArcadeType.Body,
-                            color = Arcade.Text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Text(
-                        b.toString(),
-                        style = ArcadeType.TitleSmall,
-                        color = if (b == 0) Arcade.Faint else style.text,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.width(40.dp),
-                    )
-                }
-            }
         }
     }
 }
