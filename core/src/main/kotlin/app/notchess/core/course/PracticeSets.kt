@@ -127,7 +127,7 @@ object PracticeSets {
         set("w09-04", endgames)
         set("w09-07", listOf("zugzwang", "quietMove", "underPromotion", "veryLong"), listOf("endgame"), fallback = listOf("zugzwang", "underPromotion"))
         set("w09-10", listOf("queenEndgame", "queenRookEndgame"), fallback = endgames)
-        // World 10: mastery. Master games when the pack has them, otherwise deep, quiet ideas.
+        // World 10: the complete player. Titled players' games when the pack has them, otherwise deep, quiet ideas.
         set("w10-03", listOf("master", "masterVsMaster"), fallback = listOf("sacrifice", "quietMove", "intermezzo", "clearance", "xRayAttack"))
         set("w10-06", listOf("opening", "middlegame"), listOf("long"), fallback = listOf("opening", "middlegame"))
         set("w10-09", motifs)

@@ -7,7 +7,7 @@ import app.notchess.core.course.LessonStep.PlayOut
 import app.notchess.core.course.LessonStep.Show
 import app.notchess.core.course.PlayGoal
 
-/** Lessons of world 10: mastery. */
+/** Lessons of world 10: the complete player. */
 internal val world10Lessons: List<Lesson> = listOf(
     // Prophylaxis
     Lesson(
