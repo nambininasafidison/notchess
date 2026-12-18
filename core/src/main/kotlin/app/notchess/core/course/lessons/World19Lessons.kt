@@ -73,9 +73,9 @@ internal val world19Lessons: List<Lesson> = listOf(
             ),
             FindMove(
                 fen = "8/2P5/1K1r4/8/8/8/8/k7 w - - 1 2",
-                prompt = t("White to play and win: escape the checks the right way.", "Aux Blancs de jouer et gagner : fuis les échecs dans le bon sens."),
-                line = listOf("b6b5", "d6d5", "b5b4"),
-                explanation = t("Kb5! Rd5+ Kb4! The king walks down towards the rook and will reach c2. Kc5? Rd1! and Rc1 stops the pawn; Kb7? Rd7 pins it.", "Rb5 ! Td5+ Rb4 ! Le roi descend vers la tour et atteindra c2. Rc5 ? Td1 ! et Tc1 arrête le pion ; Rb7 ? Td7 le cloue."),
+                prompt = t("White to play and win: the rook checks. Escape the right way.", "Aux Blancs de jouer et gagner : la tour fait échec. Fuis dans le bon sens."),
+                line = listOf("b6b5"),
+                explanation = t("Kb5! The king walks down towards the rook: Rd5+ Kb4 Rd4+ Kb3 Rd3+ Kc2 and the checks stop. Kc5? Rd1! and Rc1; Kb7? Rd7 pins the pawn.", "Rb5 ! Le roi descend vers la tour : Td5+ Rb4 Td4+ Rb3 Td3+ Rc2 et les échecs s'arrêtent. Rc5 ? Td1 ! puis Tc1 ; Rb7 ? Td7 cloue le pion."),
                 hint = t("Never let the rook reach the c-file.", "Ne laisse jamais la tour atteindre la colonne c."),
             ),
             FindMove(

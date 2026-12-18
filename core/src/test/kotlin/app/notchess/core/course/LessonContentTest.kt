@@ -60,6 +60,8 @@ class LessonContentTest {
             for (lesson in Lessons.all + History.lessons) {
                 lesson.steps.forEachIndexed { i, step ->
                     val where = "${lesson.stageId} step ${i + 1}"
+                    // A clean hash for every step: its verdict must not depend on the steps checked before it.
+                    engine.newGame()
                     when (step) {
                         // A quick search settles most steps; a doubtful one is searched again
                         // deeper before it counts as wrong (two threads do not always agree at depth 14).
