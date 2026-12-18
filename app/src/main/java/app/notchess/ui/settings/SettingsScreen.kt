@@ -26,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -33,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.notchess.core.Language
+import app.notchess.core.play.PremoveMode
 import app.notchess.data.Reminders
 import app.notchess.data.SettingsRepository
 import app.notchess.ui.components.AppIcons
@@ -100,6 +103,7 @@ fun SettingsScreen(
                 checked = settings.showCoordinates,
                 onChange = settings::setCoordinates,
             )
+            PremoveSetting(settings.premoveMode, settings::selectPremoveMode)
         }
 
         Panel {
@@ -150,6 +154,51 @@ fun SettingsScreen(
                     )
                 }
                 Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/** Moves played in advance, while the opponent thinks: none, one, or several in a row. */
+@Composable
+private fun PremoveSetting(mode: PremoveMode, onSelect: (PremoveMode) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+        Column {
+            Text(tr("Premoves", "Coups anticipés"), style = ArcadeType.Strong, color = Arcade.Text)
+            Text(
+                tr("Play your next moves while the opponent thinks.", "Joue tes prochains coups pendant que l'adversaire réfléchit."),
+                style = ArcadeType.Caption,
+                color = Arcade.Muted,
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Arcade.Surface2)
+                .padding(4.dp)
+                .testTag("premove-mode"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (option in PremoveMode.entries) {
+                val selected = option == mode
+                val label = when (option) {
+                    PremoveMode.OFF -> tr("Off", "Désactivés")
+                    PremoveMode.SINGLE -> tr("One move", "Un coup")
+                    PremoveMode.MULTIPLE -> tr("Several", "Plusieurs")
+                }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(if (selected) Arcade.CobaltDeep else Color.Transparent)
+                        .semantics { this.selected = selected }
+                        .clickable(role = Role.RadioButton) { onSelect(option) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, style = ArcadeType.Label, color = if (selected) Arcade.Text else Arcade.TextSoft, maxLines = 1)
+                }
             }
         }
     }

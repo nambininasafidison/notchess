@@ -1,7 +1,6 @@
 package app.notchess.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,23 +15,29 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -41,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.i18n.tr
@@ -57,25 +63,34 @@ data class BoardSlot(val size: Dp, val fullWidth: Boolean) {
 /**
  * The middle of a board screen, between its header and its [BoardActionBar]. The board spans
  * the whole width, without side margins, and the board with what goes above and below it
- * ([content]) stands in the middle of the screen. [reserve] is the height that this content
- * needs besides the board: on a short screen the board gets smaller to leave it room, and
- * whatever still doesn't fit scrolls.
+ * ([content]) stands in the middle of the screen. The board never scrolls: [reserve] is the
+ * height this content needs besides the board, and if the content turns out taller, the
+ * board gets smaller until everything fits. What cannot fit next to the board is shown
+ * without it (a card over the screen, another screen).
  */
 @Composable
 fun ColumnScope.BoardArea(
     reserve: Dp,
     modifier: Modifier = Modifier,
-    scroll: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.(BoardSlot) -> Unit,
 ) {
-    BoxWithConstraints(modifier.weight(1f).fillMaxWidth()) {
-        val size = min(maxWidth, maxHeight - reserve).coerceAtLeast(200.dp)
+    BoxWithConstraints(
+        modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .clipToBounds(),
+        contentAlignment = Alignment.Center,
+    ) {
+        // The height the content really takes besides the board, once measured.
+        var measured by remember { mutableStateOf(0.dp) }
+        val density = LocalDensity.current
+        val size = min(maxWidth, maxHeight - max(reserve, measured)).coerceAtLeast(MIN_BOARD)
         val slot = BoardSlot(size, fullWidth = size >= maxWidth)
         Column(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(scroll)
-                .heightIn(min = maxHeight),
+                .wrapContentHeight(align = Alignment.CenterVertically, unbounded = true)
+                .onSizeChanged { measured = with(density) { it.height.toDp() } - size },
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -83,6 +98,9 @@ fun ColumnScope.BoardArea(
         }
     }
 }
+
+/** The smallest board drawn: below it, the content around the board is cut instead. */
+private val MIN_BOARD = 160.dp
 
 /**
  * The tools of a board screen, along the bottom: icons alone, each in an equal share of the
@@ -237,6 +255,48 @@ private fun OptionRow(option: BoardOption, onDismiss: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(option.label, style = ArcadeType.Strong, color = color, maxLines = 1)
+    }
+}
+
+/**
+ * A card over a board screen, for what does not fit next to the board (the end of a game, a
+ * confirmation, a choice): the screen dims behind it and the board stays as it was. A tap
+ * outside, Back or the close button ([closable]) calls [onDismiss]; with null, the card stays
+ * until it is no longer shown.
+ */
+@Composable
+fun BoardOverlay(
+    onDismiss: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    /** A close button above the card, for a card that is only read (the end of a game). */
+    closable: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    PlatformBackHandler(enabled = onDismiss != null) { onDismiss?.invoke() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss?.invoke() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier
+                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                // Taps inside the card stay inside.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (closable && onDismiss != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    RoundIconButton(AppIcons.Close, tr("Close", "Fermer"), onDismiss)
+                }
+            }
+            content()
+        }
     }
 }
 

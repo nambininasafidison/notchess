@@ -65,6 +65,7 @@ import app.notchess.ui.play.PlayScreen
 import app.notchess.ui.puzzles.PuzzleScreen
 import app.notchess.ui.puzzles.TacticsHome
 import app.notchess.ui.report.GameReportScreen
+import app.notchess.ui.report.GamesScreen
 import app.notchess.ui.reviews.ReviewDrillScreen
 import app.notchess.ui.reviews.ReviewsScreen
 import app.notchess.ui.settings.AboutScreen
@@ -85,6 +86,9 @@ enum class Overlay {
 
     /** The report of a finished game. */
     REPORT,
+
+    /** Every game kept, from all the places they were played. */
+    GAMES,
 
     /** A journey stage: a lesson, a practice set or a review. */
     STAGE,
@@ -140,7 +144,9 @@ private fun AppContent(services: AppServices) {
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
     // The finished game whose report is open (its id in the history).
     var reportId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val openReport = { id: Long -> reportId = id; overlay = Overlay.REPORT }
+    // The report opened from the list of games goes back to it.
+    var reportFromGames by rememberSaveable { mutableStateOf(false) }
+    val openReport = { id: Long -> reportId = id; reportFromGames = false; overlay = Overlay.REPORT }
     // The stage being played, and whether its boss was challenged before its world opened
     // (fixed at launch: winning changes the progress, not the challenge).
     var stageId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -173,6 +179,7 @@ private fun AppContent(services: AppServices) {
         overlay = when {
             overlay == Overlay.ABOUT || (overlay == Overlay.IMPORT && importFromSettings) -> Overlay.SETTINGS
             overlay == Overlay.CHAPTER -> Overlay.HISTORY
+            overlay == Overlay.REPORT && reportFromGames -> Overlay.GAMES
             else -> Overlay.NONE
         }
     }
@@ -195,18 +202,28 @@ private fun AppContent(services: AppServices) {
             label = "screen",
         ) { shown ->
             when (shown) {
-                Overlay.FREE_BOARD -> FreeBoardScreen(onBack = { overlay = Overlay.NONE }, sounds = services.sounds)
+                Overlay.FREE_BOARD -> FreeBoardScreen(services, onBack = { overlay = Overlay.NONE }, onOpenReport = openReport)
                 Overlay.GAME -> GameScreen(services, onBack = { overlay = Overlay.NONE }, onOpenReport = openReport)
                 Overlay.REPORT -> {
                     val id = reportId
                     GameReportScreen(
                         id?.let(services.history::get),
-                        onBack = { overlay = Overlay.NONE },
+                        onBack = { overlay = if (reportFromGames) Overlay.GAMES else Overlay.NONE },
                         analysisProgress = id?.let { services.reports.progress[it] },
                         analysisFailed = id != null && id in services.reports.failed,
                         onAnalyse = { id?.let(services.reports::analyse) },
+                        engines = services.engines,
                     )
                 }
+                Overlay.GAMES -> GamesScreen(
+                    services.history.games,
+                    onBack = { overlay = Overlay.NONE },
+                    onOpen = { id ->
+                        reportId = id
+                        reportFromGames = true
+                        overlay = Overlay.REPORT
+                    },
+                )
                 Overlay.SETTINGS -> SettingsScreen(
                     services.settings,
                     services.reminders,
@@ -254,10 +271,7 @@ private fun AppContent(services: AppServices) {
                 Overlay.ONLINE -> OnlineScreen(
                     services,
                     onBack = { overlay = Overlay.NONE },
-                    onOpenReviews = {
-                        tab = Tab.REVIEWS
-                        overlay = Overlay.NONE
-                    },
+                    onOpenReport = openReport,
                 )
                 Overlay.PUZZLES -> PuzzleScreen(services.puzzles, profiles, services.sounds, onBack = { overlay = Overlay.NONE })
                 Overlay.REVIEW_DRILL -> ReviewDrillScreen(profiles, services.sounds, onClose = { overlay = Overlay.NONE })
@@ -298,7 +312,11 @@ private fun AppContent(services: AppServices) {
                                 profile = profile,
                                 savedGame = profiles.savedGame,
                                 nextSide = profiles.nextSide(),
+                                setup = services.settings.gameSetup,
+                                onSetup = services.settings::updateGameSetup,
                                 onPlay = { overlay = Overlay.GAME },
+                                freeBoardClock = services.settings.freeBoardClock,
+                                onFreeBoardClock = services.settings::selectFreeBoardClock,
                                 onOpenFreeBoard = { overlay = Overlay.FREE_BOARD },
                                 onPlayOnline = { overlay = Overlay.ONLINE },
                             )
@@ -315,6 +333,7 @@ private fun AppContent(services: AppServices) {
                                 onOpenSettings = { overlay = Overlay.SETTINGS },
                                 recentGames = services.history.games,
                                 onOpenGame = openReport,
+                                onShowAllGames = { overlay = Overlay.GAMES },
                                 onImportGames = {
                                     importFromSettings = false
                                     overlay = Overlay.IMPORT

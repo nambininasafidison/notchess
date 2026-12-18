@@ -54,6 +54,11 @@ object LichessApi {
         "color" to "random",
     )
 
+    /** A challenge to a player ([LichessPlay.challengeForm]). */
+    fun challengeUrl(username: String) = "$BASE/api/challenge/${encode(username.trim())}"
+    const val AI_CHALLENGE_URL = "$BASE/api/challenge/ai"
+    fun cancelChallengeUrl(challengeId: String) = "$BASE/api/challenge/$challengeId/cancel"
+
     fun gameStreamUrl(gameId: String) = "$BASE/api/board/game/stream/$gameId"
     fun moveUrl(gameId: String, uci: String) = "$BASE/api/board/game/$gameId/move/$uci"
     fun resignUrl(gameId: String) = "$BASE/api/board/game/$gameId/resign"
@@ -266,6 +271,12 @@ enum class Speed { BULLET, BLITZ, RAPID, CLASSICAL }
 data class TimeControl(val minutes: Int, val increment: Int) {
     val label: String get() = "$minutes+$increment"
 
+    /** Time for the whole game, in milliseconds. */
+    val initialMs: Long get() = minutes * 60_000L
+
+    /** Time added after each move, in milliseconds. */
+    val incrementMs: Long get() = increment * 1_000L
+
     val speed: Speed
         get() {
             val estimate = minutes * 60 + 40 * increment
@@ -287,12 +298,21 @@ data class TimeControl(val minutes: Int, val increment: Int) {
             TimeControl(30, 20),
         )
 
+        /** The clocks offered in the app, by speed, as the chess sites offer them. */
+        val PRESETS: Map<Speed, List<TimeControl>> = linkedMapOf(
+            Speed.BULLET to listOf(TimeControl(1, 0), TimeControl(1, 1), TimeControl(2, 1)),
+            Speed.BLITZ to listOf(TimeControl(3, 0), TimeControl(3, 2), TimeControl(5, 0), TimeControl(5, 3)),
+            Speed.RAPID to listOf(TimeControl(10, 0), TimeControl(10, 5), TimeControl(15, 10)),
+            Speed.CLASSICAL to listOf(TimeControl(30, 0), TimeControl(30, 20)),
+        )
+
         /** Reads "15+10"; null if it is not a time control. */
         fun parse(label: String?): TimeControl? {
             val parts = label?.split('+') ?: return null
             if (parts.size != 2) return null
             val minutes = parts[0].toIntOrNull() ?: return null
             val increment = parts[1].toIntOrNull() ?: return null
+            if (minutes < 0 || increment < 0 || minutes == 0 && increment == 0) return null
             return TimeControl(minutes, increment)
         }
     }

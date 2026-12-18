@@ -4,9 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.notchess.core.LocalizedText
+import app.notchess.core.online.AnalysableGame
 import app.notchess.core.online.BoardEvent
 import app.notchess.core.online.LichessApi
 import app.notchess.core.online.LichessEvent
+import app.notchess.core.online.LichessGames
+import app.notchess.core.online.LichessPlay
 import app.notchess.core.online.OAuthRedirect
 import app.notchess.core.online.Pkce
 import app.notchess.core.online.TimeControl
@@ -72,6 +75,41 @@ class LichessClient(private val http: HttpClient, private val accounts: Accounts
      */
     suspend fun seek(timeControl: TimeControl, rated: Boolean) {
         stream(LichessApi.SEEK_URL, LichessApi.seekForm(timeControl, rated)).collect()
+    }
+
+    /**
+     * Challenges [username]: the challenge lasts while the connection is open, and this
+     * returns how it ended ("accepted", "declined"…; null if Lichess closed without saying).
+     * [onCreated] gets the challenge's id once Lichess has it. Cancelling the call drops
+     * the connection, and with it the challenge.
+     */
+    suspend fun challenge(username: String, clock: TimeControl, rated: Boolean, onCreated: (String) -> Unit = {}): String? {
+        var done: String? = null
+        stream(LichessApi.challengeUrl(username), LichessPlay.challengeForm(clock, rated)).collect { line ->
+            val end = LichessPlay.parseDone(line)
+            if (end != null) done = end else LichessPlay.parseId(line)?.let(onCreated)
+        }
+        return done
+    }
+
+    /** Withdraws a challenge sent (best effort: it also lapses on its own). */
+    suspend fun cancelChallenge(challengeId: String) {
+        runCatching { action(LichessApi.cancelChallengeUrl(challengeId)) }
+    }
+
+    /** Starts a game against the Lichess AI; returns its id (the game also starts on the event stream). */
+    suspend fun challengeAi(clock: TimeControl, level: Int): String {
+        val response = request { http.post(LichessApi.AI_CHALLENGE_URL, LichessPlay.aiForm(clock, level), authorization()) }
+        check(response, forgetOnExpiry = true)
+        return LichessPlay.parseId(response.body) ?: throw NetException(NetError.SERVER)
+    }
+
+    /** The finished games of [username] since [since] (ms), newest first, from their PGN. */
+    suspend fun recentGames(username: String, since: Long, max: Int = 10): List<AnalysableGame> {
+        val headers = authorization() + ("Accept" to "application/x-chess-pgn")
+        val response = request { http.get(LichessGames.exportUrl(username, max, since), headers) }
+        check(response, forgetOnExpiry = true)
+        return LichessGames.toAnalysable(response.body, username)
     }
 
     suspend fun move(gameId: String, uci: String) = action(LichessApi.moveUrl(gameId, uci))

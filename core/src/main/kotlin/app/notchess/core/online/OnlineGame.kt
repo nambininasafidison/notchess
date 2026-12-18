@@ -1,6 +1,9 @@
 package app.notchess.core.online
 
+import app.notchess.core.EndReason
+import app.notchess.core.GameResult
 import app.notchess.core.Move
+import app.notchess.core.Outcome
 import app.notchess.core.PieceType
 import app.notchess.core.PlayedMove
 import app.notchess.core.Position
@@ -75,13 +78,39 @@ data class OnlineGame(
     /** A new state from the stream. */
     fun update(newState: BoardState, atMs: Long): OnlineGame = copy(state = newState, stateAtMs = atMs)
 
-    /** This game for the coach's analysis, once it is over. */
+    /** How the game ended, once it is over; null while it goes on or if it was aborted. */
+    val result: GameResult?
+        get() {
+            if (myScore == null) return null
+            val winner = state.winner
+            val outcome = winner?.let(Outcome::winner) ?: Outcome.DRAW
+            val reason = when (state.status) {
+                GameStatus.MATE -> EndReason.CHECKMATE
+                GameStatus.STALEMATE -> EndReason.STALEMATE
+                GameStatus.OUT_OF_TIME -> EndReason.TIMEOUT
+                GameStatus.INSUFFICIENT_MATERIAL_CLAIM -> EndReason.INSUFFICIENT_MATERIAL
+                else -> when {
+                    winner != null -> EndReason.RESIGNATION
+                    position.hasInsufficientMaterial -> EndReason.INSUFFICIENT_MATERIAL
+                    else -> EndReason.AGREEMENT
+                }
+            }
+            return GameResult(outcome, reason)
+        }
+
+    /** This game for the coach's analysis and the history, once it is over. */
     fun toAnalysable(): AnalysableGame = AnalysableGame(
         key = "${GameSource.LICHESS.key}:$id",
         startFen = full.initialFen,
         moves = moves.map { it.move },
         playerSide = me,
         opponent = opponent.name,
+        result = result,
+        white = full.white.name,
+        black = full.black.name,
+        whiteElo = full.white.rating,
+        blackElo = full.black.rating,
+        timeControl = full.timeControl,
     )
 
     companion object {

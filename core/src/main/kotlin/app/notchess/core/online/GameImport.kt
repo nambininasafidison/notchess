@@ -1,6 +1,9 @@
 package app.notchess.core.online
 
+import app.notchess.core.EndReason
+import app.notchess.core.GameResult
 import app.notchess.core.Move
+import app.notchess.core.Outcome
 import app.notchess.core.Side
 import app.notchess.core.pgn.Pgn
 import app.notchess.core.pgn.PgnGame
@@ -25,6 +28,14 @@ data class AnalysableGame(
     val opponent: String? = null,
     /** When the game ended, in ms since 1970; null if unknown. */
     val playedAt: Long? = null,
+    /** How the game ended, when known. */
+    val result: GameResult? = null,
+    /** The players' names and ratings, when known. */
+    val white: String? = null,
+    val black: String? = null,
+    val whiteElo: Int? = null,
+    val blackElo: Int? = null,
+    val timeControl: TimeControl? = null,
 )
 
 object GameImport {
@@ -47,7 +58,50 @@ object GameImport {
         if (variant != null && !variant.equals("Standard", true) && !variant.equals("From Position", true)) return null
         val side = sideOf(username, game["White"], game["Black"]) ?: return null
         val opponent = if (side == Side.WHITE) game["Black"] else game["White"]
-        return AnalysableGame(key, game.startFen, game.moves, side, opponent, playedAt)
+        return AnalysableGame(
+            key, game.startFen, game.moves, side, opponent, playedAt,
+            result = resultOf(game),
+            white = game["White"]?.takeIf { it.isNotBlank() },
+            black = game["Black"]?.takeIf { it.isNotBlank() },
+            whiteElo = game["WhiteElo"]?.toIntOrNull(),
+            blackElo = game["BlackElo"]?.toIntOrNull(),
+            timeControl = timeControlOf(game["TimeControl"]),
+        )
+    }
+
+    /**
+     * The result of a PGN game: who won from its "Result" tag, how from the final position
+     * and its "Termination" tag (both sites write it in English).
+     */
+    fun resultOf(game: PgnGame): GameResult? {
+        val outcome = when (game.result) {
+            "1-0" -> Outcome.WHITE_WINS
+            "0-1" -> Outcome.BLACK_WINS
+            "1/2-1/2", "½-½" -> Outcome.DRAW
+            else -> return null
+        }
+        val final = runCatching { game.toGame().position }.getOrNull()
+        val termination = game["Termination"].orEmpty().lowercase()
+        val reason = when {
+            final?.isCheckmate == true -> EndReason.CHECKMATE
+            final?.isStalemate == true -> EndReason.STALEMATE
+            "time" in termination -> EndReason.TIMEOUT
+            "repetition" in termination -> EndReason.THREEFOLD_REPETITION
+            "insufficient" in termination || final?.hasInsufficientMaterial == true -> EndReason.INSUFFICIENT_MATERIAL
+            "50" in termination || "fifty" in termination -> EndReason.FIFTY_MOVES
+            outcome == Outcome.DRAW -> EndReason.AGREEMENT
+            else -> EndReason.RESIGNATION
+        }
+        return GameResult(outcome, reason)
+    }
+
+    /** A PGN "TimeControl" tag ("180+2", "600"), in whole minutes; null for none or under a minute. */
+    fun timeControlOf(tag: String?): TimeControl? {
+        val parts = tag?.trim()?.split('+') ?: return null
+        val seconds = parts[0].toIntOrNull() ?: return null
+        val increment = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        if (seconds < 60 || parts.size > 2) return null
+        return TimeControl(seconds / 60, increment)
     }
 }
 
@@ -103,8 +157,10 @@ data class ChessComGame(
 
 /** Games exported by Lichess as PGN (no login). */
 object LichessGames {
-    fun exportUrl(username: String, max: Int = 20): String =
-        "${LichessApi.BASE}/api/games/user/${username.trim()}?max=$max&moves=true&clocks=false&evals=false&opening=false"
+    /** The last [max] finished games of [username], those since [since] (ms) if given. */
+    fun exportUrl(username: String, max: Int = 20, since: Long? = null): String =
+        "${LichessApi.BASE}/api/games/user/${username.trim()}?max=$max&moves=true&clocks=false&evals=false&opening=false" +
+            (since?.let { "&since=$it" } ?: "")
 
     /** The id of a Lichess game from its PGN tags ("GameId", or the end of "Site"). */
     fun idOf(game: PgnGame): String? =

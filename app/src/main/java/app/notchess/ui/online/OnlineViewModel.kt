@@ -10,35 +10,45 @@ import app.notchess.core.Move
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.audio.Sound
-import app.notchess.core.engine.EngineException
 import app.notchess.core.online.BoardEvent
+import app.notchess.core.online.GameImport
 import app.notchess.core.online.LichessEvent
+import app.notchess.core.online.LichessPlay
 import app.notchess.core.online.OnlineGame
+import app.notchess.core.online.OnlineOpponent
+import app.notchess.core.online.PlayWay
 import app.notchess.core.online.TimeControl
+import app.notchess.core.review.GameKind
+import app.notchess.core.review.GameRecord
 import app.notchess.data.AccountsRepository
-import app.notchess.data.ImportService
-import app.notchess.data.ImportSummary
+import app.notchess.data.GameHistoryRepository
 import app.notchess.data.LichessClient
 import app.notchess.data.NetError
 import app.notchess.data.NetException
 import app.notchess.data.SoundPlayer
+import app.notchess.data.UrlOpener
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Online play on Lichess with the Board API: seeks an opponent, follows the game from its
- * stream, sends the player's moves, and lets them analyse the game once it is over.
- * No engine and no coach while the game goes on: fair play.
+ * Online play on Lichess with the Board API: seeks an opponent, challenges a friend or the
+ * Lichess AI, follows the game from its stream and sends the player's moves. What Lichess
+ * keeps to itself (bullet, blitz against anyone) opens on Lichess, and the games played
+ * there come back to the history. Once over, a game goes to the history, where its report
+ * analyses it. No engine and no coach while the game goes on: fair play.
  */
 class OnlineViewModel(
     private val lichess: LichessClient,
     private val accounts: AccountsRepository,
-    private val imports: ImportService,
     private val sounds: SoundPlayer = SoundPlayer.SILENT,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Where finished games are kept for their reports; null to keep none. */
+    private val history: GameHistoryRepository? = null,
+    /** Opens Lichess itself, for the games its rules keep there. */
+    private val browser: UrlOpener = UrlOpener.NONE,
 ) : ViewModel() {
-    enum class Stage { LOBBY, SEEKING, CONNECTING, PLAYING }
+    enum class Stage { LOBBY, SEEKING, CHALLENGING, CONNECTING, PLAYING }
 
     var stage by mutableStateOf(Stage.LOBBY)
         private set
@@ -60,6 +70,23 @@ class OnlineViewModel(
     var rated by mutableStateOf(accounts.rated)
         private set
 
+    var opponent by mutableStateOf(accounts.opponent)
+        private set
+
+    /** The friend's Lichess username, as typed. */
+    var friend by mutableStateOf(accounts.friend)
+        private set
+
+    var aiLevel by mutableStateOf(accounts.aiLevel)
+        private set
+
+    /** How the game chosen in the lobby is played, by Lichess's rules. */
+    val way: PlayWay get() = LichessPlay.way(timeControl, opponent)
+
+    /** Games played on Lichess itself just brought back to the history (shown once). */
+    var broughtBack by mutableStateOf(0)
+        private set
+
     var confirmingResign by mutableStateOf(false)
         private set
 
@@ -73,14 +100,8 @@ class OnlineViewModel(
     var nowMs by mutableStateOf(clock())
         private set
 
-    var analysing by mutableStateOf(false)
-        private set
-
-    var analysisProgress by mutableStateOf(0f)
-        private set
-
-    /** The game's analysis, once done. */
-    var analysis by mutableStateOf<ImportSummary?>(null)
+    /** The finished game in the history, for its report. */
+    var reportId by mutableStateOf<Long?>(null)
         private set
 
     /** The position shown: the game's, with the player's move not yet confirmed. */
@@ -98,9 +119,10 @@ class OnlineViewModel(
     private var shown = false
     private var eventsJob: Job? = null
     private var seekJob: Job? = null
+    private var challengeId: String? = null
+    private var bringBackJob: Job? = null
     private var gameJob: Job? = null
     private var tickJob: Job? = null
-    private var analysisJob: Job? = null
     private var myColor: Side? = null
     private var heardMoves = 0
     private var pendingPly = -1
@@ -111,6 +133,12 @@ class OnlineViewModel(
     fun onShown() {
         shown = true
         if (accounts.isLichessLinked) openEvents()
+        bringBack()
+    }
+
+    /** The app is back in front (from Lichess, maybe): the games played there come back. */
+    fun onResumed() {
+        if (shown) bringBack()
     }
 
     /** The screen is left: no more seeking; a game in progress keeps its stream. */
@@ -133,12 +161,42 @@ class OnlineViewModel(
         rated = value
     }
 
+    fun selectOpponent(value: OnlineOpponent) {
+        if (stage != Stage.LOBBY) return
+        opponent = value
+        message = null
+    }
+
+    fun editFriend(value: String) {
+        if (stage != Stage.LOBBY) return
+        friend = value.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(30)
+        message = null
+    }
+
+    fun selectAiLevel(value: Int) {
+        if (stage != Stage.LOBBY) return
+        aiLevel = value.coerceIn(LichessPlay.AI_LEVELS)
+    }
+
+    /** Starts the game chosen in the lobby, the way Lichess allows it. */
+    fun start() {
+        when (way) {
+            PlayWay.SEEK -> seek()
+            PlayWay.CHALLENGE -> challenge()
+            PlayWay.AI -> playAi()
+            PlayWay.ON_LICHESS -> openOnLichess()
+        }
+    }
+
+    fun clearBroughtBack() {
+        broughtBack = 0
+    }
+
     /** Looks for an opponent: the game starts when Lichess finds one. */
     fun seek() {
-        if (stage != Stage.LOBBY || !accounts.isLichessLinked) return
+        if (stage != Stage.LOBBY || !accounts.isLichessLinked || LichessPlay.way(timeControl, OnlineOpponent.ANYONE) != PlayWay.SEEK) return
         message = null
-        accounts.timeControl = timeControl
-        accounts.rated = rated
+        remember()
         stage = Stage.SEEKING
         openEvents()
         seekJob = viewModelScope.launch {
@@ -162,7 +220,114 @@ class OnlineViewModel(
     fun cancelSeek() {
         seekJob?.cancel()
         seekJob = null
-        if (stage == Stage.SEEKING) stage = Stage.LOBBY
+        challengeId?.let { id -> viewModelScope.launch { lichess.cancelChallenge(id) } }
+        challengeId = null
+        if (stage == Stage.SEEKING || stage == Stage.CHALLENGING) stage = Stage.LOBBY
+    }
+
+    /** Challenges the friend: the game starts if they accept. */
+    private fun challenge() {
+        if (stage != Stage.LOBBY || !accounts.isLichessLinked) return
+        val name = friend.trim()
+        message = when {
+            !GameImport.isValidUsername(name) -> FRIEND_NAME
+            name.equals(accounts.lichessUsername, ignoreCase = true) -> NOT_YOURSELF
+            else -> null
+        }
+        if (message != null) return
+        remember()
+        stage = Stage.CHALLENGING
+        openEvents()
+        seekJob = viewModelScope.launch {
+            try {
+                val done = lichess.challenge(name, timeControl, rated) { challengeId = it }
+                challengeId = null
+                // Accepted: the game starts on the event stream.
+                if (done == "accepted") delay(SEEK_GRACE_MS)
+                if (stage == Stage.CHALLENGING) {
+                    stage = Stage.LOBBY
+                    message = if (done == "accepted") NetError.SERVER.text else DECLINED
+                }
+            } catch (e: NetException) {
+                challengeId = null
+                if (stage == Stage.CHALLENGING) {
+                    stage = Stage.LOBBY
+                    message = if (e.error == NetError.REFUSED) CHALLENGE_REFUSED else e.error.text
+                }
+            }
+        }
+    }
+
+    /** A game against the Lichess AI, at once. */
+    private fun playAi() {
+        if (stage != Stage.LOBBY || !accounts.isLichessLinked) return
+        message = null
+        remember()
+        stage = Stage.CONNECTING
+        openEvents()
+        seekJob = viewModelScope.launch {
+            try {
+                val id = lichess.challengeAi(timeControl, aiLevel)
+                if (game?.id != id) join(id, null)
+            } catch (e: NetException) {
+                if (stage == Stage.CONNECTING) {
+                    stage = Stage.LOBBY
+                    message = e.error.text
+                }
+            }
+        }
+    }
+
+    /** Lichess itself, for the games its rules keep there; they come back once played. */
+    private fun openOnLichess() {
+        if (stage != Stage.LOBBY) return
+        remember()
+        message = null
+        val url = LichessPlay.webUrl(timeControl, opponent, friend)
+        if (browser.open(url)) {
+            accounts.lichessVisitAt = clock()
+        } else {
+            message = NO_BROWSER
+        }
+    }
+
+    /** The lobby's choices, for next time. */
+    private fun remember() {
+        accounts.timeControl = timeControl
+        accounts.rated = rated
+        accounts.opponent = opponent
+        accounts.aiLevel = aiLevel
+        if (friend.isNotBlank()) accounts.friend = friend
+    }
+
+    /**
+     * The games finished on Lichess since the player went there come back to the history,
+     * unanalysed: the report analyses them when opened. Within [VISIT_WINDOW_MS] of the visit.
+     */
+    private fun bringBack() {
+        val since = accounts.lichessVisitAt ?: return
+        val h = history ?: return
+        val username = accounts.lichessUsername ?: return
+        if (!accounts.isLichessLinked || bringBackJob?.isActive == true) return
+        if (clock() - since > VISIT_WINDOW_MS) {
+            accounts.lichessVisitAt = null
+            return
+        }
+        bringBackJob = viewModelScope.launch {
+            val games = try {
+                lichess.recentGames(username, since - VISIT_MARGIN_MS)
+            } catch (e: NetException) {
+                return@launch
+            }
+            var added = 0
+            for (g in games.reversed()) {
+                if (g.moves.isEmpty() || h.findExternal(g.key) != null || accounts.isImported(g.key)) continue
+                val record = GameRecord.fromSite(g, GameKind.ONLINE, g.playedAt ?: clock()) ?: continue
+                h.add(record)
+                added++
+            }
+            if (added > 0) broughtBack += added
+        }
     }
 
     // --- Game ---
@@ -214,33 +379,22 @@ class OnlineViewModel(
 
     fun declineDraw() = act { lichess.draw(it, accept = false) }
 
-    /** After the game: the coach analyses it, and the mistakes go to the reviews. */
-    fun analyse() {
-        val g = game ?: return
-        if (!g.isOver || analysing || analysis != null) return
-        analysing = true
-        analysisProgress = 0f
-        message = null
-        analysisJob = viewModelScope.launch {
-            try {
-                analysis = imports.analyse(listOf(g.toAnalysable()), onProgress = { analysisProgress = it.fraction })
-            } catch (e: EngineException) {
-                message = e.text
-            } finally {
-                analysing = false
-            }
-        }
+    /** The finished game goes to the history (once), for its report. */
+    private fun keep(g: OnlineGame) {
+        val h = history ?: return
+        val played = g.toAnalysable()
+        if (played.moves.isEmpty()) return
+        val known = h.findExternal(played.key)
+        reportId = known?.id ?: GameRecord.fromSite(played, GameKind.ONLINE, clock())?.let { h.add(it).id }
     }
 
     /** Back to the lobby for another game. */
     fun newGame() {
         gameJob?.cancel()
-        analysisJob?.cancel()
         tickJob?.cancel()
         game = null
         pendingMove = null
-        analysis = null
-        analysing = false
+        reportId = null
         message = null
         opponentGone = false
         confirmingResign = false
@@ -302,12 +456,10 @@ class OnlineViewModel(
         seekJob?.cancel()
         seekJob = null
         gameJob?.cancel()
-        analysisJob?.cancel()
         myColor = color
         game = null
         pendingMove = null
-        analysis = null
-        analysing = false
+        reportId = null
         opponentGone = false
         confirmingResign = false
         message = null
@@ -371,6 +523,7 @@ class OnlineViewModel(
             confirmingResign = false
             pendingMove = null
             if (next.myScore == 1.0) sounds.play(Sound.SUCCESS)
+            keep(next)
         }
     }
 
@@ -397,15 +550,27 @@ class OnlineViewModel(
 
     override fun onCleared() {
         eventsJob?.cancel()
+        bringBackJob?.cancel()
         seekJob?.cancel()
         gameJob?.cancel()
         tickJob?.cancel()
-        analysisJob?.cancel()
     }
 
     companion object {
         private const val SEEK_GRACE_MS = 5_000L
         private const val TICK_MS = 100L
+        /** How long after a visit to Lichess its games are looked for. */
+        private const val VISIT_WINDOW_MS = 12 * 3_600_000L
+        /** The game may have started a little before the app noted the visit. */
+        private const val VISIT_MARGIN_MS = 5 * 60_000L
         val NO_OPPONENT = LocalizedText("No opponent found. Try again.", "Aucun adversaire trouvé. Réessaie.")
+        val FRIEND_NAME = LocalizedText("Enter your friend's Lichess username.", "Saisis le nom d'utilisateur Lichess de ton ami.")
+        val NOT_YOURSELF = LocalizedText("You can't challenge yourself.", "Tu ne peux pas te défier toi-même.")
+        val DECLINED = LocalizedText("Your challenge was declined.", "Ton défi a été refusé.")
+        val CHALLENGE_REFUSED = LocalizedText(
+            "Lichess refused the challenge. Check the username, and that this player accepts challenges.",
+            "Lichess a refusé le défi. Vérifie le nom, et que ce joueur accepte les défis.",
+        )
+        val NO_BROWSER = LocalizedText("Lichess couldn't be opened on this phone.", "Impossible d'ouvrir Lichess sur ce téléphone.")
     }
 }

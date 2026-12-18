@@ -49,23 +49,35 @@ object WinChances {
 }
 
 /**
- * Quality of a move, from best to worst. The entry names are saved (games, reviews):
- * never rename them.
+ * Quality of a move, from best to worst, as chess sites rate them. The entry names are
+ * saved (games, reviews): never rename them.
  */
 enum class MoveQuality(private val english: String, private val french: String, val symbol: String) {
     /** Sacrifice approved by Stockfish (see [Brilliance]). */
     BRILLIANT("Brilliant move", "Coup brillant", "!!"),
+
+    /** The only good move: every other one gives away a large part of the advantage. */
+    GREAT("Great move", "Coup remarquable", "!"),
     BEST("Best move", "Meilleur coup", "★"),
-    EXCELLENT("Excellent", "Excellent", "!"),
+    EXCELLENT("Excellent", "Excellent", "👍"),
     GOOD("Good move", "Bon coup", "✓"),
+
+    /** A known opening move ([OpeningBook]). */
+    BOOK("Book move", "Coup théorique", "📖"),
     INACCURACY("Inaccuracy", "Imprécision", "?!"),
     MISTAKE("Mistake", "Erreur", "?"),
+
+    /** The opponent's error went unpunished: the chance it gave was let go. */
+    MISS("Miss", "Occasion manquée", "✕"),
     BLUNDER("Blunder", "Gaffe", "??");
 
     /** Name shown to the player. */
     fun label(language: Language): String = language.pick(english, french)
 
-    val isError: Boolean get() = this == INACCURACY || this == MISTAKE || this == BLUNDER
+    val isError: Boolean get() = this == INACCURACY || this == MISTAKE || this == MISS || this == BLUNDER
+
+    /** An error worth a review: the position comes back until the right move is found. */
+    val isReview: Boolean get() = this == MISTAKE || this == MISS || this == BLUNDER
 
     companion object {
         /**

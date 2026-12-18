@@ -62,6 +62,9 @@ class PuzzleRepository(
         library ?: loadPack()?.also { library = it }
     }
 
+    /** How many puzzles of the pack have each theme (empty without the pack). */
+    suspend fun themeCounts(): Map<String, Int> = library()?.themeCounts.orEmpty()
+
     /** Starts the puzzle rating from [gameElo] if tactics were never played. */
     fun seedFrom(gameElo: Int) {
         if (hasRating) return

@@ -3,6 +3,8 @@ package app.notchess.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.notchess.core.online.LichessPlay
+import app.notchess.core.online.OnlineOpponent
 import app.notchess.core.online.TimeControl
 
 /**
@@ -88,8 +90,30 @@ class AccountsRepository(private val store: KeyValueStore) {
     // --- Last seek ---
 
     var timeControl: TimeControl
-        get() = TimeControl.parse(store.get(KEY_TIME_CONTROL))?.takeIf { it in TimeControl.BOARD_CHOICES } ?: TimeControl.BOARD_CHOICES.first()
+        get() = TimeControl.parse(store.get(KEY_TIME_CONTROL))?.takeIf { tc -> TimeControl.PRESETS.values.any { tc in it } }
+            ?: TimeControl.BOARD_CHOICES.first()
         set(value) = store.put(KEY_TIME_CONTROL, value.label)
+
+    var opponent: OnlineOpponent
+        get() = OnlineOpponent.fromKey(store.get(KEY_OPPONENT))
+        set(value) = store.put(KEY_OPPONENT, value.key)
+
+    /** The last friend challenged. */
+    var friend: String
+        get() = store.get(KEY_FRIEND).orEmpty()
+        set(value) = store.put(KEY_FRIEND, value.trim().ifEmpty { null })
+
+    var aiLevel: Int
+        get() = store.get(KEY_AI_LEVEL)?.toIntOrNull()?.coerceIn(LichessPlay.AI_LEVELS) ?: 3
+        set(value) = store.put(KEY_AI_LEVEL, value.coerceIn(LichessPlay.AI_LEVELS).toString())
+
+    /**
+     * When the player last went to play on Lichess itself (ms), so that the games played
+     * there since come back to the history; null when nothing is awaited.
+     */
+    var lichessVisitAt: Long?
+        get() = store.get(KEY_VISIT)?.toLongOrNull()
+        set(value) = store.put(KEY_VISIT, value?.toString())
 
     var rated: Boolean
         get() = store.get(KEY_RATED) != "0"
@@ -106,5 +130,9 @@ class AccountsRepository(private val store: KeyValueStore) {
         private const val KEY_PENDING_STATE = "lichess_pkce_state"
         private const val KEY_TIME_CONTROL = "online_time_control"
         private const val KEY_RATED = "online_rated"
+        private const val KEY_OPPONENT = "online_opponent"
+        private const val KEY_FRIEND = "online_friend"
+        private const val KEY_AI_LEVEL = "online_ai_level"
+        private const val KEY_VISIT = "lichess_visit_at"
     }
 }

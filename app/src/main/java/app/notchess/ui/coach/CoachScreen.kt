@@ -41,6 +41,7 @@ fun CoachScreen(
     recentGames: List<GameRecord> = emptyList(),
     /** Opens a game's report. */
     onOpenGame: (Long) -> Unit = {},
+    onShowAllGames: () -> Unit = {},
     onImportGames: (() -> Unit)? = null,
 ) {
     val total = Curriculum.allStages.size
@@ -80,7 +81,7 @@ fun CoachScreen(
             Stat(tr("To review", "À réviser"), formatNumber(profile.reviewsDue), Arcade.CoralLight, Modifier.weight(1f))
         }
 
-        RecentGames(recentGames, onOpenGame)
+        RecentGames(recentGames, onOpenGame, onShowAllGames)
 
         Panel {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

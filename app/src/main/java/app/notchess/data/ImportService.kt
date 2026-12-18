@@ -8,6 +8,8 @@ import app.notchess.core.online.AnalysisProgress
 import app.notchess.core.online.AnalysisSettings
 import app.notchess.core.online.ChessCom
 import app.notchess.core.online.GameAnalysis
+import app.notchess.core.review.GameKind
+import app.notchess.core.review.GameRecord
 import app.notchess.core.online.GameAnalyzer
 import app.notchess.core.online.GameImport
 import app.notchess.core.online.GameSource
@@ -47,6 +49,8 @@ class ImportService(
     private val settings: AnalysisSettings = AnalysisSettings(),
     /** Most games analysed by one import. */
     private val maxGames: Int = 20,
+    /** Where the games imported are kept with their analysis, for their reports; null to keep none. */
+    private val history: GameHistoryRepository? = null,
 ) {
     /** The recent games of [username] on [source] not imported yet, newest first. Throws [ImportException]. */
     suspend fun fetchNewGames(source: GameSource, username: String): FetchedGames {
@@ -60,7 +64,9 @@ class ImportService(
             GameSource.CHESS_COM -> fetchChessCom(name)
             GameSource.LICHESS -> fetchLichess(name)
         }
-        val fresh = games.filterNot { accounts.isImported(it.key) }.distinctBy { it.key }.take(maxGames)
+        // Not the games already counted: imported before, or reviewed from the history.
+        val fresh = games.filterNot { accounts.isImported(it.key) || history?.findExternal(it.key)?.counted == true }
+            .distinctBy { it.key }.take(maxGames)
         return FetchedGames(fresh, games.size)
     }
 
@@ -77,10 +83,25 @@ class ImportService(
         GameAnalyzer(engines, settings).analyse(games, onProgress) { analysis ->
             analysis.reviews.forEach(profiles::addReview)
             accounts.markImported(analysis.game.key)
+            keep(analysis)
             summary += analysis
             onGame(analysis)
         }
         return summary
+    }
+
+    /**
+     * The game goes to the history, analysed and counted (its mistakes are in the reviews
+     * already); a game already there (brought back from Lichess) gets the analysis.
+     */
+    private fun keep(analysis: GameAnalysis) {
+        val h = history ?: return
+        val game = analysis.game
+        val now = profiles.now()
+        val record = h.findExternal(game.key)
+            ?: GameRecord.fromSite(game, GameKind.IMPORTED, game.playedAt ?: now)?.let(h::add)
+            ?: return
+        h.update(record.withAnalysis(analysis, now).copy(counted = true))
     }
 
     private suspend fun fetchChessCom(name: String): List<AnalysableGame> {
