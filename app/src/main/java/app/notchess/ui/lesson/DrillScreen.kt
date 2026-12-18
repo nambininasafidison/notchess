@@ -121,7 +121,7 @@ fun DrillScreen(
                 viewModel.state == DrillStage.UNAVAILABLE -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Panel {
                         Text(
-                            tr("Puzzles aren't included in this version of the app.", "Les puzzles ne sont pas inclus dans cette version de l'app."),
+                            tr("Puzzles aren't available right now.", "Les puzzles ne sont pas disponibles pour le moment."),
                             style = ArcadeType.Body,
                             color = Arcade.TextSoft,
                         )
@@ -212,7 +212,7 @@ private fun BottomPanel(viewModel: DrillViewModel) {
         DrillStage.SOLVED -> {
             if (viewModel.solutionShown) {
                 Panel(accent = Arcade.Orange) {
-                    Text(tr("This one doesn't count: another position takes its place.", "Celle-ci ne compte pas : une autre position la remplace."), style = ArcadeType.Body, color = Arcade.TextSoft)
+                    Text(tr("Solution shown: another position comes in its place.", "Solution montrée : une autre position arrive à sa place."), style = ArcadeType.Body, color = Arcade.TextSoft)
                 }
             }
             val last = score.isComplete

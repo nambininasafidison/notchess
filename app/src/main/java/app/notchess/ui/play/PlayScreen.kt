@@ -116,7 +116,7 @@ private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, n
                 }
                 Column(Modifier.weight(1f)) {
                     Text(tr("Against Stockfish", "Contre Stockfish"), style = ArcadeType.Title, color = Arcade.Text)
-                    Text(tr("Adaptive · always a notch above you", "Adaptatif · toujours un cran au-dessus de toi"), style = ArcadeType.Caption, color = Arcade.CobaltTint)
+                    Text(tr("Matched to your level", "Un adversaire à ta mesure"), style = ArcadeType.Caption, color = Arcade.CobaltTint)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,13 +134,13 @@ private fun StockfishCard(profile: PlayerProfile, savedGame: SessionSnapshot?, n
                 if (savedGame != null) {
                     val move = savedGame.moves.size / 2 + 1
                     tr(
-                        "Your game is waiting, at move $move. Stockfish picks up where you left off.",
-                        "Ta partie t'attend, au coup $move. Stockfish reprend là où tu t'es arrêté.",
+                        "Your game is waiting, at move $move.",
+                        "Ta partie t'attend, au coup $move.",
                     )
                 } else {
                     tr(
-                        "Play freely: once the game is over, the coach goes through it and shows you what was better. Your mistakes become reviews.",
-                        "Joue librement : la partie finie, le coach la passe en revue et te montre ce qui était mieux. Tes erreurs deviennent des révisions.",
+                        "Every game comes with a full report. Your mistakes become reviews.",
+                        "Chaque partie a son bilan complet. Tes erreurs deviennent des révisions.",
                     )
                 },
                 style = ArcadeType.BodySmall,

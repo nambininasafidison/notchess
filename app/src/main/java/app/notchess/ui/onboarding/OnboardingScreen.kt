@@ -161,8 +161,8 @@ private fun LevelChoice(onLevel: (SelfAssessedLevel) -> Unit, onTest: () -> Unit
         Text(tr("Where do you start?", "Tu pars d'où ?"), style = ArcadeType.Headline, color = Arcade.Text)
         Text(
             tr(
-                "The coach adjusts after every game anyway: this is only the starting point.",
-                "Le coach s'ajuste après chaque partie de toute façon : c'est juste le point de départ.",
+                "It's only a starting point: your level follows your games.",
+                "C'est juste un point de départ : ton niveau suit tes parties.",
             ),
             style = ArcadeType.BodySmall,
             color = Arcade.Muted,
@@ -244,8 +244,8 @@ private fun PlacementRun(
                 PlacementStage.UNAVAILABLE -> {
                     Text(
                         tr(
-                            "Puzzles are not included in this version: pick your level instead.",
-                            "Les puzzles ne sont pas inclus dans cette version : choisis plutôt ton niveau.",
+                            "The placement test isn't available right now: pick your level instead.",
+                            "Le test de placement n'est pas disponible pour le moment : choisis plutôt ton niveau.",
                         ),
                         style = ArcadeType.Body,
                         color = Arcade.TextSoft,
@@ -302,8 +302,8 @@ private fun PlacementResult(placement: Placement, onDone: (Placement) -> Unit) {
         Text(formatNumber(placement.gameElo), style = ArcadeType.Display, color = Arcade.Text)
         Text(
             tr(
-                "Stockfish will play a notch above that, and follow you as you climb.",
-                "Stockfish jouera un cran au-dessus, et te suivra à mesure que tu montes.",
+                "Your training starts here.",
+                "Ton entraînement commence ici.",
             ),
             style = ArcadeType.Body,
             color = Arcade.TextSoft,

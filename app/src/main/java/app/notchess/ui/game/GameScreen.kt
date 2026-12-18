@@ -65,7 +65,6 @@ import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.moveAt
 import app.notchess.ui.components.positionAfter
 import app.notchess.ui.components.rememberMoveBrowsing
-import app.notchess.ui.i18n.localized
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -102,7 +101,7 @@ fun GameScreen(
                 .testTag("game")
                 .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" },
         ) {
-            TopBar(state, viewModel.playerElo, viewModel.boss, onBack)
+            TopBar(state, viewModel.boss, onBack)
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -142,7 +141,7 @@ fun GameScreen(
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    LoadingEmblem(tr("Stockfish is warming up…", "Stockfish se prépare…"), size = 72.dp)
+                    LoadingEmblem(tr("Getting the game ready…", "Préparation de la partie…"), size = 72.dp)
                 }
             } else {
                 Column(
@@ -171,7 +170,7 @@ fun GameScreen(
                                 onReport = if (onOpenReport != null && reportId != null) ({ onOpenReport(reportId) }) else null,
                             )
                         }
-                        state.phase == Phase.ENGINE_ERROR -> EngineErrorPanel(state.error?.localized(), onRetry = viewModel::retryEngine)
+                        state.phase == Phase.ENGINE_ERROR -> EngineErrorPanel(onRetry = viewModel::retryEngine)
                         else -> StatusPanel(state)
                     }
                 }
@@ -197,17 +196,15 @@ fun GameScreen(
 }
 
 @Composable
-private fun TopBar(state: SessionState, playerElo: Int, boss: BossChallenge?, onBack: () -> Unit) {
+private fun TopBar(state: SessionState, boss: BossChallenge?, onBack: () -> Unit) {
     val opponent = state.config.opponentElo
-    val gap = opponent - playerElo
     val subtitle = when (state.phase) {
-        Phase.STARTING -> tr("Warming up…", "Se prépare…")
+        Phase.STARTING -> tr("Getting ready…", "Se prépare…")
         Phase.OPPONENT_TURN -> tr("Thinking…", "Réfléchit…")
         else -> when {
             boss != null -> tr("Boss of world ${boss.world}", "Boss du monde ${boss.world}")
-            EngineSettings.isFullStrength(opponent) -> tr("Full strength, no limits", "Pleine puissance, sans limite")
-            gap >= 0 -> tr("+$gap above you · adaptive", "+$gap sur toi · adaptatif")
-            else -> tr("${-gap} below you · adaptive", "${-gap} sous toi · adaptatif")
+            state.aids > 0 -> tr("Unrated game", "Partie non classée")
+            else -> tr("Rated game", "Partie classée")
         }
     }
     Row(
@@ -233,7 +230,7 @@ private fun TopBar(state: SessionState, playerElo: Int, boss: BossChallenge?, on
                 Icon(AppIcons.Engine, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Column {
-                val strength = if (EngineSettings.isFullStrength(opponent)) "max" else formatNumber(opponent)
+                val strength = if (EngineSettings.isFullStrength(opponent)) tr("full strength", "pleine puissance") else formatNumber(opponent)
                 Text("Stockfish · $strength", style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = ArcadeType.Caption, color = Arcade.CobaltLight)
             }

@@ -152,8 +152,8 @@ fun JourneyScreen(
                 item {
                     Text(
                         tr(
-                            "And then? You play Stockfish again, at full strength.",
-                            "Et après ? Tu rejoues contre Stockfish à pleine puissance.",
+                            "After the last world: Stockfish at full strength.",
+                            "Après le dernier monde : Stockfish à pleine puissance.",
                         ),
                         style = ArcadeType.Caption,
                         color = Arcade.Faint,

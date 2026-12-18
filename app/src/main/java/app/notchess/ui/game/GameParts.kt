@@ -62,21 +62,17 @@ data class QualityStyle(val color: Color, val ink: Color, val text: Color) {
 internal fun StatusPanel(state: SessionState) {
     // While the engine starts, the game screen shows the loading emblem instead.
     val (title, body) = when (state.phase) {
-        Phase.OPPONENT_TURN -> tr("Stockfish is thinking", "Stockfish réfléchit") to
-            tr("Meanwhile, look for what its last move threatens.", "Pendant ce temps, cherche ce que menace son dernier coup.")
+        Phase.OPPONENT_TURN -> tr("Stockfish is thinking…", "Stockfish réfléchit…") to ""
         else -> {
             val hint = state.hint
             when {
-                state.hintPending -> tr("Hint", "Indice") to tr("The coach is looking for the best move…", "Le coach cherche le meilleur coup…")
-                hint?.move != null -> tr("Hint", "Indice") to tr("The blue arrow shows the move to play.", "La flèche bleue montre le coup à jouer.")
+                state.hintPending -> tr("Hint", "Indice") to tr("Looking for the best move…", "Recherche du meilleur coup…")
+                hint?.move != null -> tr("Hint", "Indice") to tr("The blue arrow shows the best move.", "La flèche bleue montre le meilleur coup.")
                 hint != null -> tr("Hint", "Indice") to tr(
-                    "The blue piece has the right move. Tap “Hint” again to see which one.",
-                    "La pièce en bleu a le bon coup. Touche encore « Indice » pour voir lequel.",
+                    "The blue piece has the best move. Tap “Hint” again to see it.",
+                    "La pièce en bleu a le meilleur coup. Touche encore « Indice » pour le voir.",
                 )
-                state.isPlayerTurn -> tr("Your move", "À toi de jouer") to tr(
-                    "Play freely: the coach reviews the whole game once it's over.",
-                    "Joue librement : le coach analyse toute la partie à la fin.",
-                )
+                state.isPlayerTurn -> tr("Your move", "À toi de jouer") to ""
                 else -> "" to ""
             }
         }
@@ -84,7 +80,7 @@ internal fun StatusPanel(state: SessionState) {
     if (title.isEmpty()) return
     Panel {
         Text(title, style = ArcadeType.TitleSmall, color = Arcade.Text)
-        Text(body, style = ArcadeType.BodySmall, color = Arcade.Muted)
+        if (body.isNotEmpty()) Text(body, style = ArcadeType.BodySmall, color = Arcade.Muted)
     }
 }
 
@@ -167,7 +163,7 @@ internal fun EndPanel(
         }
         if (!summary.rated) {
             Text(
-                tr("Unrated: you took help, so your Elo stays put.", "Non classée : tu as pris une aide, ton Elo ne bouge pas."),
+                tr("Unrated game: a hint or a takeback was used.", "Partie non classée : un indice ou un retour en arrière a été utilisé."),
                 style = ArcadeType.Caption,
                 color = Arcade.Muted,
             )
@@ -274,11 +270,11 @@ internal fun ResignPanel(onResign: () -> Unit, onCancel: () -> Unit) {
 
 /** The engine stopped responding: offer to restart it. */
 @Composable
-internal fun EngineErrorPanel(error: String?, onRetry: () -> Unit) {
+internal fun EngineErrorPanel(onRetry: () -> Unit) {
     Panel(accent = Arcade.Orange) {
         Text(tr("Stockfish isn't responding", "Stockfish ne répond pas"), style = ArcadeType.TitleSmall, color = Arcade.Text)
         Text(
-            error ?: tr("The engine stopped.", "Le moteur s'est arrêté."),
+            tr("Restart it to go on with the game.", "Relance-le pour continuer la partie."),
             style = ArcadeType.BodySmall,
             color = Arcade.Muted,
         )

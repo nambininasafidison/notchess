@@ -196,13 +196,6 @@ private fun LobbyPage(viewModel: OnlineViewModel, username: String?, onBack: () 
             viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedLight) }
             ArcadeButton(tr("Find an opponent", "Trouver un adversaire"), viewModel::seek, icon = AppIcons.Play, modifier = Modifier.fillMaxWidth())
         }
-        Text(
-            tr("Fair play: no coach and no engine during the game.", "Fair-play : ni coach ni moteur pendant la partie."),
-            style = ArcadeType.Caption,
-            color = Arcade.Muted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 

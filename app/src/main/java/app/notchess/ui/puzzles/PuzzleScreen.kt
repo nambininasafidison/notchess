@@ -343,7 +343,7 @@ private fun BottomPanel(viewModel: PuzzleViewModel, onLive: () -> Unit) {
             Panel(accent = if (viewModel.failed) Arcade.Orange else Arcade.Green) {
                 Text(
                     if (viewModel.failed) {
-                        tr("Replay it in your reviews: the position is already there.", "Rejoue-le dans tes révisions : la position y est déjà.")
+                        tr("This position is now in your reviews.", "Cette position est maintenant dans tes révisions.")
                     } else {
                         tr("Well played, you found the whole combination.", "Bien joué, tu as trouvé toute la combinaison.")
                     },
@@ -365,8 +365,8 @@ private fun BottomPanel(viewModel: PuzzleViewModel, onLive: () -> Unit) {
             Panel(accent = Arcade.Red) {
                 Text(
                     tr(
-                        "That move doesn't work: look at what your opponent can reply. You can try again, but the puzzle already counts as missed.",
-                        "Ce coup ne marche pas : regarde ce que l'adversaire peut répondre. Tu peux réessayer, le puzzle compte déjà comme raté.",
+                        "That move doesn't work: look at what your opponent can reply.",
+                        "Ce coup ne marche pas : regarde ce que l'adversaire peut répondre.",
                     ),
                     style = ArcadeType.Body,
                     color = Arcade.TextSoft,
@@ -403,8 +403,8 @@ private fun BottomPanel(viewModel: PuzzleViewModel, onLive: () -> Unit) {
             if (viewModel.hintSquare != null) {
                 Text(
                     tr(
-                        "Hint: the piece to move is in yellow. This puzzle no longer counts toward your rating.",
-                        "Indice : la pièce à jouer est en jaune. Ce puzzle ne compte plus pour ton classement.",
+                        "Hint: the piece to move is in yellow.",
+                        "Indice : la pièce à jouer est en jaune.",
                     ),
                     style = ArcadeType.Caption,
                     color = Arcade.Muted,
@@ -418,7 +418,7 @@ private fun BottomPanel(viewModel: PuzzleViewModel, onLive: () -> Unit) {
 private fun Unavailable() {
     Column(Modifier.padding(16.dp)) {
         Panel {
-            Text(tr("Puzzles aren't included in this version of the app.", "Les puzzles ne sont pas inclus dans cette version de l'app."), style = ArcadeType.Body, color = Arcade.TextSoft)
+            Text(tr("Puzzles aren't available right now.", "Les puzzles ne sont pas disponibles pour le moment."), style = ArcadeType.Body, color = Arcade.TextSoft)
         }
     }
 }

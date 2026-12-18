@@ -108,7 +108,7 @@ fun LessonScreen(
                 Column(Modifier.padding(16.dp)) {
                     Panel {
                         Text(
-                            tr("This lesson is on its way: it comes with the next version of the app.", "Cette leçon arrive : elle vient avec la prochaine version de l'app."),
+                            tr("This lesson is coming soon.", "Cette leçon arrive bientôt."),
                             style = ArcadeType.Body,
                             color = Arcade.TextSoft,
                         )
@@ -196,14 +196,14 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
     val notation = LocalLanguage.current.notation
     if (viewModel.engineStatus == EngineStatus.STARTING && (step is LessonStep.PlayOut || ui.phase == StepPhase.CHECKING)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            LoadingEmblem(tr("Stockfish is warming up…", "Stockfish se prépare…"), size = 64.dp)
+            LoadingEmblem(tr("Getting ready…", "Préparation…"), size = 64.dp)
         }
         return
     }
     if (viewModel.engineStatus == EngineStatus.ERROR && (step is LessonStep.PlayOut || ui.phase == StepPhase.CHECKING)) {
         Panel(accent = Arcade.Red) {
             Text(
-                viewModel.engineError?.localized() ?: tr("Stockfish stopped.", "Stockfish s'est arrêté."),
+                tr("Stockfish stopped. Try again to go on.", "Stockfish s'est arrêté. Réessaie pour continuer."),
                 style = ArcadeType.Body,
                 color = Arcade.TextSoft,
             )

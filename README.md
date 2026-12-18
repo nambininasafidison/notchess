@@ -25,14 +25,11 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   de départ (ou choisis-le toi-même).
 - **Parties contre Stockfish 19**, embarqué dans l'app (hors ligne).
   L'adversaire joue un peu au-dessus de ton Elo (+60), de ~200 jusqu'à 3190,
-  puis à pleine puissance, sans limite. Tu joues librement : pendant la partie,
-  seul Stockfish réfléchit à son propre coup, personne ne juge les tiens.
-  Indice en deux temps (la pièce, puis le coup), annuler, tourner, abandonner,
-  et ◀ ▶ pour revoir les coups déjà joués (jamais ceux à venir).
-- **Analyse en une fois, à la fin** : le coach analyse toute la partie d'un coup
-  (deux lignes avant chacun de tes coups, et chaque erreur ou coup brillant
-  revérifié plus profond : pas de fausse alerte). Le bilan s'ouvre aussitôt et
-  se remplit quand l'analyse est prête.
+  puis à pleine puissance, sans limite. Indice en deux temps (la pièce, puis le
+  coup), annuler, tourner, abandonner, et ◀ ▶ pour revoir les coups déjà joués.
+- **Analyse de fin de partie** : toute la partie est analysée en une passe
+  après le dernier coup (deux lignes avant chacun de tes coups, et chaque erreur
+  ou coup brillant revérifié plus profond : pas de fausse alerte).
 - **Stratégie invisible du coach** : rien ne s'affiche, mais le rythme suit le
   tien. Tu progresses vite : dès la 2e victoire classée d'affilée, chaque
   victoire relève l'adversaire de +100, sans plafond, et l'Elo monte plus vite.

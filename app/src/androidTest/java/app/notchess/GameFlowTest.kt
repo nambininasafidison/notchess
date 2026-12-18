@@ -95,13 +95,13 @@ class GameFlowTest {
             try {
                 compose.waitUntil(180_000) {
                     // The report button comes with the saved game; "…" stays in the tiles until the analysis is in.
-                    exists("Game report") && !exists("…") && !exists("The coach is analysing the game", substring = true)
+                    exists("Game report") && !exists("…") && !exists("Analysing the game", substring = true)
                 }
             } catch (e: Throwable) {
                 shot("failure-analysis")
                 throw AssertionError("the game analysis did not finish", e)
             }
-            assertTrue("the analysis worked", !exists("Analyse again"))
+            assertTrue("the analysis worked", !exists("The analysis couldn't be completed."))
             shot("09-summary-analysed")
 
             press("Game report")

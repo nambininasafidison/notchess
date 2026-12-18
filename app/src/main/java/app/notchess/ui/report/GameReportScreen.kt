@@ -194,11 +194,6 @@ fun GameReportScreen(
                             AnalysisFailed(onAnalyse)
                         } else {
                             AnalysisBar(analysisProgress ?: 0f)
-                            Text(
-                                tr("Meanwhile, you can already replay the moves.", "En attendant, tu peux déjà rejouer les coups."),
-                                style = ArcadeType.Caption,
-                                color = Arcade.Muted,
-                            )
                         }
                     }
                 }
@@ -475,7 +470,7 @@ private fun SummaryPanel(record: GameRecord, counts: Map<MoveQuality, Int>) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Accuracy", "Précision"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                 Text(
-                    if (record.rated) tr("Rated game", "Partie classée") else tr("Unrated: help taken", "Non classée : aide prise"),
+                    if (record.rated) tr("Rated game", "Partie classée") else tr("Unrated game", "Partie non classée"),
                     style = ArcadeType.Caption,
                     color = Arcade.Muted,
                 )
@@ -538,7 +533,7 @@ private fun EvalPanel(
             Text(tr("move by move", "coup par coup"), style = ArcadeType.Caption, color = Arcade.Muted)
         }
         if (curve.size < 2) {
-            Text(tr("Not enough analysis for a graph.", "Pas assez d'analyse pour un graphique."), style = ArcadeType.BodySmall, color = Arcade.Muted)
+            Text(tr("No graph for this game.", "Pas de courbe pour cette partie."), style = ArcadeType.BodySmall, color = Arcade.Muted)
             return@Panel
         }
         val plies = record.moves.size.coerceAtLeast(1)

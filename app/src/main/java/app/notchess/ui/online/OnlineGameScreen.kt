@@ -348,7 +348,7 @@ private fun EndPanel(game: OnlineGame, viewModel: OnlineViewModel, onBack: () ->
         val analysis = viewModel.analysis
         when {
             viewModel.analysing -> {
-                Text(tr("The coach analyses your moves…", "Le coach analyse tes coups…"), style = ArcadeType.BodySmall, color = Arcade.TextSoft)
+                Text(tr("Analysing the game…", "Analyse de la partie…"), style = ArcadeType.BodySmall, color = Arcade.TextSoft)
                 ProgressBar(viewModel.analysisProgress)
             }
             analysis != null -> {
