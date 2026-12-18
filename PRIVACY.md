@@ -22,7 +22,7 @@ Notchess does not collect, store or share any personal data on a server.
 - **Notifications**: the daily reminder is scheduled on your phone; nothing is sent
   anywhere.
 
-Contact: open an issue at https://github.com/nambininasafidison/chess/issues
+Contact: open an issue at https://github.com/nambininasafidison/notchess/issues
 
 ## Français
 
@@ -46,4 +46,4 @@ Notchess ne collecte, ne stocke et ne partage aucune donnée personnelle sur un 
 - **Notifications** : le rappel quotidien est programmé sur ton téléphone ; rien
   n'est envoyé nulle part.
 
-Contact : ouvre une issue sur https://github.com/nambininasafidison/chess/issues
+Contact : ouvre une issue sur https://github.com/nambininasafidison/notchess/issues

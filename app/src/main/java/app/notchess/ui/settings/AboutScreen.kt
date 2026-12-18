@@ -60,8 +60,8 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
         Section(
             tr("Free software", "Logiciel libre"),
             tr(
-                "Notchess is free software under the GNU GPL v3. Source code: github.com/nambininasafidison/chess",
-                "Notchess est un logiciel libre sous GNU GPL v3. Code source : github.com/nambininasafidison/chess",
+                "Notchess is free software under the GNU GPL v3. Source code: github.com/nambininasafidison/notchess",
+                "Notchess est un logiciel libre sous GNU GPL v3. Code source : github.com/nambininasafidison/notchess",
             ),
         )
         Section(
