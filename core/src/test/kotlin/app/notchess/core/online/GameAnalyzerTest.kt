@@ -46,6 +46,14 @@ class GameAnalyzerTest {
         assertEquals(Move.fromUci("h5e5"), review.played)
         assertEquals(Game.fromMoves("e4 e5 Qh5 Nc6").position.toFen(), review.fen)
         assertTrue(review.best != review.played)
+        // The review knows its game, the moves before it, the best line and the punishment.
+        val context = review.context
+        assertEquals("chesscom:1", context.gameId)
+        assertEquals(4, context.ply)
+        assertEquals(Game.fromMoves("e4 e5 Qh5 Nc6").moves.map { it.move }, context.lead)
+        assertEquals(app.notchess.core.Position.START.toFen(), context.leadFen)
+        assertEquals(review.best, context.bestLine.first())
+        assertEquals(Move.fromUci("c6e5"), context.refutation.first(), "the knight takes the queen")
         assertEquals(1, analysis.count(MoveQuality.BLUNDER))
         assertTrue(analysis.accuracy!! < 80.0)
         // One engine for the batch, closed at the end; the progress ends at 100 %.

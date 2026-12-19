@@ -32,4 +32,8 @@ class AppServices(
     val imports: ImportService = ImportService(http, accounts, profiles, engines, userAgent = "Notchess/$version (Android chess coach)", history = history),
     /** The analysis of each finished game, for its report. */
     val reports: ReportAnalysis = ReportAnalysis(engines, history, profiles),
+    /** The player's opening repertoire and its training (persist it with the app's store). */
+    val repertoire: RepertoireRepository = RepertoireRepository(InMemoryStore()),
+    /** The masters database of the opening explorer, through the linked Lichess account. */
+    val masters: MastersDatabase = MastersDatabase(http, accounts),
 )

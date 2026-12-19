@@ -14,6 +14,16 @@ class LanguageTest {
     }
 
     @Test
+    fun countsShortenFromAMillion() {
+        assertEquals("999,999", Language.ENGLISH.formatCount(999_999))
+        assertEquals("1M", Language.ENGLISH.formatCount(1_000_000))
+        assertEquals("1.4M", Language.ENGLISH.formatCount(1_368_125))
+        assertEquals("3M", Language.ENGLISH.formatCount(2_997_412))
+        assertEquals("1,4\u00A0M", Language.FRENCH.formatCount(1_368_125))
+        assertEquals("627\u00A0286", Language.FRENCH.formatCount(627_286))
+    }
+
+    @Test
     fun unknownCodesFallBackToEnglish() {
         assertEquals(Language.ENGLISH, Language.fromCode(null))
         assertEquals(Language.ENGLISH, Language.fromCode("de"))

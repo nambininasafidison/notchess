@@ -30,6 +30,13 @@ class OpeningBook(lines: Sequence<String>) {
     /** The opening named after [position] itself, if it has a name. */
     fun nameOf(position: Position): Opening? = positions[keyOf(position)]
 
+    /** The moves from [position] that stay on a known opening line, with the opening each one reaches when it has a name. */
+    fun theoryMoves(position: Position): List<Pair<Move, Opening?>> =
+        position.legalMoves.mapNotNull { move ->
+            val next = position.play(move)
+            if (contains(next)) move to nameOf(next) else null
+        }
+
     /**
      * How many of the first [moves] played from [start] stay in the book (each position
      * after them is a known one), and the last opening named along the way.

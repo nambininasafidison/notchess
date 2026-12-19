@@ -9,12 +9,19 @@ import app.notchess.core.engine.ChessEngine
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.engine.SearchLimits
 import app.notchess.core.engine.SearchRequest
+import app.notchess.core.play.MistakeContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** One of the engine's suggestions in a position: a move, the line it starts and its evaluation from White's point of view. */
+data class EngineLine(val score: Score?, val moves: List<Move>) {
+    val move: Move? get() = moves.firstOrNull()
+}
+
 /**
  * What the engine says of a position explored in a report: its evaluation from White's
- * point of view, and the best line from there. A finished position has no line.
+ * point of view, and the best line from there; with several lines asked, the next best
+ * ones in [lines]. A finished position has no line.
  */
 data class Exploration(
     val fen: String,
@@ -24,6 +31,8 @@ data class Exploration(
     val depth: Int,
     /** The game is over in this position (mate, stalemate, no mating material). */
     val over: Boolean = false,
+    /** The engine's suggestions, best first (the first is [line]). */
+    val lines: List<EngineLine> = if (line.isEmpty()) emptyList() else listOf(EngineLine(score, line)),
 ) {
     val best: Move? get() = line.firstOrNull()
 
@@ -44,8 +53,11 @@ class PositionExplorer(
     private val lock = Mutex()
     private var engine: ChessEngine? = null
 
-    /** The evaluation of [position]; a mate or a draw on the board needs no engine. */
-    suspend fun evaluate(position: Position): Exploration {
+    /**
+     * The evaluation of [position], with the engine's [lines] best moves (one by default);
+     * a mate or a draw on the board needs no engine.
+     */
+    suspend fun evaluate(position: Position, lines: Int = 1): Exploration {
         val fen = position.toFen()
         when {
             // White's score when the game is over on the board: mated, or a draw.
@@ -60,11 +72,23 @@ class PositionExplorer(
                     startFen = fen,
                     moves = emptyList(),
                     limits = SearchLimits(depth = depth, moveTimeMs = timeMs),
-                    options = EngineSettings.analysis(multiPv = 1),
+                    options = EngineSettings.analysis(multiPv = lines.coerceAtLeast(1)),
                 ),
             )
-            val score = result.score?.let { if (position.sideToMove == Side.WHITE) it else it.negate() }
-            Exploration(fen, score, result.best?.moves ?: listOfNotNull(result.bestMove), result.depth)
+            fun whiteView(score: Score?) = score?.let { if (position.sideToMove == Side.WHITE) it else it.negate() }
+            val best = result.best?.moves ?: listOfNotNull(result.bestMove)
+            val found = result.lines
+                .map { EngineLine(whiteView(it.score), MistakeContext.legalLine(position, it.moves, max = MAX_LINE)) }
+                .filter { it.moves.isNotEmpty() }
+                .distinctBy { it.move }
+                .take(lines.coerceAtLeast(1))
+            Exploration(
+                fen,
+                whiteView(result.score),
+                best,
+                result.depth,
+                lines = found.ifEmpty { if (best.isEmpty()) emptyList() else listOf(EngineLine(whiteView(result.score), best)) },
+            )
         }
     }
 
@@ -74,6 +98,9 @@ class PositionExplorer(
     }
 
     private companion object {
+        /** Longest line kept from the engine. */
+        const val MAX_LINE = 16
+
         /** White is mated / Black is mated, seen from White. */
         val MATED: Score = Score.Mate(-1)
         val MATING: Score = Score.Mate(1)

@@ -5,6 +5,7 @@ import app.notchess.core.coach.MoveQuality
 import app.notchess.core.coach.Rating
 import app.notchess.core.course.BossMatch
 import app.notchess.core.course.CourseProgress
+import app.notchess.core.play.MistakeContext
 import app.notchess.core.review.ReviewDrill
 import app.notchess.core.review.ReviewSchedule
 import app.notchess.core.review.ReviewStatus
@@ -66,7 +67,8 @@ data class PlayerProfile(
 
 /**
  * A mistake to review: a game mistake, or a missed puzzle. The player has to find
- * [best] in [fen]; [schedule] says when the position comes back.
+ * [best] in [fen]; [schedule] says when the position comes back. A game mistake knows
+ * its [context]: the moves that led to it, the best line, the punishment, its game.
  */
 data class StoredReview(
     val fen: String,
@@ -76,7 +78,11 @@ data class StoredReview(
     val quality: MoveQuality,
     val createdAt: Long,
     val schedule: ReviewSchedule = SpacedRepetition.new(createdAt),
+    val context: MistakeContext = MistakeContext.NONE,
 ) {
+    /** A mistake from a game (not a puzzle or a lesson). */
+    val fromGame: Boolean get() = context.gameId != null
+
     /** The same question, whatever the move counters. */
     val key: String get() = ReviewDrill.positionKey(fen)
 

@@ -1,33 +1,40 @@
 Notchess est un coach d'échecs qui te garde toujours un cran au-dessus de ton niveau, et te tire vers le haut à ton rythme.
 
-On apprend sur l'échiquier, pas dans de longs textes. Chaque leçon, chaque puzzle et chaque partie se joue sur l'échiquier, avec des flèches, des cases en couleur et un coach qui te dit quoi corriger.
+On apprend sur l'échiquier, pas dans de longs textes. Chaque leçon, chaque puzzle et chaque partie se joue sur l'échiquier, avec des flèches, des cases en couleur et un coach qui montre quoi corriger.
 
 LE PARCOURS
-• 10 mondes, 108 étapes : de la marche des pièces aux finales et à la stratégie des maîtres.
-• Des leçons guidées courtes, puis des exercices à résoudre seul.
-• Chaque monde se termine par une révision de tes propres erreurs et un boss : une partie contre Stockfish.
-• Va aussi vite que tu veux : bats un boss pour sauter en avant.
+• 20 mondes, 228 étapes : de la marche des pièces jusqu'à la pleine force du moteur.
+• Des leçons guidées courtes, puis des exercices à résoudre seul, un contrôle par monde et un boss : un match contre Stockfish (2 victoires sur 3).
+• Une seule courbe de difficulté, mesurée sur de vraies parties : les boss vont d'environ 640 jusqu'à Stockfish à pleine puissance.
+• Va aussi vite que tu veux : défie le boss suivant en avance pour ouvrir le monde aussitôt.
+
+HISTOIRE
+• Les 19 champions du monde, chacun avec une de ses parties à rejouer et ses coups décisifs à trouver.
 
 DE VRAIES PARTIES CONTRE STOCKFISH 19
 • Intégré à l'app, fonctionne hors ligne.
-• Adaptatif : l'adversaire joue juste au-dessus de ton classement, de débutant à pleine puissance.
-• Revois les coups déjà joués à tout moment de la partie.
-• Un bilan complet après chaque partie : chaque coup noté, du coup brillant à la gaffe, avec le meilleur coup. Rejoue-la en lecture automatique, coup par coup ou d'un moment fort à l'autre.
+• Adaptatif : l'adversaire joue juste au-dessus de ton classement, mesuré et non estimé.
+• Toutes les cadences (bullet, blitz, rapide, classique) ou sans pendule, coups anticipés, indice en deux temps.
+• Échiquier libre : joue contre un ami sur le même téléphone.
+
+UN BILAN COMPLET
+• Précision et classement de la partie pour les deux camps, statistiques avancées (ouverture, tactique, stratégie, finale), courbe d'évaluation et chaque coup noté, du coup brillant à la gaffe.
+• Joue un autre coup sur l'échiquier pour explorer une variante.
+
+REFAIRE TES ERREURS
+• Les moments critiques de tes parties, rejoués avec les coups qui y mènent : trois essais, un indice, la solution, puis pourquoi ton coup était une erreur et la bonne suite.
+• Chaque erreur revient au bon moment (répétition espacée) jusqu'à ce que tu la maîtrises.
+
+EXPLORATEUR ET RÉPERTOIRE D'OUVERTURES
+• Les trois meilleures suites de Stockfish, les parties de maîtres passées par la position (explorateur d'ouvertures de Lichess, avec ton compte Lichess) et les mêmes statistiques d'après tes propres parties.
+• Construis ton répertoire avec les Blancs et les Noirs, ou pars des ouvertures que tu joues le plus, puis entraîne-le en répétition espacée.
 
 TACTIQUES
-• Des dizaines de milliers de puzzles de la base Lichess, choisis un cran au-dessus de ton classement de puzzles.
-• Entraîne un thème : fourchettes, clouages, enfilades, mats du couloir et plus.
+• Des dizaines de milliers de puzzles de la base Lichess, choisis un cran au-dessus de ton classement de puzzles : classés, par thème, survie et contre la montre.
 
-TES ERREURS DEVIENNENT TES LEÇONS
-• Chaque erreur part dans tes révisions et revient au bon moment (répétition espacée) jusqu'à ce que tu la maîtrises.
-• Importe tes parties depuis chess.com ou Lichess : le coach trouve tes erreurs récurrentes.
-
-UN PLAN POUR AUJOURD'HUI
-• Révisions, prochaine leçon, puzzles et une partie : cinq minutes suffisent.
-• Rappel quotidien en option.
-
-JOUER EN LIGNE
-• Connecte-toi avec Lichess et joue contre de vraies personnes, puis analyse la partie avec le coach.
+IMPORT ET JEU EN LIGNE
+• Importe tes parties depuis chess.com ou Lichess : le coach trouve tes erreurs.
+• Connecte-toi avec Lichess pour jouer en ligne, puis analyse la partie avec le coach.
 
 Gratuit et libre (GPL v3). Pas de compte, pas de pub, pas de pistage : tes données restent sur ton téléphone.
 Disponible en anglais et en français.

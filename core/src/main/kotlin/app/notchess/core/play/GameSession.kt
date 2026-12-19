@@ -75,13 +75,56 @@ data class GameSummary(
     val opponentElo: Int,
 )
 
-/** A mistake to review: the position before the faulty move and the move that should have been found. */
+/**
+ * A mistake to review: the position before the faulty move and the move that should have
+ * been found, with what leads to it and what follows, when the analysis knows them.
+ */
 data class ReviewItem(
     val fen: String,
     val played: Move,
     val best: Move,
     val quality: MoveQuality,
+    /** The moves of the game just before the position ([MistakeContext.lead]), from [MistakeContext.leadFen]. */
+    val context: MistakeContext = MistakeContext.NONE,
 )
+
+/**
+ * What is known around a mistake: the moves that led to it, the engine's best line from
+ * the position (starting with the best move) and its punishment (the opponent's best line
+ * after the move played), and the game it comes from.
+ */
+data class MistakeContext(
+    /** Position before [lead]; null without a lead. */
+    val leadFen: String? = null,
+    val lead: List<Move> = emptyList(),
+    val bestLine: List<Move> = emptyList(),
+    val refutation: List<Move> = emptyList(),
+    /** The game's id as the analyser knows it ("notchess:…", "lichess:…"), and the move's index in it. */
+    val gameId: String? = null,
+    val ply: Int? = null,
+) {
+    companion object {
+        val NONE = MistakeContext()
+
+        /** Moves shown before the question: the last two of each side. */
+        const val LEAD_PLIES = 4
+
+        /** Longest line kept, best line or punishment. */
+        const val LINE_PLIES = 8
+
+        /** The first moves of [moves] that can be played one after the other from [start], at most [max]. */
+        fun legalLine(start: Position, moves: List<Move>, max: Int = LINE_PLIES): List<Move> {
+            val line = ArrayList<Move>()
+            var position = start
+            for (move in moves) {
+                if (line.size >= max || !position.isLegal(move)) break
+                line += move
+                position = position.play(move)
+            }
+            return line
+        }
+    }
+}
 
 data class SessionState(
     val config: GameConfig,

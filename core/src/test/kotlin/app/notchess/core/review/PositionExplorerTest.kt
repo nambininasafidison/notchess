@@ -44,4 +44,18 @@ class PositionExplorerTest {
             assertTrue(bare.over)
         }
     }
+
+    @Test
+    fun suggestsSeveralLinesBestFirst() = runBlocking {
+        PositionExplorer(EngineFactory { MaterialChessEngine() }).use { explorer ->
+            val position = Position.fromFen("4k3/8/8/3q4/8/8/3Q4/7K w - - 0 1")
+            val three = explorer.evaluate(position, lines = 3)
+            assertEquals(3, three.lines.size)
+            assertEquals("d2d5", three.lines.first().move?.uci)
+            assertEquals(three.best, three.lines.first().move)
+            assertEquals(3, three.lines.map { it.move }.toSet().size, "three different moves")
+            // One line by default.
+            assertEquals(1, explorer.evaluate(position).lines.size)
+        }
+    }
 }

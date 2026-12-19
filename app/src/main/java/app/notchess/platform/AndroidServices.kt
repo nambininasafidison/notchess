@@ -9,6 +9,7 @@ import app.notchess.data.GameHistoryRepository
 import app.notchess.data.KeyValueStore
 import app.notchess.data.ProfileRepository
 import app.notchess.data.PuzzleRepository
+import app.notchess.data.RepertoireRepository
 import app.notchess.data.SettingsRepository
 import app.notchess.core.puzzle.PuzzleLibrary
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,7 @@ object AndroidServices {
                 browser = AndroidUrlOpener(app),
                 history = GameHistoryRepository(store),
                 activity = ActivityRepository(store),
+                repertoire = RepertoireRepository(store),
             )
         }.also { instance = it }
     }
