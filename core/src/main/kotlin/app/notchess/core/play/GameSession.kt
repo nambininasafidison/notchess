@@ -17,6 +17,7 @@ import app.notchess.core.engine.EngineFactory
 import app.notchess.core.engine.SearchLimits
 import app.notchess.core.engine.SearchRequest
 import app.notchess.core.engine.StopSignal
+import app.notchess.core.online.TimeControl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -35,6 +36,8 @@ data class GameConfig(
     val opponentElo: Int,
     /** Starting position, null for the standard initial position. */
     val startFen: String? = null,
+    /** The clock, null for a game without one. */
+    val timeControl: TimeControl? = null,
 )
 
 /** What is happening in the game right now. */
@@ -93,6 +96,8 @@ data class SessionState(
     val summary: GameSummary?,
     /** Why the engine failed, in every language (phase [Phase.ENGINE_ERROR]). */
     val error: LocalizedText?,
+    /** Both players' time, for a game with a clock. */
+    val clock: ClockState? = null,
 ) {
     val lastMove: Move? get() = moves.lastOrNull()?.move
     val isPlayerTurn: Boolean get() = phase == Phase.PLAYER_TURN
@@ -126,7 +131,14 @@ data class SessionTiming(
     val hintTimeMs: Int = 1_500,
     /** Stockfish never replies faster than this, so its move can be seen arriving. */
     val minReplyMs: Long = 600,
+    /** The time source of the clock, in milliseconds. */
+    val now: () -> Long = MonotonicTime::now,
 )
+
+/** Milliseconds that only go forward, the time base of the clocks (screens use it too). */
+object MonotonicTime {
+    fun now(): Long = System.nanoTime() / 1_000_000
+}
 
 /**
  * A game against the adaptive Stockfish. Only Stockfish thinks during the game: the
@@ -151,6 +163,11 @@ class GameSession(
     private var engine: ChessEngine? = null
     private val engineLock = Mutex()
     private var job: Job? = null
+    private var clockJob: Job? = null
+    private val clock: ChessClock? = config.timeControl?.let { control ->
+        val saved = restore?.clock?.takeIf { it.control == control }
+        ChessClock(control, saved?.whiteMs ?: control.initialMs, saved?.blackMs ?: control.initialMs)
+    }
     private var hintJob: Job? = null
     private var hintStop: StopSignal? = null
 
@@ -185,6 +202,7 @@ class GameSession(
     fun play(move: Move) {
         if (phase != Phase.PLAYER_TURN || game.sideToMove != config.playerSide) return
         if (!game.play(move)) return
+        clock?.press(config.playerSide, timing.now())
         cancelHint()
         hint = null
         notifyProgress()
@@ -260,10 +278,12 @@ class GameSession(
         config = config,
         moves = game.uciMoves(),
         aids = aids,
+        clock = clock?.state(timing.now()),
     )
 
     fun close() {
         cancelWork()
+        clockJob?.cancel()
         closeEngine()
     }
 
@@ -286,18 +306,56 @@ class GameSession(
     private fun startPlayerTurn() {
         phase = Phase.PLAYER_TURN
         hint = null
+        runClock(config.playerSide)
         publish()
+    }
+
+    /** The clock of [side], whose turn it is, runs (once the game has started) and is watched. */
+    private fun runClock(side: Side) {
+        val c = clock ?: return
+        if (game.moves.isEmpty()) return
+        if (c.running != side) c.start(side, timing.now())
+        if (clockJob?.isActive == true) return
+        clockJob = scope.launch {
+            while (true) {
+                val running = c.running ?: return@launch
+                val left = c.remaining(running, timing.now())
+                if (left <= 0) {
+                    flag(running)
+                    return@launch
+                }
+                delay(left.coerceIn(20, 250))
+            }
+        }
+    }
+
+    /** [side]'s time ran out: it loses, or draws if the other side cannot mate. */
+    private fun flag(side: Side) {
+        if (game.isOver) return
+        cancelWork()
+        game.timeout(side)
+        finish()
     }
 
     private suspend fun opponentTurn() {
         phase = Phase.OPPONENT_TURN
         hint = null
         publish()
+        val engineSide = config.playerSide.opposite
+        runClock(engineSide)
         val started = System.nanoTime()
         val settings = EngineSettings.forElo(config.opponentElo)
         val moves = game.uciMoves()
+        // With a clock, Stockfish spends its own time, as a player would.
+        val left = clock?.remaining(engineSide, timing.now())
+        val limits = if (clock != null && left != null) {
+            val budget = ChessClock.engineBudget(left, clock.control)
+            settings.limits().let { it.copy(moveTimeMs = minOf(it.moveTimeMs ?: Int.MAX_VALUE, budget.toInt())) }
+        } else {
+            settings.limits()
+        }
         val result = withEngine {
-            it.search(SearchRequest(config.startFen, moves, settings.limits(), settings.options()))
+            it.search(SearchRequest(config.startFen, moves, limits, settings.options()))
         }
         val position = game.position
         val picked = if (settings.limitStrength) {
@@ -310,9 +368,11 @@ class GameSession(
             ?: position.legalMoves.firstOrNull()
             ?: return finish()
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
-        if (elapsedMs < timing.minReplyMs) delay(timing.minReplyMs - elapsedMs)
-        if (keyOf(game.uciMoves()) != keyOf(moves)) return
+        val minReply = if (left != null) minOf(timing.minReplyMs, left / 100) else timing.minReplyMs
+        if (elapsedMs < minReply) delay(minReply - elapsedMs)
+        if (keyOf(game.uciMoves()) != keyOf(moves) || game.isOver) return
         game.play(move)
+        clock?.press(engineSide, timing.now())
         notifyProgress()
         if (game.isOver) finish() else startPlayerTurn()
     }
@@ -320,6 +380,8 @@ class GameSession(
     private fun finish() {
         cancelHint()
         val result = game.result ?: return
+        clock?.stop(timing.now())
+        clockJob?.cancel()
         phase = Phase.OVER
         hint = null
         if (summary == null) {
@@ -345,6 +407,7 @@ class GameSession(
         cancelWork()
         repeat(plies) { game.undo() }
         aids++
+        if (game.moves.isEmpty()) clock?.stop(timing.now())
         notifyProgress()
         startPlayerTurn()
     }
@@ -421,5 +484,6 @@ class GameSession(
         result = game.result,
         summary = summary,
         error = error,
+        clock = clock?.state(timing.now()),
     )
 }

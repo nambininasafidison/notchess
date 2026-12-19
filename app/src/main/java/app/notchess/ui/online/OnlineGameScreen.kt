@@ -13,17 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +35,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.notchess.core.Language
+import app.notchess.core.Material
 import app.notchess.core.Side
 import app.notchess.core.online.GameStatus
 import app.notchess.core.online.LichessPlayer
@@ -46,15 +45,17 @@ import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
 import app.notchess.ui.components.BoardArea
+import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BoardOption
 import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.BrowseActions
+import app.notchess.ui.components.MaterialLine
 import app.notchess.ui.components.OptionsAction
 import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.Panel
-import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
@@ -70,20 +71,13 @@ import java.util.Locale
 
 /** An online game: board, both players with their clocks, and the actions. No coach, no engine. */
 @Composable
-fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenReviews: () -> Unit) {
+fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenReport: (Long) -> Unit) {
     val game = viewModel.game ?: return
     val position = viewModel.position ?: return
     val browsing = rememberMoveBrowsing(game.moves.size)
-    val scroll = rememberScrollState()
-    val panelShown = game.isOver || viewModel.confirmingResign || game.drawOfferedByOpponent
-    LaunchedEffect(panelShown) {
-        // A panel to answer comes into view under the board.
-        if (panelShown) {
-            withFrameNanos { }
-            scroll.animateScrollTo(scroll.maxValue)
-        }
-    }
     var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    // The end card shows once; closed, the board stays, with a new game at hand.
+    var endClosed by rememberSaveable(game.full.id, game.isOver) { mutableStateOf(false) }
     // No way back out of a game being played: Back offers the options (resign…) instead.
     PlatformBackHandler(enabled = !game.isOver) { optionsOpen = true }
     Box(Modifier.fillMaxSize()) {
@@ -95,12 +89,14 @@ fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenRevie
         ) {
             GameTopBar(game, onBack.takeIf { game.isOver })
             // The players, the moves and a status line keep their room around the board.
-            BoardArea(reserve = 196.dp, scroll = scroll) { slot ->
+            BoardArea(reserve = 196.dp) { slot ->
                 val top = viewModel.orientation.opposite
-                PlayerRow(game, top, viewModel.nowMs, Modifier.padding(top = 8.dp, bottom = 8.dp))
                 val shown = browsing.shown
+                val shownPosition = game.moves.positionAfter(shown) ?: position
+                val material = remember(shownPosition) { Material.of(shownPosition) }
+                PlayerRow(game, top, viewModel.nowMs, material, Modifier.padding(top = 8.dp, bottom = 8.dp))
                 ChessBoard(
-                    position = game.moves.positionAfter(shown) ?: position,
+                    position = shownPosition,
                     orientation = viewModel.orientation,
                     lastMove = if (shown == null) viewModel.lastMove else game.moves.moveAt(shown),
                     movableSide = if (shown == null && viewModel.canMove) game.me else null,
@@ -108,30 +104,42 @@ fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenRevie
                     onMove = viewModel::play,
                     modifier = Modifier.size(slot.size),
                 )
-                PlayerRow(game, top.opposite, viewModel.nowMs, Modifier.padding(top = 8.dp))
+                PlayerRow(game, top.opposite, viewModel.nowMs, material, Modifier.padding(top = 8.dp))
                 BrowsableMoveList(
                     moves = game.moves,
                     browsing = browsing,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
-                Column(
+                // One line of status, always the same height: the board never moves for it.
+                Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .height(28.dp)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    when {
-                        game.isOver -> EndPanel(game, viewModel, onBack, onOpenReviews)
-                        viewModel.confirmingResign -> ResignPanel(viewModel)
-                        game.drawOfferedByOpponent -> DrawOfferPanel(viewModel)
-                        else -> StatusLines(game, viewModel)
-                    }
+                    if (!game.isOver) StatusLine(game, viewModel)
                 }
             }
             BoardActionBar {
                 OptionsAction(onClick = { optionsOpen = true })
+                if (game.isOver && endClosed) {
+                    viewModel.reportId?.let { id ->
+                        BoardAction(tr("Game report", "Bilan de la partie"), AppIcons.Trend, onClick = { onOpenReport(id) })
+                    }
+                    BoardAction(tr("New game", "Nouvelle partie"), AppIcons.Restart, onClick = viewModel::newGame)
+                }
                 BrowseActions(browsing)
             }
+        }
+        when {
+            game.isOver && !endClosed -> BoardOverlay(onDismiss = { endClosed = true }, modifier = Modifier.testTag("end"), closable = true) {
+                EndPanel(game, viewModel, onBack, onOpenReport)
+            }
+            game.isOver -> Unit
+            viewModel.confirmingResign -> BoardOverlay(onDismiss = viewModel::cancelResign) { ResignPanel(viewModel) }
+            // An offer is answered: a tap beside the card does not decline it.
+            game.drawOfferedByOpponent -> BoardOverlay(onDismiss = null) { DrawOfferPanel(viewModel) }
         }
         if (optionsOpen) {
             val playing = !game.isOver
@@ -183,7 +191,7 @@ private fun GameTopBar(game: OnlineGame, onBack: (() -> Unit)?) {
 }
 
 @Composable
-private fun PlayerRow(game: OnlineGame, side: Side, nowMs: Long, modifier: Modifier = Modifier) {
+private fun PlayerRow(game: OnlineGame, side: Side, nowMs: Long, material: Material, modifier: Modifier = Modifier) {
     val isMe = side == game.me
     val player: LichessPlayer = if (isMe) game.player else game.opponent
     Row(
@@ -228,13 +236,17 @@ private fun PlayerRow(game: OnlineGame, side: Side, nowMs: Long, modifier: Modif
                 )
             }
             val rating = player.rating?.let { formatNumber(it) + if (player.provisional) "?" else "" }
-            Text(
-                listOfNotNull(if (isMe) player.name else null, rating).joinToString(" · ").ifEmpty { " " },
-                style = ArcadeType.Caption,
-                color = Arcade.Muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    listOfNotNull(if (isMe) player.name else null, rating).joinToString(" · ").ifEmpty { " " },
+                    style = ArcadeType.Caption,
+                    color = Arcade.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                MaterialLine(material, side)
+            }
         }
         game.remainingMs(side, nowMs)?.let { ClockBox(it, running = game.runningClock == side) }
     }
@@ -286,16 +298,18 @@ fun formatClock(ms: Long, language: Language): String {
     }
 }
 
+/** The one thing to know now, most urgent first: a problem, the opponent gone, a draw offered, whose move. */
 @Composable
-private fun StatusLines(game: OnlineGame, viewModel: OnlineViewModel) {
+private fun StatusLine(game: OnlineGame, viewModel: OnlineViewModel) {
+    val message = viewModel.message
     when {
-        viewModel.pendingMove != null -> NoticeLine(tr("Move sent…", "Coup envoyé…"), Arcade.Muted)
-        game.isMyTurn -> NoticeLine(tr("Your move", "À toi de jouer"), Arcade.GreenLight)
-        else -> NoticeLine(tr("Your opponent is thinking…", "Ton adversaire réfléchit…"), Arcade.Muted)
+        message != null -> NoticeLine(message.localized(), Arcade.RedLight, maxLines = 1)
+        viewModel.opponentGone -> NoticeLine(tr("Your opponent left the game.", "Ton adversaire a quitté la partie."), Arcade.Orange, maxLines = 1)
+        game.drawOfferedByMe -> NoticeLine(tr("Draw offered.", "Nulle proposée."), Arcade.Yellow, maxLines = 1)
+        viewModel.pendingMove != null -> NoticeLine(tr("Move sent…", "Coup envoyé…"), Arcade.Muted, maxLines = 1)
+        game.isMyTurn -> NoticeLine(tr("Your move", "À toi de jouer"), Arcade.GreenLight, maxLines = 1)
+        else -> NoticeLine(tr("Your opponent is thinking…", "Ton adversaire réfléchit…"), Arcade.Muted, maxLines = 1)
     }
-    if (game.drawOfferedByMe) NoticeLine(tr("Draw offered.", "Nulle proposée."), Arcade.Yellow)
-    if (viewModel.opponentGone) NoticeLine(tr("Your opponent left the game.", "Ton adversaire a quitté la partie."), Arcade.Orange)
-    viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedLight) }
 }
 
 @Composable
@@ -342,7 +356,7 @@ private fun DrawOfferPanel(viewModel: OnlineViewModel) {
 }
 
 @Composable
-private fun EndPanel(game: OnlineGame, viewModel: OnlineViewModel, onBack: () -> Unit, onOpenReviews: () -> Unit) {
+private fun EndPanel(game: OnlineGame, viewModel: OnlineViewModel, onBack: () -> Unit, onOpenReport: (Long) -> Unit) {
     val score = game.myScore
     val (title, color) = when (score) {
         1.0 -> tr("Victory", "Victoire") to Arcade.GreenLight
@@ -353,28 +367,9 @@ private fun EndPanel(game: OnlineGame, viewModel: OnlineViewModel, onBack: () ->
     Panel {
         Text(title, style = ArcadeType.Title, color = color)
         endReason(game)?.let { Text(it, style = ArcadeType.BodySmall, color = Arcade.Muted) }
-        val playedMoves = game.moves.count { it.side == game.me }
-        val analysis = viewModel.analysis
-        when {
-            viewModel.analysing -> {
-                Text(tr("Analysing the game…", "Analyse de la partie…"), style = ArcadeType.BodySmall, color = Arcade.TextSoft)
-                ProgressBar(viewModel.analysisProgress)
-            }
-            analysis != null -> {
-                val count = analysis.toReview
-                Text(
-                    when (count) {
-                        0 -> tr("No mistakes. Clean game!", "Aucune erreur. Partie propre !")
-                        1 -> tr("1 mistake sent to your reviews.", "1 erreur envoyée en révision.")
-                        else -> tr("$count mistakes sent to your reviews.", "$count erreurs envoyées en révision.")
-                    },
-                    style = ArcadeType.Strong,
-                    color = if (count == 0) Arcade.GreenLight else Arcade.CoralLight,
-                )
-                if (count > 0) ArcadeButton(tr("See my reviews", "Voir mes révisions"), onOpenReviews, icon = AppIcons.Review, modifier = Modifier.fillMaxWidth())
-            }
-            score != null && playedMoves > 0 ->
-                ArcadeButton(tr("Find my mistakes", "Trouver mes erreurs"), viewModel::analyse, icon = AppIcons.Target, modifier = Modifier.fillMaxWidth())
+        // The report analyses the game with the engine: both sides' moves, the mistakes to review.
+        viewModel.reportId?.let { id ->
+            ArcadeButton(tr("Game report", "Bilan de la partie"), { onOpenReport(id) }, icon = AppIcons.Trend, modifier = Modifier.fillMaxWidth())
         }
         viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedLight) }
         ButtonPair(

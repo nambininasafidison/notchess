@@ -66,6 +66,7 @@ import app.notchess.core.PieceType
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.Squares
+import app.notchess.core.play.Premoves
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
@@ -77,6 +78,9 @@ import kotlin.math.roundToInt
 
 /** Arrow drawn on the board (move idea, threat…). */
 data class BoardArrow(val from: Int, val to: Int, val color: Color)
+
+/** Squares of the moves queued in advance. */
+private val PremoveColor = Color(0xFFB0413E)
 
 /** Badge in the corner of a square ("??", "!", "★"). */
 data class BoardBadge(val square: Int, val symbol: String, val color: Color, val ink: Color = Color.White)
@@ -109,6 +113,18 @@ fun ChessBoard(
     showCoordinates: Boolean = true,
     cornerRadius: Dp = 14.dp,
     onMove: (Move) -> Unit = {},
+    /**
+     * Moves queued in advance, drawn on their squares; [position] is then the board as the
+     * player sees it with them played (see [Premoves.virtual]).
+     */
+    premoves: List<Move> = emptyList(),
+    /**
+     * Queues a move while it is the other side's turn (premove); null: no premoves. The
+     * piece's patterns give the squares: blockers and checks are not known yet.
+     */
+    onPremove: ((Move) -> Unit)? = null,
+    /** Drops the queued moves (a tap on an empty square or an opponent's piece). */
+    onCancelPremoves: () -> Unit = {},
 ) {
     val painters = rememberPiecePainters()
     val textMeasurer = rememberTextMeasurer()
@@ -146,9 +162,33 @@ fun ChessBoard(
     val currentPosition by rememberUpdatedState(position)
     val currentOnMove by rememberUpdatedState(onMove)
     val currentMovable by rememberUpdatedState(movableSide)
+    val currentOnPremove by rememberUpdatedState(onPremove)
+    val currentOnCancelPremoves by rememberUpdatedState(onCancelPremoves)
+    val currentPremoves by rememberUpdatedState(premoves)
+
+    /** True when the player picks moves ahead, the other side being to move. */
+    fun premoving(side: Side): Boolean = currentOnPremove != null && currentPosition.sideToMove != side
+
+    fun targetsOf(from: Int, side: Side): Set<Int> {
+        val pos = currentPosition
+        return if (premoving(side)) {
+            Premoves.targets(pos, from, side, pos.castlingRights)
+        } else {
+            pos.legalMovesFrom(from).map { it.to }.toSet()
+        }
+    }
 
     fun tryMove(from: Int, to: Int, dragged: Boolean): Boolean {
         val pos = currentPosition
+        val side = currentMovable
+        if (side != null && premoving(side)) {
+            if (to !in Premoves.targets(pos, from, side, pos.castlingRights)) return false
+            memory.skipNextSlide = true
+            selected = null
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            currentOnPremove?.invoke(Premoves.move(pos, from, to))
+            return true
+        }
         val candidates = pos.legalMoves.filter { it.from == from && it.to == to }
         if (candidates.isEmpty()) return false
         if (candidates.size > 1 || pos.needsPromotion(from, to)) {
@@ -199,7 +239,8 @@ fun ChessBoard(
                         val pos = currentPosition
                         val start = squareAt(down.position) ?: return@awaitEachGesture
                         val startPiece = pos.pieceAt(start)
-                        val ownPiece = startPiece != null && startPiece.side == side && pos.sideToMove == side
+                        val ahead = premoving(side)
+                        val ownPiece = startPiece != null && startPiece.side == side && (pos.sideToMove == side || ahead)
                         val wasSelected = selected
 
                         // Tapping a valid destination square plays the move right away.
@@ -210,6 +251,7 @@ fun ChessBoard(
                         }
                         if (!ownPiece) {
                             selected = null
+                            if (currentPremoves.isNotEmpty()) currentOnCancelPremoves()
                             return@awaitEachGesture
                         }
                         selected = start
@@ -243,7 +285,8 @@ fun ChessBoard(
             val pos = position
             val anim = slideMove
             val progress = slide.value
-            val legalTargets = selected?.let { s -> pos.legalMovesFrom(s).map { it.to }.toSet() } ?: emptySet()
+            val legalTargets = selected?.let { s -> movableSide?.let { targetsOf(s, it) } } ?: emptySet()
+            val premoveSquares = premoves.flatMap { listOf(it.from, it.to) }.toSet()
             val checkSquare = if (pos.inCheck) pos.kingSquare(pos.sideToMove) else -1
 
             // Squares and highlights.
@@ -256,6 +299,7 @@ fun ChessBoard(
                     color = lerp(color, Arcade.LastMove, if (light) 0.42f else 0.62f)
                 }
                 tints.filter { it.square == square }.forEach { color = lerp(color, it.color, it.amount) }
+                if (square in premoveSquares) color = lerp(color, PremoveColor, if (light) 0.5f else 0.62f)
                 if (square == selected) color = lerp(color, Arcade.Coral, 0.6f)
                 drawRect(color, topLeft = o, size = Size(sq, sq))
                 if (square == checkSquare) {
@@ -499,9 +543,5 @@ private fun DrawScope.drawBadge(
     drawCircle(Color.Black.copy(alpha = 0.35f), radius = radius + sq * 0.05f, center = center + Offset(0f, sq * 0.035f))
     drawCircle(Color.White, radius = radius + sq * 0.04f, center = center)
     drawCircle(badge.color, radius = radius, center = center)
-    val layout = measurer.measure(
-        badge.symbol,
-        TextStyle(fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = (sq * 0.26f).toSp(), color = badge.ink, letterSpacing = (-0.3).sp),
-    )
-    drawText(layout, topLeft = Offset(cx - layout.size.width / 2f, cy - layout.size.height / 2f))
+    drawBadgeMark(badge.symbol, center, radius, badge.ink, measurer)
 }

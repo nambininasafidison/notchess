@@ -44,10 +44,13 @@ data class QualityStyle(val color: Color, val ink: Color, val text: Color) {
     companion object {
         fun of(quality: MoveQuality): QualityStyle = when (quality) {
             MoveQuality.BRILLIANT -> QualityStyle(Arcade.Cyan, Color.White, Color(0xFF6FE0F5))
+            MoveQuality.GREAT -> QualityStyle(Arcade.Blue, Color.White, Color(0xFF8DB6FF))
             MoveQuality.BEST, MoveQuality.EXCELLENT -> QualityStyle(Arcade.Green, Color.White, Arcade.GreenLight)
-            MoveQuality.GOOD -> QualityStyle(Arcade.CobaltLight, Arcade.Ink, Arcade.CobaltLight)
+            MoveQuality.GOOD -> QualityStyle(Color(0xFF7FA98A), Color.White, Color(0xFFA6C9AF))
+            MoveQuality.BOOK -> QualityStyle(Color(0xFFA9845E), Color.White, Color(0xFFD2B08A))
             MoveQuality.INACCURACY -> QualityStyle(Arcade.Yellow, Arcade.OnYellow, Arcade.Yellow)
             MoveQuality.MISTAKE -> QualityStyle(Arcade.Orange, Arcade.Ink, Arcade.Orange)
+            MoveQuality.MISS -> QualityStyle(Color(0xFFE8577E), Color.White, Color(0xFFFF8BAA))
             MoveQuality.BLUNDER -> QualityStyle(Arcade.Red, Color.White, Arcade.RedLight)
         }
     }
@@ -127,7 +130,7 @@ internal fun EndPanel(
                 language.pick("$percent%", "$percent\u00A0%")
             } ?: if (waiting) "…" else "—"
             StatTile(accuracy, tr("Accuracy", "Précision"), Arcade.Text, Modifier.weight(1f))
-            val toReview = counts?.let { (it[MoveQuality.MISTAKE] ?: 0) + (it[MoveQuality.BLUNDER] ?: 0) }
+            val toReview = counts?.let { c -> MoveQuality.entries.filter { it.isReview }.sumOf { c[it] ?: 0 } }
             StatTile(
                 toReview?.toString() ?: if (waiting) "…" else "—",
                 tr("to review", "à réviser"),

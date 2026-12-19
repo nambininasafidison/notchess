@@ -27,6 +27,11 @@ tasks.test {
     // Without the binary, they are skipped.
     val stockfishDir = rootProject.layout.projectDirectory.dir("build/stockfish-host")
     systemProperty("stockfish.dir", stockfishDir.asFile.absolutePath)
+    // The analysis step of tools/calibrate_game_rating.py, when asked for.
+    for (name in listOf("gameRating.games", "gameRating.out", "gameRating.workers")) {
+        System.getProperty(name)?.let { systemProperty(name, it) }
+    }
+    if (System.getProperty("gameRating.games") != null) outputs.upToDateWhen { false }
     testLogging {
         events("skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

@@ -112,11 +112,26 @@ class Game(val initialPosition: Position = Position.START) {
     fun timeout(side: Side) {
         if (isOver) return
         // If the opponent cannot mate, a flag fall is a draw.
-        manualResult = if (position.hasInsufficientMaterial) {
+        manualResult = if (position.hasInsufficientMaterial || !canMate(position, side.opposite)) {
             GameResult(Outcome.DRAW, EndReason.TIMEOUT)
         } else {
             GameResult(Outcome.winner(side.opposite), EndReason.TIMEOUT)
         }
+    }
+
+    /** False when [side] has only its king, or its king and one knight or bishop: it cannot mate. */
+    private fun canMate(position: Position, side: Side): Boolean {
+        var minors = 0
+        for (square in 0 until 64) {
+            val piece = position.pieceAt(square) ?: continue
+            if (piece.side != side) continue
+            when (piece.type) {
+                PieceType.KING -> Unit
+                PieceType.KNIGHT, PieceType.BISHOP -> minors++
+                else -> return true
+            }
+        }
+        return minors >= 2
     }
 
     /** Moves in UCI format from the initial position (for the engine). */

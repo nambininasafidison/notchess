@@ -12,17 +12,22 @@ import app.notchess.core.coach.EngineLadder
 import app.notchess.core.course.Curriculum
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.play.GameConfig
+import app.notchess.core.play.GameSetup
 import app.notchess.core.play.GameSession
 import app.notchess.core.play.GameSummary
 import app.notchess.core.play.Phase
+import app.notchess.core.play.PremoveMode
+import app.notchess.core.play.Premoves
 import app.notchess.core.play.SessionListener
 import app.notchess.core.play.SessionSnapshot
 import app.notchess.core.play.SessionState
+import app.notchess.core.review.GameKind
 import app.notchess.core.review.GameRecord
 import app.notchess.data.EloChange
 import app.notchess.data.GameHistoryRepository
 import app.notchess.data.ProfileRepository
 import app.notchess.data.ReportAnalysis
+import app.notchess.data.SettingsRepository
 import app.notchess.data.SoundPlayer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -35,6 +40,9 @@ import kotlinx.coroutines.launch
  * Every move of either side makes its board sound; a win plays the success chime.
  * With a [stageGame], the game is a journey stage's: its strength, nothing saved to resume;
  * a win clears a game stage, a boss match is played out game by game (see [StageGameOutcome]).
+ * Otherwise the game follows the setup chosen in the Play tab ([SettingsRepository.gameSetup]):
+ * its clock, the player's colour, Stockfish's strength. While Stockfish thinks, the player
+ * may queue moves ([premoves]) as the premove setting allows.
  */
 class GameViewModel(
     private val engines: EngineFactory,
@@ -45,6 +53,8 @@ class GameViewModel(
     /** Analyses the finished game for its report; null to leave it unanalysed. */
     private val reports: ReportAnalysis? = null,
     stageGame: StageGame? = null,
+    /** The game setup and the premove setting; null: the defaults (no clock, no premoves). */
+    private val settings: SettingsRepository? = null,
 ) : ViewModel() {
     /** The journey stage being played, null for a normal game. */
     var stageGame by mutableStateOf(stageGame)
@@ -94,6 +104,13 @@ class GameViewModel(
     var confirmingResign by mutableStateOf(false)
         private set
 
+    /** Moves queued while Stockfish thinks, played in turn the moment they are legal. */
+    var premoves by mutableStateOf<List<Move>>(emptyList())
+        private set
+
+    /** How many moves may be queued (see [PremoveMode]). */
+    val premoveMode: PremoveMode get() = settings?.premoveMode ?: PremoveMode.OFF
+
     private val listener = object : SessionListener {
         override fun onProgress(snapshot: SessionSnapshot) {
             if (stageGame == null) profiles.saveGame(snapshot)
@@ -139,8 +156,24 @@ class GameViewModel(
 
     fun play(move: Move) = session?.play(move)
 
+    /** Queues [move] for when the turn comes: with a single premove, it takes the place of the one queued. */
+    fun premove(move: Move) {
+        val limit = premoveMode.limit
+        premoves = when {
+            limit <= 0 -> emptyList()
+            limit == 1 -> listOf(move)
+            premoves.size < limit -> premoves + move
+            else -> premoves
+        }
+    }
+
+    fun cancelPremoves() {
+        premoves = emptyList()
+    }
+
     fun undo() {
         confirmingResign = false
+        premoves = emptyList()
         session?.undo()
     }
 
@@ -179,13 +212,16 @@ class GameViewModel(
         val saved = if (challenge == null) profiles.savedGame else null
         val match = challenge?.takeIf { it.isBoss }?.let { profiles.bossMatch(it.stageId) }
         matchGame = match?.nextGame ?: 1
+        val setup = settings?.gameSetup ?: GameSetup()
         val config = challenge?.let { GameConfig(playerSide = match?.nextSide ?: profiles.takeSide(), opponentElo = it.elo) }
             ?: saved?.config
             ?: GameConfig(
-                playerSide = profiles.nextSide(),
-                opponentElo = EngineLadder.playable(profiles.profile.rating.nextOpponent),
+                playerSide = setup.side.pick(profiles.nextSide()),
+                opponentElo = EngineLadder.playable(setup.level ?: profiles.profile.rating.nextOpponent),
+                timeControl = setup.clock,
             )
         outcome = null
+        premoves = emptyList()
         playerElo = profiles.profile.elo
         eloChange = null
         reportId = null
@@ -210,6 +246,20 @@ class GameViewModel(
         }
         heardMoves = moves.size
         state = next
+        playPremove(next)
+    }
+
+    /** The turn has come: the first queued move is played if it is legal, else the queue is dropped. */
+    private fun playPremove(next: SessionState) {
+        if (premoves.isEmpty()) return
+        if (next.phase == Phase.OVER) {
+            premoves = emptyList()
+            return
+        }
+        if (!next.isPlayerTurn) return
+        val step = Premoves.next(next.position, next.config.playerSide, premoves)
+        premoves = step?.second ?: emptyList()
+        step?.first?.let { session?.play(it) }
     }
 
     /** The finished game goes to the history, then the coach analyses it as a whole. */
@@ -218,9 +268,10 @@ class GameViewModel(
         val final = session?.state?.value ?: return
         // A game resigned before any move has nothing to report.
         if (final.moves.isEmpty()) return
+        val side = final.config.playerSide
         val record = GameRecord(
             finishedAt = profiles.now(),
-            playerSide = final.config.playerSide,
+            playerSide = side,
             opponentElo = final.config.opponentElo,
             result = summary.result,
             moves = final.moves.map { it.move },
@@ -228,6 +279,11 @@ class GameViewModel(
             accuracy = null,
             rated = summary.rated,
             analysed = false,
+            kind = if (stageGame != null) GameKind.JOURNEY else GameKind.STOCKFISH,
+            whiteElo = if (side == Side.WHITE) playerElo else final.config.opponentElo,
+            blackElo = if (side == Side.BLACK) playerElo else final.config.opponentElo,
+            timeControl = final.config.timeControl,
+            stageId = stageGame?.stageId,
         )
         val id = h.add(record).id
         reportId = id

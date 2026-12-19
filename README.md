@@ -41,8 +41,14 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   de départ (ou choisis-le toi-même).
 - **Parties contre Stockfish 19**, embarqué dans l'app (hors ligne).
   L'adversaire joue un peu au-dessus de ton Elo (+60), d'environ 350 jusqu'à
-  Stockfish à pleine puissance (environ 3350). Indice en deux temps (la pièce,
-  puis le coup), annuler, tourner, abandonner, et ◀ ▶ pour revoir les coups.
+  Stockfish à pleine puissance (environ 3350), ou à la force que tu choisis.
+  Toutes les cadences (bullet, blitz, rapide, classique) ou sans pendule, ta
+  couleur au choix. Indice en deux temps (la pièce, puis le coup), annuler,
+  tourner, abandonner, coups anticipés (un ou plusieurs), et ◀ ▶ pour revoir
+  les coups. À côté de chaque joueur, ses pièces d'avance et son avantage
+  (+1, +3, +9…).
+- **Échiquier libre** : seul ou avec un ami sur le même téléphone, avec ou sans
+  pendule, nulle d'un commun accord et abandon de chaque camp.
 - **Un Elo mesuré, pas inventé** : chaque niveau de l'adversaire a été mesuré
   sur plus de 2 000 parties contre les niveaux calibrés de Stockfish (UCI_Elo
   1320 à 2700, son échelle CCRL blitz), avec `tools/calibrate_elo.py`. Ton Elo
@@ -56,18 +62,29 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   victoire relève l'adversaire de +100, sans plafond, et l'Elo monte plus vite.
   Tu progresses lentement : l'adversaire reste au-dessus de toi (jamais moins de
   +30) pour te tirer vers le haut, mais les parties restent gagnables.
-- **Bilan de partie** : la courbe d'évaluation, ta précision, chaque coup jugé
-  (du coup brillant !! à la gaffe ??) avec le mot du coach et le meilleur coup.
-  Lecture automatique, coup par coup (◀ ▶, premier, dernier) et d'un moment fort
-  à l'autre. Chaque erreur devient une **révision** (répétition espacée : elle
-  revient de plus en plus tard tant que tu la réussis).
+- **Bilan de partie**, pour toutes les parties (Stockfish, Parcours, échiquier
+  libre, Lichess, parties importées) : la précision des deux camps, leur
+  **classement de la partie** (le niveau auquel chacun a joué cette partie, sur
+  l'échelle de ton Elo, d'après la précision, les erreurs, le jeu de
+  l'adversaire et le résultat), leurs **statistiques avancées** (ouverture,
+  tactique, stratégie, finale), la courbe d'évaluation, l'ouverture, chaque
+  coup jugé (du coup brillant !! à la gaffe ??) avec le mot du coach et le
+  meilleur coup. Lecture automatique, coup par coup et d'un moment fort à
+  l'autre. Un autre coup joué sur l'échiquier ouvre une **variante** que
+  Stockfish évalue. Chaque erreur devient une **révision** (répétition espacée :
+  elle revient de plus en plus tard tant que tu la réussis).
+- **Historique** de toutes tes parties, filtré par provenance ; l'analyse se
+  fait à l'ouverture du bilan (celle des parties récentes est gardée).
 - **Tactiques** : des puzzles Lichess (licence CC0) un cran au-dessus de ton
-  classement de puzzles, par thème. ◀ ▶ pour revoir les coups déjà joués.
+  classement de puzzles : classés, par thème, survie et contre la montre.
+  ◀ ▶ pour revoir les coups déjà joués.
 - **Import de tes parties** chess.com et Lichess : Stockfish les analyse sur le
   téléphone et tes erreurs partent en révision.
-- **Jeu en ligne sur Lichess** (connexion OAuth sur lichess.org) : parties
-  amicales ou classées contre des humains, coach éteint pendant la partie
-  (fair-play), puis « Trouver mes erreurs » à la fin.
+- **Jeu en ligne sur Lichess** (connexion OAuth sur lichess.org), dans les
+  règles de l'API Lichess : rapide et classique contre n'importe qui, blitz en
+  défi à un ami ou contre l'IA de Lichess ; le bullet et le blitz contre
+  n'importe qui s'ouvrent sur Lichess, puis reviennent dans tes parties. Coach
+  éteint pendant la partie (fair-play), bilan à la fin.
 - Sons, rappel quotidien, coordonnées de l'échiquier, **anglais ou français**
   (anglais par défaut) dans les Réglages.
 - Une partie est **classée** seulement si tu n'as pris aucune aide. Tout est
@@ -81,7 +98,7 @@ Chaque push sur `main` construit l'APK et le publie dans la release
 s'installent par-dessus (même clé de signature).
 
 Chaque nouvelle version garde aussi sa propre release, avec ses notes
-(par exemple [**v2.0.0**](../../releases/tag/v2.0.0), notes dans
+(par exemple [**v2.0.1**](../../releases/tag/v2.0.1), notes dans
 `release-notes/`).
 
 Chaque branche a aussi son APK dans l'onglet **Actions** (artefact
@@ -112,7 +129,7 @@ partie et résout des puzzles sur un émulateur Android 14 et joint les captures
 | --- | --- |
 | `core/` | Kotlin pur, sans Android : règles, coach, parcours. Testé en local. |
 | `app/` | L'app Android (Compose). |
-| `tools/` | Compilation de Stockfish, calibration de l'Elo (`calibrate_elo.py`), pièces SVG et script qui génère `PieceVectors.kt`. |
+| `tools/` | Compilation de Stockfish, calibration de l'Elo (`calibrate_elo.py`) et du classement de la partie (`calibrate_game_rating.py`), pièces SVG et script qui génère `PieceVectors.kt`. |
 
 Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src/main/java/app/notchess/ui/board/PieceVectors.kt`.
 
@@ -125,7 +142,10 @@ Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src
 4. **Leçons interactives**, séries, contrôles, boss et contenu des 20 mondes. ✅
 5. **Tactiques** Lichess, placement, plan du jour. ✅
 6. **Import** chess.com / Lichess et **jeu en ligne** via Lichess. ✅
-7. **Play Store** : fiche, captures et règles prêtes dans
+7. **Toutes les cadences**, coups anticipés, bilan des deux camps avec
+   classement de la partie, statistiques avancées et variantes, historique
+   des parties. ✅
+8. **Play Store** : fiche, captures et règles prêtes dans
    [docs/PLAY_STORE.md](docs/PLAY_STORE.md) ; la publication demande ton propre
    compte développeur Google.
 

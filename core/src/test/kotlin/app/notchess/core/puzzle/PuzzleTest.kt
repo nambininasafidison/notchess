@@ -113,6 +113,19 @@ class PuzzleTest {
     }
 
     @Test
+    fun everyThemeOfThePageHasItsNameAndDescription() {
+        val all = PuzzleThemes.families.flatMap { it.themes }
+        assertEquals(all.size, all.toSet().size, "a theme is in one family only")
+        for (theme in all) for (language in Language.entries) {
+            assertTrue(!PuzzleThemes.label(theme, language).isNullOrBlank(), "$theme has no name")
+            assertTrue(!PuzzleThemes.description(theme, language).isNullOrBlank(), "$theme has no description")
+        }
+        val library = PuzzleLibrary(listOf(backRank))
+        assertEquals(1, library.themeCounts["backRankMate"])
+        assertNull(library.themeCounts["fork"])
+    }
+
+    @Test
     fun everyThemeHasBothNames() {
         val all = PuzzleThemes.motifs + PuzzleThemes.phases
         for (theme in all.keys) {

@@ -7,6 +7,7 @@ import app.notchess.core.engine.EngineException
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.online.AnalysisSettings
 import app.notchess.core.online.GameAnalyzer
+import app.notchess.core.review.GameKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -14,11 +15,13 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
 /**
- * Analyses the games played in the app for their reports, once each and only once they
- * are over: the whole game in one pass with the engine ([GameAnalyzer]). The result
- * goes into the history, the mistakes to the reviews and the accuracy to the profile.
- * The analysis goes on when the game screen is left. Screens observe [progress] and
- * [failed] (Compose state).
+ * Analyses the games of the history for their reports: the whole game in one pass with the
+ * engine ([GameAnalyzer]), when its report is asked for (a game against Stockfish as soon as
+ * it is over), unless its analysis is still in the history's cache. The result goes into
+ * the history; the first analysis of a game also gives its mistakes to the reviews and its
+ * accuracy to the profile (never twice, never for the free board, where nobody is the player).
+ * The analysis goes on when the screen is left. Screens observe [progress] and [failed]
+ * (Compose state).
  */
 class ReportAnalysis(
     private val engines: EngineFactory,
@@ -51,9 +54,11 @@ class ReportAnalysis(
                 // The game counts once: its reviews and its accuracy go with the first analysis.
                 val current = history.get(id)
                 if (current != null && !current.analysed) {
-                    history.update(current.withAnalysis(analysis))
-                    analysis.reviews.forEach(profiles::addReview)
-                    analysis.accuracy?.let(profiles::recordAccuracy)
+                    history.update(current.withAnalysis(analysis, now = profiles.now()).copy(counted = true))
+                    if (!current.counted && current.kind != GameKind.FREE_BOARD) {
+                        analysis.reviews.forEach(profiles::addReview)
+                        analysis.accuracy?.let(profiles::recordAccuracy)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

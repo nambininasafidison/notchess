@@ -1,14 +1,21 @@
 package app.notchess.ui.puzzles
 
+import app.notchess.ui.board.PieceVectors
+import app.notchess.core.Language
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,13 +33,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -40,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Position
@@ -75,14 +81,6 @@ import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
-/** Themes offered for targeted training, in this order. */
-private val trainingThemes = listOf(
-    "fork", "pin", "skewer", "discoveredAttack", "doubleCheck", "hangingPiece", "trappedPiece",
-    "capturingDefender", "deflection", "attraction", "sacrifice", "intermezzo", "quietMove",
-    "mateIn1", "mateIn2", "mateIn3", "backRankMate", "smotheredMate", "promotion", "zugzwang",
-    "endgame", "rookEndgame", "pawnEndgame",
-)
-
 /**
  * Tactics tab: the puzzle rating and the ways to train, as on chess sites: rated puzzles
  * (with the next one waiting), by theme, survival and against the clock. [onStart] opens
@@ -102,10 +100,23 @@ fun TacticsHome(
             .background(Arcade.Background)
             .statusBarsPadding(),
     ) {
+        // "By theme" opens its own page in the tab; Back comes back here.
         var themesOpen by rememberSaveable { mutableStateOf(false) }
+        PlatformBackHandler(enabled = themesOpen) { themesOpen = false }
         val start = { run: PuzzleRun? ->
             viewModel.start(run)
             onStart()
+        }
+        if (themesOpen) {
+            ThemesPage(
+                puzzles = puzzles,
+                onBack = { themesOpen = false },
+                onTheme = { theme ->
+                    viewModel.startTheme(theme)
+                    onStart()
+                },
+            )
+            return@Box
         }
         val available = viewModel.stage != PuzzleStage.UNAVAILABLE
         Column(
@@ -149,25 +160,195 @@ fun TacticsHome(
                 )
             }
         }
-        if (themesOpen) {
-            ThemePicker(
-                viewModel.theme,
-                onSelect = {
-                    themesOpen = false
-                    viewModel.start(null)
-                    viewModel.selectTheme(it)
-                    onStart()
-                },
-                onDismiss = { themesOpen = false },
-            )
+    }
+}
+
+/**
+ * The themes to train one at a time, as a page of the tab (not a window over it), as on
+ * Lichess: a search, then the families, each folding open, with every theme's icon, what
+ * it is about and how many puzzles the pack has. Rated puzzles and the runs take every theme.
+ */
+@Composable
+private fun ThemesPage(puzzles: PuzzleRepository, onBack: () -> Unit, onTheme: (String) -> Unit) {
+    val language = LocalLanguage.current
+    val counts by produceState<Map<String, Int>?>(null) { value = puzzles.themeCounts() }
+    var query by rememberSaveable { mutableStateOf("") }
+    // Folded families, by index; the first is open.
+    var open by rememberSaveable { mutableStateOf(setOf(0)) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .testTag("themes"),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+            Text(tr("Puzzle themes", "Thèmes de puzzles"), style = ArcadeType.Title, color = Arcade.Text, modifier = Modifier.weight(1f))
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SearchField(query, onChange = { query = it }, placeholder = tr("Search", "Rechercher"))
+            val known = counts
+            val needle = fold(query.trim())
+            PuzzleThemes.families.forEachIndexed { index, family ->
+                val themes = family.themes.filter { theme ->
+                    (known == null || (known[theme] ?: 0) > 0) &&
+                        (needle.isEmpty() || fold(PuzzleThemes.label(theme, language).orEmpty()).contains(needle) ||
+                            fold(PuzzleThemes.description(theme, language).orEmpty()).contains(needle))
+                }
+                if (themes.isEmpty()) return@forEachIndexed
+                val expanded = needle.isNotEmpty() || index in open
+                FamilyHeader(family.name.get(language), expanded) {
+                    open = if (index in open) open - index else open + index
+                }
+                if (expanded) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Arcade.Surface)
+                            .padding(vertical = 6.dp),
+                    ) {
+                        for (theme in themes) ThemeRow(theme, known?.get(theme), onClick = { onTheme(theme) })
+                    }
+                }
+            }
         }
     }
 }
 
-/** Rated puzzles, the next one waiting on a small board; the theme trained under the title. */
+/** A family of themes, folded or open. */
+@Composable
+private fun FamilyHeader(name: String, expanded: Boolean, onToggle: () -> Unit) {
+    val state = if (expanded) tr("open", "ouvert") else tr("folded", "replié")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = state }
+            .padding(horizontal = 4.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, style = ArcadeType.TitleSmall, color = Arcade.Text, modifier = Modifier.weight(1f))
+        Icon(
+            AppIcons.ChevronRight,
+            contentDescription = null,
+            tint = if (expanded) Arcade.CobaltLight else Arcade.Muted,
+            modifier = Modifier.size(20.dp).rotate(if (expanded) -90f else 90f),
+        )
+    }
+}
+
+/** One theme: its icon, its name, what it is about, how many puzzles. */
+@Composable
+private fun ThemeRow(theme: String, count: Int?, onClick: () -> Unit) {
+    val language = LocalLanguage.current
+    val label = PuzzleThemes.label(theme, language) ?: return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+            when (val icon = themeIcon(theme)) {
+                is ThemeIcon.Piece -> Image(icon.vector, contentDescription = null, modifier = Modifier.size(28.dp))
+                is ThemeIcon.Line -> Icon(icon.vector, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(24.dp))
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = ArcadeType.Strong, color = Arcade.Text)
+            PuzzleThemes.description(theme, language)?.let { Text(it, style = ArcadeType.Caption, color = Arcade.Muted) }
+        }
+        if (count != null) Text(formatNumber(count), style = ArcadeType.Label, color = Arcade.TextSoft, maxLines = 1)
+    }
+}
+
+private sealed interface ThemeIcon {
+    class Piece(val vector: ImageVector) : ThemeIcon
+    class Line(val vector: ImageVector) : ThemeIcon
+}
+
+private fun themeIcon(theme: String): ThemeIcon = when (theme) {
+    "opening" -> ThemeIcon.Line(AppIcons.Book)
+    "middlegame" -> ThemeIcon.Line(AppIcons.Board)
+    "endgame" -> ThemeIcon.Line(AppIcons.Flag)
+    "rookEndgame" -> ThemeIcon.Piece(PieceVectors.WhiteRook)
+    "bishopEndgame" -> ThemeIcon.Piece(PieceVectors.WhiteBishop)
+    "pawnEndgame", "promotion", "underPromotion", "enPassant", "advancedPawn" -> ThemeIcon.Piece(PieceVectors.WhitePawn)
+    "knightEndgame", "fork", "smotheredMate" -> ThemeIcon.Piece(PieceVectors.WhiteKnight)
+    "queenEndgame", "queenRookEndgame" -> ThemeIcon.Piece(PieceVectors.WhiteQueen)
+    "castling", "exposedKing" -> ThemeIcon.Piece(PieceVectors.WhiteKing)
+    in PuzzleThemes.families.first { it.name.get(Language.ENGLISH) == "Checkmates" }.themes -> ThemeIcon.Line(AppIcons.Crown)
+    "sacrifice", "attraction", "deflection" -> ThemeIcon.Line(AppIcons.Target)
+    "quietMove", "defensiveMove", "zugzwang", "intermezzo", "clearance", "interference", "xRayAttack" -> ThemeIcon.Line(AppIcons.Bulb)
+    else -> ThemeIcon.Line(AppIcons.Target)
+}
+
+/** Lower case, without accents: "Échec" matches "echec". */
+private fun fold(text: String): String =
+    java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+
+/** The search field of the themes page. */
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String) {
+    BasicTextField(
+        value = value,
+        onValueChange = { onChange(it.take(40)) },
+        singleLine = true,
+        textStyle = ArcadeType.Body.copy(color = Arcade.Text),
+        cursorBrush = SolidColor(Arcade.Coral),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+            .testTag("theme-search"),
+        decorationBox = { inner ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(CircleShape)
+                    .background(Arcade.Surface2)
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(AppIcons.Search, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(placeholder, style = ArcadeType.Body, color = Arcade.Faint, maxLines = 1)
+                    inner()
+                }
+                if (value.isNotEmpty()) {
+                    Icon(
+                        AppIcons.Close,
+                        contentDescription = tr("Clear", "Effacer"),
+                        tint = Arcade.Muted,
+                        modifier = Modifier.size(20.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") },
+                    )
+                }
+            }
+        },
+    )
+}
+
+/** Rated puzzles, every theme, the next one waiting on a small board. */
 @Composable
 private fun RatedCard(viewModel: PuzzleViewModel, onStart: () -> Unit) {
-    val puzzle = viewModel.puzzle?.takeIf { viewModel.run == null }
+    val puzzle = viewModel.puzzle?.takeIf { viewModel.run == null && viewModel.theme == null }
     Row(
         Modifier
             .fillMaxWidth()
@@ -191,7 +372,7 @@ private fun RatedCard(viewModel: PuzzleViewModel, onStart: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr("Puzzles", "Puzzles"), style = ArcadeType.TitleSmall, color = Arcade.Text)
             Text(
-                viewModel.theme?.let { themeName(it) } ?: tr("Rated, a notch above your level", "Classés, un cran au-dessus de ton niveau"),
+                tr("Rated, a notch above your level", "Classés, un cran au-dessus de ton niveau"),
                 style = ArcadeType.Caption,
                 color = Arcade.Muted,
                 maxLines = 2,
@@ -282,7 +463,6 @@ fun PuzzleScreen(
             .fillMaxSize()
             .background(Arcade.Background),
     ) {
-        var themesOpen by rememberSaveable { mutableStateOf(false) }
         val run = viewModel.run
         Column(
             Modifier
@@ -294,7 +474,7 @@ fun PuzzleScreen(
                         if (run != null) " ${run.name}=${viewModel.runScore}" else ""
                 },
         ) {
-            SolvingHeader(viewModel, puzzles, back, onThemes = { themesOpen = true })
+            SolvingHeader(viewModel, puzzles, back)
             when {
                 viewModel.stage == PuzzleStage.UNAVAILABLE -> Unavailable()
                 // First load (the pack is read once); between puzzles the board stays.
@@ -307,16 +487,6 @@ fun PuzzleScreen(
                 run != null -> RunBoard(viewModel, puzzles, run)
                 else -> RatedBoard(viewModel)
             }
-        }
-        if (themesOpen) {
-            ThemePicker(
-                viewModel.theme,
-                onSelect = {
-                    viewModel.selectTheme(it)
-                    themesOpen = false
-                },
-                onDismiss = { themesOpen = false },
-            )
         }
     }
 }
@@ -465,9 +635,9 @@ private fun RatingChip(viewModel: PuzzleViewModel, puzzles: PuzzleRepository) {
     )
 }
 
-/** Back to the tab, then the theme trained (a tap changes it) and the rating, or the run's score and clock. */
+/** Back to the tab, then the theme trained (if any) and the rating, or the run's score and clock. */
 @Composable
-private fun SolvingHeader(viewModel: PuzzleViewModel, puzzles: PuzzleRepository, onBack: () -> Unit, onThemes: () -> Unit) {
+private fun SolvingHeader(viewModel: PuzzleViewModel, puzzles: PuzzleRepository, onBack: () -> Unit) {
     val run = viewModel.run
     Row(
         Modifier
@@ -492,20 +662,16 @@ private fun SolvingHeader(viewModel: PuzzleViewModel, puzzles: PuzzleRepository,
             Chip(formatNumber(viewModel.runScore), color = Arcade.Surface2, contentColor = Arcade.Text, dot = Arcade.Green)
             return@Row
         }
-        val current = themeName(viewModel.theme)
-        val description = tr("Theme: $current", "Thème : $current")
-        Column(
-            Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(onClickLabel = tr("Choose a theme", "Choisir un thème"), onClick = onThemes)
-                .semantics(mergeDescendants = true) { contentDescription = description },
-        ) {
-            Text(tr("Puzzles", "Puzzles"), style = ArcadeType.Strong, color = Arcade.Text)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(current, style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1)
-                Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(14.dp).rotate(90f))
-            }
+        val theme = viewModel.theme
+        Column(Modifier.weight(1f)) {
+            Text(if (theme != null) tr("By theme", "Par thème") else tr("Puzzles", "Puzzles"), style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1)
+            Text(
+                theme?.let { PuzzleThemes.label(it, LocalLanguage.current) } ?: tr("Rated", "Classés"),
+                style = ArcadeType.Caption,
+                color = Arcade.CobaltLight,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         RatingChip(viewModel, puzzles)
     }
@@ -519,69 +685,6 @@ private fun ClockChip(timeLeftMs: Long) {
         "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}",
         color = if (seconds <= 30) Arcade.Red.copy(alpha = 0.2f) else Arcade.Surface2,
         contentColor = if (seconds <= 30) Arcade.RedLight else Arcade.Text,
-    )
-}
-
-@Composable
-private fun themeName(theme: String?): String =
-    theme?.let { PuzzleThemes.label(it, LocalLanguage.current) } ?: tr("All themes", "Tous les thèmes")
-
-/**
- * Every theme, over the screen: the chips wrap onto as many lines as needed (nothing scrolls
- * sideways) and the board below does not move. A tap outside or Back closes it.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ThemePicker(selected: String?, onSelect: (String?) -> Unit, onDismiss: () -> Unit) {
-    PlatformBackHandler(enabled = true, onBack = onDismiss)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-    ) {
-        Column(
-            Modifier
-                .padding(16.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Arcade.Surface)
-                // Taps inside the panel stay inside.
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Choose a theme", "Choisis un thème"), style = ArcadeType.TitleSmall, color = Arcade.Text, modifier = Modifier.weight(1f))
-                RoundIconButton(AppIcons.Close, tr("Close", "Fermer"), onDismiss)
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ThemeChip(tr("All", "Tous"), selected == null) { onSelect(null) }
-                for (theme in trainingThemes) {
-                    val label = PuzzleThemes.label(theme, LocalLanguage.current) ?: continue
-                    ThemeChip(label, selected == theme) { onSelect(theme) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeChip(label: String, active: Boolean, onClick: () -> Unit) {
-    Text(
-        label,
-        style = ArcadeType.Label,
-        color = if (active) Arcade.OnCoral else Arcade.TextSoft,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (active) Arcade.Coral else Arcade.Surface2)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }
 

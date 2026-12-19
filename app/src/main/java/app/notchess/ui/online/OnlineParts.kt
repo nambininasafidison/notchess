@@ -162,10 +162,10 @@ fun IconBadge(icon: ImageVector, tint: Color = Arcade.CobaltLight, background: C
 
 /** A short line of text with an icon, in a row (status lines, errors). */
 @Composable
-fun NoticeLine(text: String, color: Color, modifier: Modifier = Modifier) {
+fun NoticeLine(text: String, color: Color, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
-        Text(text, style = ArcadeType.BodySmall, color = color)
+        Text(text, style = ArcadeType.BodySmall, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     }
 }
 

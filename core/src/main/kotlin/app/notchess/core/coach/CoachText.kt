@@ -4,6 +4,7 @@ import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.PieceType
 import app.notchess.core.Position
+import app.notchess.core.Side
 import app.notchess.core.Squares
 
 /** Tone of a text fragment: the best move in green, the opponent's threat in orange. */
@@ -17,10 +18,12 @@ data class TextPart(val text: String, val emphasis: Emphasis = Emphasis.PLAIN)
  */
 object CoachText {
     /**
-     * @param before position before the player's move.
-     * @param after position after that move (the opponent is to move).
+     * @param before position before the move.
+     * @param after position after that move.
+     * @param about null when the move is the player's, who is spoken to ("you"); else the
+     *   side that played it, named in the third person (the opponent's moves, the free board).
      */
-    fun explain(before: Position, after: Position, judgement: MoveJudgement, language: Language): List<TextPart> {
+    fun explain(before: Position, after: Position, judgement: MoveJudgement, language: Language, about: Side? = null): List<TextPart> {
         fun plain(english: String, french: String) = TextPart(language.pick(english, french))
         if (after.isCheckmate) return listOf(plain("Checkmate!", "Échec et mat !"))
         val best = judgement.bestMove?.takeIf { before.isLegal(it) }
@@ -28,12 +31,24 @@ object CoachText {
         return when (judgement.quality) {
             MoveQuality.BRILLIANT -> listOf(
                 TextPart(language.pick("Brilliant sacrifice! ", "Sacrifice brillant ! "), Emphasis.GOOD),
-                plain(
-                    "You give up material, and Stockfish confirms it's the right call.",
-                    "Tu donnes du matériel, et Stockfish confirme que c'est le bon choix.",
-                ),
+                if (about == null) {
+                    plain(
+                        "You give up material, and Stockfish confirms it's the right call.",
+                        "Tu donnes du matériel, et Stockfish confirme que c'est le bon choix.",
+                    )
+                } else {
+                    plain(
+                        "${sideName(about, Language.ENGLISH, capital = true)} gives up material, and Stockfish confirms it's the right call.",
+                        "${sideName(about, Language.FRENCH, capital = true)} donnent du matériel, et Stockfish confirme que c'est le bon choix.",
+                    )
+                },
+            )
+            MoveQuality.GREAT -> listOf(
+                TextPart(language.pick("Great move! ", "Coup remarquable ! "), Emphasis.GOOD),
+                plain("Every other move was clearly weaker.", "Tous les autres coups étaient nettement moins bons."),
             )
             MoveQuality.BEST -> listOf(plain("That's Stockfish's move.", "C'est le coup de Stockfish."))
+            MoveQuality.BOOK -> listOf(plain("A known opening move.", "Un coup connu de la théorie des ouvertures."))
             MoveQuality.EXCELLENT -> if (best != null && best != played && judgement.winPercentLoss < 0.5) {
                 listOf(
                     plain("As strong as ", "Aussi fort que "),
@@ -58,22 +73,44 @@ object CoachText {
             } else {
                 listOf(plain("Good.", "Bien."))
             }
-            else -> buildList {
-                if (best != null) addAll(aboutBest(before, best, language))
+            MoveQuality.INACCURACY, MoveQuality.MISTAKE, MoveQuality.MISS, MoveQuality.BLUNDER -> buildList {
+                if (judgement.quality == MoveQuality.MISS) add(plain("Missed chance. ", "Occasion manquée. "))
+                if (best != null) addAll(aboutBest(before, best, language, about))
                 val refutation = judgement.refutation?.takeIf { after.isLegal(it) }
                 if (refutation != null) {
-                    addAll(aboutThreat(after, refutation, judgement.scoreAfter.negate(), leadingSpace = best != null, language))
+                    addAll(aboutThreat(after, refutation, judgement.scoreAfter.negate(), leadingSpace = best != null, language, about))
                 }
-                if (isEmpty()) add(plain("This move hurts your position.", "Ce coup abîme ta position."))
+                if (best == null && refutation == null) {
+                    add(
+                        if (about == null) {
+                            plain("This move hurts your position.", "Ce coup abîme ta position.")
+                        } else {
+                            plain(
+                                "This move hurts ${sideName(about, Language.ENGLISH)}'s position.",
+                                "Ce coup abîme la position ${ofSide(about)}.",
+                            )
+                        },
+                    )
+                }
             }
         }
     }
 
-    private fun aboutBest(before: Position, best: Move, language: Language): List<TextPart> {
+    /** "White", "les Blancs"; with [capital], "Les Blancs" to start a sentence. */
+    fun sideName(side: Side, language: Language, capital: Boolean = false): String {
+        val name = if (side == Side.WHITE) language.pick("White", "les Blancs") else language.pick("Black", "les Noirs")
+        return if (capital) name.replaceFirstChar { it.uppercase() } else name
+    }
+
+    /** "des Blancs", "des Noirs". */
+    private fun ofSide(side: Side) = if (side == Side.WHITE) "des Blancs" else "des Noirs"
+
+    private fun aboutBest(before: Position, best: Move, language: Language, about: Side?): List<TextPart> {
         val next = before.play(best)
         val san = good(before, best, language)
         val end = TextPart(".")
-        if (next.isCheckmate) return listOf(TextPart(language.pick("You had mate: ", "Il y avait mat : ")), san, end)
+        val subject = about?.let { sideName(it, Language.ENGLISH) } ?: "You"
+        if (next.isCheckmate) return listOf(TextPart(language.pick("$subject had mate: ", "Il y avait mat : ")), san, end)
         val captured = before.capturedPiece(best)
         if (captured != null) {
             val enPassant = before.pieceAt(best.to) == null
@@ -83,14 +120,14 @@ object CoachText {
                 "${target.replaceFirstChar { it.uppercase() }} était à prendre : "
             } else {
                 val name = englishName(captured.type)
-                if (enPassant) "You could take the $name: " else "You could take the $name on $square: "
+                if (enPassant) "$subject could take the $name: " else "$subject could take the $name on $square: "
             }
             return listOf(TextPart(lead), san, end)
         }
         return listOf(TextPart(language.pick("The best move was ", "Le meilleur coup était ")), san, end)
     }
 
-    private fun aboutThreat(after: Position, reply: Move, opponentScore: Score, leadingSpace: Boolean, language: Language): List<TextPart> {
+    private fun aboutThreat(after: Position, reply: Move, opponentScore: Score, leadingSpace: Boolean, language: Language, about: Side?): List<TextPart> {
         val lead = if (leadingSpace) " " else ""
         val now = TextPart(lead + language.pick("Now ", "Maintenant "))
         val san = TextPart(after.toSan(reply, language.notation), Emphasis.THREAT)
@@ -104,7 +141,11 @@ object CoachText {
         }
         val captured = after.capturedPiece(reply)
         if (captured != null) {
-            val taken = language.pick(" takes your ${englishName(captured.type)}.", " prend ${possessiveFrench(captured.type)}.")
+            val taken = if (about == null) {
+                language.pick(" takes your ${englishName(captured.type)}.", " prend ${possessiveFrench(captured.type)}.")
+            } else {
+                language.pick(" takes the ${englishName(captured.type)}.", " prend ${definiteFrench(captured.type)}.")
+            }
             return listOf(now, san, TextPart(taken))
         }
         return listOf(TextPart(lead + language.pick("Watch out for ", "Attention à ")), san, TextPart("."))

@@ -88,7 +88,7 @@ class PuzzleViewModel(
     var solutionShown by mutableStateOf(false)
         private set
 
-    /** Theme to train, null for every theme. */
+    /** The theme trained ("by theme"), null for rated puzzles and runs, which take every theme. */
     var theme by mutableStateOf<String?>(null)
         private set
 
@@ -132,16 +132,17 @@ class PuzzleViewModel(
         next()
     }
 
-    /** Starts [newRun] from its first, easy puzzle; null goes back to rated puzzles. */
+    /** Starts [newRun] from its first, easy puzzle; null goes back to rated puzzles (every theme). */
     fun start(newRun: PuzzleRun?) {
         clock?.cancel()
         clock = null
-        val wasRun = run != null
+        val wasOther = run != null || theme != null
         run = newRun
+        theme = null
         missedMove = null
         newBest = false
         if (newRun == null) {
-            if (wasRun || puzzle == null) next()
+            if (wasOther || puzzle == null) next()
             return
         }
         runScore = 0
@@ -152,13 +153,15 @@ class PuzzleViewModel(
         next()
     }
 
-    /** Leaves the run being played, if any, for rated puzzles. */
+    /** Leaves the run or the theme being trained, if any, for rated puzzles. */
     fun leaveRun() {
-        if (run != null) start(null)
+        if (run != null || theme != null) start(null)
     }
 
-    fun selectTheme(newTheme: String?) {
-        if (newTheme == theme) return
+    /** Trains [newTheme] alone: rated puzzles of that theme, one after the other. */
+    fun startTheme(newTheme: String) {
+        if (run != null) start(null)
+        if (newTheme == theme && puzzle != null) return
         theme = newTheme
         next()
     }

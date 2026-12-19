@@ -31,6 +31,13 @@ class PuzzleLibrary(puzzles: List<Puzzle>) {
 
     fun themes(): Set<String> = puzzles.flatMapTo(HashSet()) { it.themes }
 
+    /** How many puzzles of the pack have each theme. */
+    val themeCounts: Map<String, Int> by lazy {
+        val counts = HashMap<String, Int>()
+        for (puzzle in puzzles) for (theme in puzzle.themes) counts[theme] = (counts[theme] ?: 0) + 1
+        counts
+    }
+
     companion object {
         /** Reads a pack: one puzzle per line, see [Puzzle.parse]. */
         fun parse(lines: Sequence<String>): PuzzleLibrary = PuzzleLibrary(lines.mapNotNull(Puzzle::parse).toList())

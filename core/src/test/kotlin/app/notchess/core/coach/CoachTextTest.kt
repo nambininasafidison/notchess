@@ -4,6 +4,7 @@ import app.notchess.core.frenchSpacing
 import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Position
+import app.notchess.core.Side
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -105,5 +106,45 @@ class CoachTextTest {
         assertEquals(listOf("exd5"), english.filter { it.emphasis == Emphasis.THREAT }.map { it.text })
         val french = CoachText.explain(before, before.play(j.played), j, Language.FRENCH)
         assertEquals(listOf("Re2"), french.filter { it.emphasis == Emphasis.GOOD }.map { it.text })
+    }
+
+    /** The coach's sentence on a move of [side], described by colour. */
+    private fun sayAbout(fen: String, j: MoveJudgement, language: Language, side: Side): String {
+        val before = Position.fromFen(fen)
+        return CoachText.explain(before, before.play(j.played), j, language, about = side).joinToString("") { it.text }
+    }
+
+    @Test
+    fun otherMovesAreDescribedByColour() {
+        val hanging = "4k3/8/4p3/3p4/8/8/8/3QK3 w - - 0 1"
+        val blunder = judgement("d1d5", MoveQuality.BLUNDER, best = "e1e2", refutation = "e6d5")
+        assertEquals("The best move was Ke2. Now exd5 takes the queen.", sayAbout(hanging, blunder, Language.ENGLISH, Side.WHITE))
+        assertEquals("Le meilleur coup était Re2. Maintenant exd5 prend la dame.", sayAbout(hanging, blunder, Language.FRENCH, Side.WHITE))
+
+        val capture = "4k3/8/8/3q4/8/2N5/8/4K3 w - - 0 1"
+        val missed = judgement("e1e2", MoveQuality.MISS, best = "c3d5")
+        assertEquals("Missed chance. White could take the queen on d5: Nxd5.", sayAbout(capture, missed, Language.ENGLISH, Side.WHITE))
+        assertEquals("Occasion manquée. La dame d5 était à prendre : Cxd5.", sayAbout(capture, missed, Language.FRENCH, Side.WHITE))
+
+        val vague = judgement("f2f3", MoveQuality.MISTAKE, best = null)
+        assertEquals("This move hurts White's position.", sayAbout(Position.START_FEN, vague, Language.ENGLISH, Side.WHITE))
+        assertEquals("Ce coup abîme la position des Blancs.", sayAbout(Position.START_FEN, vague, Language.FRENCH, Side.WHITE))
+
+        val black = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        val brilliant = judgement("e7e5", MoveQuality.BRILLIANT, best = "e7e5")
+        assertTrue(sayAbout(black, brilliant, Language.ENGLISH, Side.BLACK).endsWith("Black gives up material, and Stockfish confirms it's the right call."))
+        assertTrue(sayAbout(black, brilliant, Language.FRENCH, Side.BLACK).endsWith("Les Noirs donnent du matériel, et Stockfish confirme que c'est le bon choix."))
+    }
+
+    @Test
+    fun newVerdicts() {
+        val start = Position.START_FEN
+        val great = judgement("e2e4", MoveQuality.GREAT, best = "e2e4", winAfter = 50.0)
+        assertEquals(
+            "Great move! Every other move was clearly weaker." to frenchSpacing("Coup remarquable ! Tous les autres coups étaient nettement moins bons."),
+            both(start, great),
+        )
+        val book = judgement("e2e4", MoveQuality.BOOK, best = null, winAfter = 50.0)
+        assertEquals("A known opening move." to "Un coup connu de la théorie des ouvertures.", both(start, book))
     }
 }

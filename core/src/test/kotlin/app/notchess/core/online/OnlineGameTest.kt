@@ -1,6 +1,9 @@
 package app.notchess.core.online
 
+import app.notchess.core.EndReason
+import app.notchess.core.GameResult
 import app.notchess.core.Move
+import app.notchess.core.Outcome
 import app.notchess.core.Position
 import app.notchess.core.Side
 import kotlin.test.Test
@@ -87,5 +90,21 @@ class OnlineGameTest {
         assertEquals(listOf("e2e4", "e8d7"), analysable.moves.map { it.uci })
         assertEquals(Side.WHITE, analysable.playerSide)
         assertEquals("Bob", analysable.opponent)
+    }
+
+    @Test
+    fun knowsHowItEnded() {
+        val started = OnlineGame(full("e2e4"), me = Side.WHITE, stateAtMs = 0)
+        assertNull(started.result)
+        val resigned = started.update(state("e2e4", status = GameStatus.RESIGN, winner = Side.WHITE), 0)
+        assertEquals(GameResult(Outcome.WHITE_WINS, EndReason.RESIGNATION), resigned.result)
+        val flagged = started.update(state("e2e4", status = GameStatus.OUT_OF_TIME, winner = Side.BLACK), 0)
+        assertEquals(GameResult(Outcome.BLACK_WINS, EndReason.TIMEOUT), flagged.result)
+        val played = resigned.toAnalysable()
+        assertEquals(resigned.result, played.result)
+        assertEquals("Me", played.white)
+        assertEquals("Bob", played.black)
+        assertEquals(1620, played.blackElo)
+        assertEquals(TimeControl(10, 0), played.timeControl)
     }
 }

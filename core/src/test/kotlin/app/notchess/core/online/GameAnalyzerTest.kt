@@ -65,8 +65,10 @@ class GameAnalyzerTest {
         // Once the queen is gone, White is lost, whichever side is to move.
         assertTrue(analysis.moves[4].evalAfter!!.winPercent() < 10.0)
         assertTrue(analysis.moves[5].evalAfter!!.winPercent() < 10.0)
-        // Only the player's moves are judged.
-        assertEquals(listOf(0, 2, 4), analysis.moves.filter { it.judgement != null }.map { it.ply })
+        // Both sides' moves are judged, as chess sites do; each side gets its accuracy.
+        assertEquals((0..5).toList(), analysis.moves.filter { it.judgement != null }.map { it.ply })
+        assertEquals(3, analysis.judgementsOf(Side.BLACK).size)
+        assertTrue(analysis.accuracyOf(Side.BLACK)!! > analysis.accuracyOf(Side.WHITE)!!, "Black won the queen")
         val blunder = analysis.moves[4]
         assertEquals(MoveQuality.BLUNDER, blunder.judgement!!.quality)
         assertTrue(blunder.best != null && blunder.best != blunder.move)
@@ -98,8 +100,8 @@ class GameAnalyzerTest {
         GameAnalyzer(EngineFactory { recording }, AnalysisSettings.REPORT)
             .analyse(listOf(game("app:1", hangingQueen, Side.WHITE)), onProgress = { progress += it.fraction })
         val first = requests.filter { it.limits.depth == AnalysisSettings.REPORT.depth }
-        // Before each of White's moves: two lines; after them (and after Black's last move): one.
-        assertEquals(listOf("2", "1", "2", "1", "2", "1", "1"), first.map { it.options["MultiPV"] })
+        // Before each move, of either side: two lines; after the last move: one.
+        assertEquals(listOf("2", "2", "2", "2", "2", "2", "1"), first.map { it.options["MultiPV"] })
         val deep = requests.filter { it.limits.depth == AnalysisSettings.REPORT.verifyDepth }
         assertEquals(listOf(4, 5), deep.map { it.moves.size }, "the blunder is checked again, before and after")
         assertTrue(progress.zipWithNext().all { (a, b) -> b >= a }, "$progress")
@@ -112,6 +114,8 @@ class GameAnalyzerTest {
             .analyse(listOf(game("lichess:2", hangingQueen, Side.BLACK)))
         assertEquals(3, results.single().judgements.size)
         assertTrue(results.single().reviews.isEmpty())
+        // White's blunder is judged all the same, for the report of both sides.
+        assertEquals(MoveQuality.BLUNDER, results.single().moves[4].judgement?.quality)
     }
 
     @Test

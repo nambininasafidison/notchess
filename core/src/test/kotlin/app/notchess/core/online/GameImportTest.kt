@@ -1,5 +1,8 @@
 package app.notchess.core.online
 
+import app.notchess.core.EndReason
+import app.notchess.core.GameResult
+import app.notchess.core.Outcome
 import app.notchess.core.Side
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -107,5 +110,51 @@ class GameImportTest {
         assertFalse(GameImport.isValidUsername("no spaces"))
         assertFalse(GameImport.isValidUsername("../etc"))
         assertFalse(GameImport.isValidUsername(""))
+    }
+
+    @Test
+    fun readsTheResultAndTheClock() {
+        fun pgn(result: String, moves: String, extra: String = "") =
+            app.notchess.core.pgn.Pgn.parseAll("[White \"A\"]\n[Black \"B\"]\n[Result \"$result\"]\n$extra\n$moves $result\n").single()
+        val mate = GameImport.resultOf(pgn("0-1", "1. f3 e5 2. g4 Qh4#"))
+        assertEquals(GameResult(Outcome.BLACK_WINS, EndReason.CHECKMATE), mate)
+        val flagged = GameImport.resultOf(pgn("1-0", "1. e4 e5", "[Termination \"Time forfeit\"]"))
+        assertEquals(GameResult(Outcome.WHITE_WINS, EndReason.TIMEOUT), flagged)
+        assertEquals(GameResult(Outcome.WHITE_WINS, EndReason.RESIGNATION), GameImport.resultOf(pgn("1-0", "1. e4 e5")))
+        assertEquals(GameResult(Outcome.DRAW, EndReason.AGREEMENT), GameImport.resultOf(pgn("1/2-1/2", "1. e4 e5")))
+        assertEquals(null, GameImport.resultOf(pgn("*", "1. e4 e5")))
+
+        assertEquals(TimeControl(3, 2), GameImport.timeControlOf("180+2"))
+        assertEquals(TimeControl(10, 0), GameImport.timeControlOf("600"))
+        assertEquals(null, GameImport.timeControlOf("30+0"))
+        assertEquals(null, GameImport.timeControlOf("-"))
+        assertEquals(null, GameImport.timeControlOf(null))
+    }
+
+    @Test
+    fun keepsThePlayersOfALichessGame() {
+        val pgn = """
+            [Event "Rated blitz game"]
+            [Site "https://lichess.org/AbCd1234"]
+            [White "Rival_Fan"]
+            [Black "Bob"]
+            [Result "0-1"]
+            [WhiteElo "1500"]
+            [BlackElo "1620"]
+            [TimeControl "180+2"]
+            [UTCDate "2026.12.01"]
+            [UTCTime "10:00:00"]
+
+            1. f3 e5 2. g4 Qh4# 0-1
+        """.trimIndent()
+        val game = LichessGames.toAnalysable(pgn, "rival_fan").single()
+        assertEquals("lichess:AbCd1234", game.key)
+        assertEquals(Side.WHITE, game.playerSide)
+        assertEquals("Rival_Fan", game.white)
+        assertEquals("Bob", game.black)
+        assertEquals(1500, game.whiteElo)
+        assertEquals(1620, game.blackElo)
+        assertEquals(TimeControl(3, 2), game.timeControl)
+        assertEquals(GameResult(Outcome.BLACK_WINS, EndReason.CHECKMATE), game.result)
     }
 }
