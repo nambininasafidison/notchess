@@ -11,6 +11,7 @@ import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.audio.Sound
 import app.notchess.core.online.BoardEvent
+import app.notchess.core.online.DrawOffers
 import app.notchess.core.online.GameImport
 import app.notchess.core.online.LichessEvent
 import app.notchess.core.online.LichessPlay
@@ -93,6 +94,21 @@ class OnlineViewModel(
     var opponentGone by mutableStateOf(false)
         private set
 
+    /** When the win (or a draw) can be claimed from the opponent who left; null while they are here. */
+    var claimAtMs by mutableStateOf<Long?>(null)
+        private set
+
+    /** The player chose to wait for the opponent who left: the claim stays in the options. */
+    var claimPostponed by mutableStateOf(false)
+        private set
+
+    /** The draw offers as they really stand ([DrawOffers]). */
+    var drawOffers by mutableStateOf(DrawOffers())
+        private set
+
+    /** The opponent's takeback request was just answered (until Lichess sends the new state). */
+    private var takebackAnswered by mutableStateOf(false)
+
     var orientation by mutableStateOf(Side.WHITE)
         private set
 
@@ -115,6 +131,16 @@ class OnlineViewModel(
     val lastMove: Move? get() = pendingMove ?: game?.lastMove
 
     val canMove: Boolean get() = stage == Stage.PLAYING && game?.isMyTurn == true && pendingMove == null
+
+    val opponentOffersDraw: Boolean get() = game?.isOver == false && drawOffers.byOpponent
+
+    val opponentAsksTakeback: Boolean get() = game?.takebackAskedByOpponent == true && !takebackAnswered
+
+    /** Lichess would take a draw offer now (it ignores the others without a word). */
+    val canOfferDraw: Boolean get() = game?.let { drawOffers.canOffer(it) } == true
+
+    /** The opponent left long enough ago: the win, or a draw, can be claimed. */
+    val canClaim: Boolean get() = game?.isOver == false && opponentGone && claimAtMs?.let { nowMs >= it } == true
 
     private var shown = false
     private var eventsJob: Job? = null
@@ -377,7 +403,42 @@ class OnlineViewModel(
     /** Offers a draw, or accepts the opponent's offer. */
     fun offerDraw() = act { lichess.draw(it, accept = true) }
 
-    fun declineDraw() = act { lichess.draw(it, accept = false) }
+    /** Lichess sends no new state for a declined offer: the offer is put away here. */
+    fun declineDraw() {
+        val before = drawOffers
+        drawOffers = drawOffers.declined()
+        act(onFailure = { drawOffers = before }) { lichess.draw(it, accept = false) }
+    }
+
+    fun askTakeback() {
+        val g = game ?: return
+        if (!g.canAskTakeback) return
+        val plies = g.state.moves.size
+        act {
+            lichess.takeback(it, accept = true)
+            // Lichess takes the request without a word even when the game does not allow takebacks.
+            delay(TAKEBACK_ANSWER_MS)
+            val now = game
+            if (now != null && now.id == it && !now.isOver && !now.takebackAskedByMe && now.state.moves.size == plies) {
+                message = TAKEBACK_REFUSED
+            }
+        }
+    }
+
+    fun cancelTakeback() = act { lichess.takeback(it, accept = false) }
+
+    fun answerTakeback(accept: Boolean) {
+        takebackAnswered = true
+        act(onFailure = { takebackAnswered = false }) { lichess.takeback(it, accept) }
+    }
+
+    /** Ends the game the opponent left: a win ([victory]) or a draw. */
+    fun claim(victory: Boolean) = act { lichess.claim(it, victory) }
+
+    /** Waits for the opponent who left; the claim stays in the options. */
+    fun postponeClaim() {
+        claimPostponed = true
+    }
 
     /** The finished game goes to the history (once), for its report. */
     private fun keep(g: OnlineGame) {
@@ -396,13 +457,12 @@ class OnlineViewModel(
         pendingMove = null
         reportId = null
         message = null
-        opponentGone = false
-        confirmingResign = false
+        resetGameState()
         stage = Stage.LOBBY
         if (shown && accounts.isLichessLinked) openEvents()
     }
 
-    private fun act(block: suspend (String) -> Unit) {
+    private fun act(onFailure: () -> Unit = {}, block: suspend (String) -> Unit) {
         val g = game ?: return
         if (g.isOver) return
         message = null
@@ -410,9 +470,20 @@ class OnlineViewModel(
             try {
                 block(g.id)
             } catch (e: NetException) {
+                onFailure()
                 message = e.error.text
             }
         }
+    }
+
+    /** What belongs to one game only. */
+    private fun resetGameState() {
+        opponentGone = false
+        claimAtMs = null
+        claimPostponed = false
+        drawOffers = DrawOffers()
+        takebackAnswered = false
+        confirmingResign = false
     }
 
     // --- Streams ---
@@ -460,8 +531,7 @@ class OnlineViewModel(
         game = null
         pendingMove = null
         reportId = null
-        opponentGone = false
-        confirmingResign = false
+        resetGameState()
         message = null
         stage = Stage.CONNECTING
         gameJob = viewModelScope.launch {
@@ -502,13 +572,20 @@ class OnlineViewModel(
                 stage = Stage.PLAYING
             }
             is BoardEvent.State -> game?.let { show(it.update(event.state, clock())) }
-            is BoardEvent.OpponentGone -> opponentGone = event.gone
+            is BoardEvent.OpponentGone -> {
+                if (event.gone && !opponentGone) claimPostponed = false
+                opponentGone = event.gone
+                claimAtMs = if (event.gone) clock() + (event.claimWinInSeconds ?: 0) * 1000L else null
+                nowMs = clock()
+            }
             else -> Unit
         }
     }
 
     private fun show(next: OnlineGame) {
         val before = game
+        drawOffers = drawOffers.next(before?.takeIf { it.id == next.id }, next)
+        takebackAnswered = false
         game = next
         nowMs = clock()
         val moves = next.moves
@@ -518,7 +595,10 @@ class OnlineViewModel(
         }
         heardMoves = moves.size
         if (pendingMove != null && (next.state.moves.size != pendingPly || next.isOver)) pendingMove = null
-        if (next.state.moves.size > (before?.state?.moves?.size ?: 0)) opponentGone = false
+        if (next.state.moves.size > (before?.state?.moves?.size ?: 0)) {
+            opponentGone = false
+            claimAtMs = null
+        }
         if (next.isOver && before?.isOver == false) {
             confirmingResign = false
             pendingMove = null
@@ -532,7 +612,7 @@ class OnlineViewModel(
         tickJob = viewModelScope.launch {
             // Until the game ends: no timer left running in the lobby.
             while (game?.isOver != true) {
-                if (game?.runningClock != null) nowMs = clock()
+                if (game?.runningClock != null || claimAtMs != null) nowMs = clock()
                 delay(TICK_MS)
             }
             nowMs = clock()
@@ -557,6 +637,13 @@ class OnlineViewModel(
     }
 
     companion object {
+        /** How long Lichess has to show a takeback request before the app says it was not passed on. */
+        private const val TAKEBACK_ANSWER_MS = 4_000L
+        private val TAKEBACK_REFUSED = LocalizedText(
+            "Takebacks are not allowed in this game.",
+            "Reprises non permises dans cette partie.",
+        )
+
         private const val SEEK_GRACE_MS = 5_000L
         private const val TICK_MS = 100L
         /** How long after a visit to Lichess its games are looked for. */

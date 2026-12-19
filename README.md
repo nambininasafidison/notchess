@@ -99,7 +99,9 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   règles de l'API Lichess : parties rapides et classiques contre les joueurs
   de Lichess, blitz en défi à un ami ou contre l'IA de Lichess ; le bullet et le
   blitz en appariement libre s'ouvrent sur Lichess, puis reviennent dans tes
-  parties. Coach éteint pendant la partie (fair-play), bilan à la fin.
+  parties. Nulle et reprise de coup proposées ou répondues, victoire réclamée
+  quand l'adversaire est parti. Coach éteint pendant la partie (fair-play),
+  bilan à la fin.
 - Sons, rappel quotidien, coordonnées de l'échiquier, **anglais ou français**
   (anglais par défaut) dans les Réglages.
 - Une partie est **classée** seulement si tu n'as pris aucune aide. Tout est

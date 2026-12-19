@@ -115,6 +115,9 @@ class LichessApiTest {
         assertEquals(GameStatus.RESIGN, state.state.status)
         assertEquals(Side.WHITE, state.state.winner)
         assertTrue(state.state.status.isOver)
+        val asked = LichessApi.parseBoardEvent("""{"type":"gameState","moves":"e2e4 c7c5","wtime":1,"btime":1,"status":"started","wdraw":false,"bdraw":true,"wtakeback":false,"btakeback":true}""") as BoardEvent.State
+        assertTrue(asked.state.offersDraw(Side.BLACK) && asked.state.asksTakeback(Side.BLACK))
+        assertFalse(asked.state.offersDraw(Side.WHITE) || asked.state.asksTakeback(Side.WHITE))
 
         assertEquals(BoardEvent.OpponentGone(true, 8), LichessApi.parseBoardEvent("""{"type":"opponentGone","gone":true,"claimWinInSeconds":8}"""))
         assertEquals(BoardEvent.Chat("thibault", "Good game!"), LichessApi.parseBoardEvent("""{"type":"chatLine","username":"thibault","text":"Good game!","room":"player"}"""))
@@ -127,6 +130,8 @@ class LichessApiTest {
             """{"type":"gameFull","id":"g1","rated":false,"white":{"id":"me","name":"Me","rating":1500},"black":{"aiLevel":3},"initialFen":"startpos","state":{"type":"gameState","moves":"","wtime":600000,"btime":600000,"status":"somethingNew"}}""",
         ) as BoardEvent.Full
         assertEquals("Stockfish 3", full.game.black.name)
+        assertTrue(full.game.black.isAi)
+        assertFalse(full.game.white.isAi)
         assertEquals(GameStatus.UNKNOWN_FINISH, full.game.state.status)
         assertTrue(full.game.state.moves.isEmpty())
     }

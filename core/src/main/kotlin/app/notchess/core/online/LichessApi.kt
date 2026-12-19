@@ -67,6 +67,13 @@ object LichessApi {
     /** Offers or accepts a draw ([accept] true), or declines one. */
     fun drawUrl(gameId: String, accept: Boolean) = "$BASE/api/board/game/$gameId/draw/${if (accept) "yes" else "no"}"
 
+    /** Asks for or accepts a takeback ([accept] true), or declines or withdraws one. */
+    fun takebackUrl(gameId: String, accept: Boolean) = "$BASE/api/board/game/$gameId/takeback/${if (accept) "yes" else "no"}"
+
+    /** The opponent left long enough ago: the win, or a draw, can be claimed. */
+    fun claimVictoryUrl(gameId: String) = "$BASE/api/board/game/$gameId/claim-victory"
+    fun claimDrawUrl(gameId: String) = "$BASE/api/board/game/$gameId/claim-draw"
+
     /** The access token in the answer to the token request. */
     fun parseToken(json: String): String? = Json.parseObject(json)?.string("access_token")?.takeIf { it.isNotBlank() }
 
@@ -133,6 +140,8 @@ object LichessApi {
         winner = sideOf(json.string("winner")),
         whiteOffersDraw = json.bool("wdraw") ?: false,
         blackOffersDraw = json.bool("bdraw") ?: false,
+        whiteAsksTakeback = json.bool("wtakeback") ?: false,
+        blackAsksTakeback = json.bool("btakeback") ?: false,
     )
 
     private fun playerOf(json: Map<String, Any?>?): LichessPlayer {
@@ -143,6 +152,7 @@ object LichessApi {
             rating = json?.int("rating"),
             title = json?.string("title"),
             provisional = json?.bool("provisional") ?: false,
+            aiLevel = ai,
         )
     }
 
@@ -192,7 +202,11 @@ data class LichessPlayer(
     /** "GM", "IM", "BOT"… */
     val title: String?,
     val provisional: Boolean = false,
-)
+    /** The level of the Lichess AI; null for a person. */
+    val aiLevel: Int? = null,
+) {
+    val isAi: Boolean get() = aiLevel != null
+}
 
 /** The game as the stream sends it in "gameFull". */
 data class GameFull(
@@ -233,7 +247,12 @@ data class BoardState(
     val winner: Side?,
     val whiteOffersDraw: Boolean = false,
     val blackOffersDraw: Boolean = false,
-)
+    val whiteAsksTakeback: Boolean = false,
+    val blackAsksTakeback: Boolean = false,
+) {
+    fun offersDraw(side: Side): Boolean = if (side == Side.WHITE) whiteOffersDraw else blackOffersDraw
+    fun asksTakeback(side: Side): Boolean = if (side == Side.WHITE) whiteAsksTakeback else blackAsksTakeback
+}
 
 /** Status of a Lichess game. */
 enum class GameStatus(val key: String) {
