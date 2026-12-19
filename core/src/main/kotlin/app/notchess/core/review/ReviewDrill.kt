@@ -2,6 +2,7 @@ package app.notchess.core.review
 
 import app.notchess.core.Move
 import app.notchess.core.Position
+import app.notchess.core.coach.Score
 
 /** Rules of the review drill: the player has to find the best move in a position. */
 object ReviewDrill {
@@ -13,6 +14,19 @@ object ReviewDrill {
         if (played == best) return true
         return position.isLegal(played) && position.play(played).isCheckmate
     }
+
+    /**
+     * True if a move that is not the expected one is just as good: the mover's winning
+     * chances after it ([tried], the mover's point of view) are within [AS_GOOD_MARGIN]
+     * points of those of the position with the best move ([best]).
+     */
+    fun isAsGood(best: Score, tried: Score): Boolean = best.winPercent() - tried.winPercent() <= AS_GOOD_MARGIN
+
+    /** Winning chances (percentage points) a move may give away and still count as the best. */
+    const val AS_GOOD_MARGIN = 2.0
+
+    /** Tries the player has on a mistake before the answer is shown. */
+    const val MAX_TRIES = 3
 
     /**
      * The same position, whatever the move counters: the first four FEN fields

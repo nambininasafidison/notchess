@@ -16,6 +16,7 @@ import app.notchess.core.engine.EngineFactory
 import app.notchess.core.engine.SearchLimits
 import app.notchess.core.engine.SearchRequest
 import app.notchess.core.engine.SearchResult
+import app.notchess.core.play.MistakeContext
 import app.notchess.core.play.ReviewItem
 import app.notchess.core.review.Opening
 import app.notchess.core.review.OpeningBook
@@ -242,7 +243,17 @@ class GameAnalyzer(
             val judgement = judgements[ply]
             analysed.add(AnalysedMove(ply, played, evalAfter, best, judgement))
             if (isPlayerPly(ply) && judgement != null && judgement.quality.isReview && best != null && best != played) {
-                reviews.add(ReviewItem(positions[ply].toFen(), played, best, judgement.quality))
+                val leadStart = maxOf(0, ply - MistakeContext.LEAD_PLIES)
+                val context = MistakeContext(
+                    leadFen = positions[leadStart].toFen().takeIf { leadStart < ply },
+                    lead = moves.subList(leadStart, ply).toList(),
+                    bestLine = MistakeContext.legalLine(positions[ply], analyses[ply]?.best?.moves.orEmpty()).takeIf { it.firstOrNull() == best }
+                        ?: listOf(best),
+                    refutation = MistakeContext.legalLine(after, analyses[ply + 1]?.best?.moves.orEmpty()),
+                    gameId = game.key,
+                    ply = ply,
+                )
+                reviews.add(ReviewItem(positions[ply].toFen(), played, best, judgement.quality, context))
             }
         }
         onStep(steps, steps)

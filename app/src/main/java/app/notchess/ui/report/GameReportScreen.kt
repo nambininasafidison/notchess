@@ -90,6 +90,7 @@ import app.notchess.ui.components.BoardArea
 import app.notchess.ui.components.BoardPrimaryAction
 import app.notchess.ui.components.MaterialLine
 import app.notchess.ui.components.Panel
+import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RisingKing
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.game.QualityStyle
@@ -97,6 +98,10 @@ import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import app.notchess.ui.analysis.AnalysisRequest
+import app.notchess.core.repertoire.Repertoire
+import app.notchess.core.review.GameMistakes
+import app.notchess.core.review.OpeningBook
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -124,6 +129,12 @@ fun GameReportScreen(
     onAnalyse: () -> Unit = {},
     /** The engine for the lines tried on the board; null: they are not evaluated. */
     engines: EngineFactory? = null,
+    /** Replays the game's mistakes ("retry my mistakes"); null: not offered. */
+    onRetryMistakes: ((GameRecord) -> Unit)? = null,
+    /** Opens the analysis board (explorer, suggestions) on a position of the game; null: not offered. */
+    onOpenAnalysis: ((AnalysisRequest) -> Unit)? = null,
+    /** The player's opening repertoire, to tell where the game left it. */
+    repertoire: Repertoire = Repertoire(),
 ) {
     if (record == null) {
         LaunchedEffect(Unit) { onBack() }
@@ -181,6 +192,9 @@ fun GameReportScreen(
             onAnalyse = onAnalyse,
             onBack = onBack,
             onReview = review,
+            onRetryMistakes = onRetryMistakes,
+            onOpenAnalysis = onOpenAnalysis,
+            repertoire = repertoire,
         )
         return
     }
@@ -273,8 +287,20 @@ fun GameReportScreen(
                     onClick = { fresh?.best?.let { tried = tried + it.uci } },
                     enabled = fresh?.best != null,
                 )
+                if (onOpenAnalysis != null) {
+                    BoardAction(tr("Analysis", "Analyse"), AppIcons.Search, onClick = {
+                        val from = shownIndex(record, triedFrom)
+                        onOpenAnalysis(AnalysisRequest(record.startFen, record.moves.take(from).map { it.uci } + line.moves.map { it.uci }, orientation = record.playerSide))
+                    })
+                }
                 BoardPrimaryAction(tr("Back to the game", "Retour à la partie"), onClick = { tried = emptyList() }, weight = 2.8f)
                 return@BoardActionBar
+            }
+            if (onOpenAnalysis != null) {
+                BoardAction(tr("Analysis", "Analyse"), AppIcons.Search, onClick = {
+                    playing = false
+                    onOpenAnalysis(AnalysisRequest(record.startFen, record.moves.take(shownIndex(record, selected)).map { it.uci }, orientation = record.playerSide))
+                })
             }
             BoardAction(
                 tr("Key moment", "Moment fort"),
@@ -761,6 +787,9 @@ private fun ReportSummary(
     onAnalyse: () -> Unit,
     onBack: () -> Unit,
     onReview: (Int) -> Unit,
+    onRetryMistakes: ((GameRecord) -> Unit)?,
+    onOpenAnalysis: ((AnalysisRequest) -> Unit)?,
+    repertoire: Repertoire,
 ) {
     Column(
         Modifier
@@ -783,7 +812,9 @@ private fun ReportSummary(
             if (record.analysed) {
                 EvalPanel(record, moments, select = onReview)
                 ScoreTable(record, positions)
+                if (onRetryMistakes != null) RetryPanel(record, onRetryMistakes)
                 record.opening?.let { OpeningPanel(it) }
+                RepertoirePanel(record, positions, repertoire, onReview, onOpenAnalysis)
                 MomentsPanel(record, positions, sans, moments, select = onReview)
             } else {
                 ScoreTable(record, positions)
@@ -1048,6 +1079,96 @@ private fun EvalPanel(record: GameRecord, moments: List<KeyMoment>, select: (Int
         }
     }
 }
+
+/** "Retry my mistakes" of this game: its critical moments, to find a better move. */
+@Composable
+private fun RetryPanel(record: GameRecord, onRetry: (GameRecord) -> Unit) {
+    val count = remember(record) { GameMistakes.of(record).size }
+    if (count == 0) return
+    Panel(Modifier.testTag("retry-game")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            QualityDot(MoveQuality.MISTAKE, Modifier.size(30.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("Retry my mistakes", "Refaire mes erreurs"), style = ArcadeType.Strong, color = Arcade.Text)
+                Text(
+                    if (count == 1) tr("1 critical moment to replay", "1 moment critique à rejouer") else tr("$count critical moments to replay", "$count moments critiques à rejouer"),
+                    style = ArcadeType.Caption,
+                    color = Arcade.Muted,
+                )
+            }
+        }
+        QuietButton(tr("Find better moves", "Trouver de meilleurs coups"), { onRetry(record) }, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * The game against the player's repertoire: how long it followed it and who left it, and
+ * a way to add this opening to it.
+ */
+@Composable
+private fun RepertoirePanel(
+    record: GameRecord,
+    positions: List<Position>,
+    repertoire: Repertoire,
+    onReview: (Int) -> Unit,
+    onOpenAnalysis: ((AnalysisRequest) -> Unit)?,
+) {
+    if (record.bothSidesMine || record.startFen != null) return
+    val language = LocalLanguage.current
+    val side = record.playerSide
+    val match = remember(record, repertoire) { repertoire.match(side, Position.START, record.moves) }
+    val hasLines = repertoire.of(side).isNotEmpty()
+    val exit = match.exit
+    if (!hasLines && onOpenAnalysis == null) return
+    // The opening moves to save: up to where the game left the repertoire, else the book's.
+    val toSave = remember(record, match) {
+        when {
+            exit != null && !exit.byPlayer -> exit.ply + 1
+            exit != null -> exit.ply
+            // The book's moves, or the first moves of a game it does not know: the line can be cut on the board.
+            else -> maxOf(OpeningBook.standard.follow(Position.START, record.moves).plies, match.followed, MIN_SAVED_PLIES)
+        }.coerceIn(0, minOf(record.moves.size, MAX_SAVED_PLIES))
+    }
+    Panel(Modifier.testTag("repertoire-panel")) {
+        Text(tr("Your repertoire", "Ton répertoire"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+        val text = when {
+            !hasLines -> tr("Save this opening to train it.", "Enregistre cette ouverture pour l'entraîner.")
+            exit == null && match.followed > 0 ->
+                tr("You followed your repertoire for ${match.followed} moves.", "Tu as suivi ton répertoire sur ${match.followed} coups.")
+            exit == null -> tr("This game did not meet your repertoire.", "Cette partie n'a pas croisé ton répertoire.")
+            else -> {
+                val before = positions.getOrNull(exit.ply)
+                val number = before?.let { "${it.fullmoveNumber}${if (it.sideToMove == Side.WHITE) "." else "…"}" }.orEmpty()
+                val played = before?.let { p -> runCatching { p.toSan(record.moves[exit.ply], language.notation) }.getOrNull() }.orEmpty()
+                val expected = before?.let { p -> exit.expected.mapNotNull { runCatching { p.toSan(it, language.notation) }.getOrNull() } }.orEmpty().joinToString(" / ")
+                if (exit.byPlayer) {
+                    tr("You left your repertoire with $number$played; it had $expected.", "Tu as quitté ton répertoire avec $number$played ; il prévoyait $expected.")
+                } else {
+                    tr("Your opponent left your repertoire with $number$played.", "Ton adversaire a quitté ton répertoire avec $number$played.")
+                }
+            }
+        }
+        Text(text, style = ArcadeType.Body, color = Arcade.Text, modifier = Modifier.testTag("repertoire-note"))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (exit != null) {
+                QuietButton(tr("See the move", "Voir le coup"), { onReview(exit.ply) }, modifier = Modifier.weight(1f))
+            }
+            if (onOpenAnalysis != null && toSave > 0) {
+                QuietButton(
+                    tr("To my repertoire", "Au répertoire"),
+                    { onOpenAnalysis(AnalysisRequest(null, record.moves.take(toSave).map { it.uci }, orientation = side, repertoireSide = side)) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** Opening moves saved from a game at most. */
+private const val MAX_SAVED_PLIES = 20
+
+/** Opening moves offered from a game the book does not know. */
+private const val MIN_SAVED_PLIES = 8
 
 @Composable
 private fun OpeningPanel(opening: Opening) {

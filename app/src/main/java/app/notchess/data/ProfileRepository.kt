@@ -12,8 +12,10 @@ import app.notchess.core.course.BossMatch
 import app.notchess.core.course.CourseProgress
 import app.notchess.core.course.Stage
 import app.notchess.core.play.GameSummary
+import app.notchess.core.play.MistakeContext
 import app.notchess.core.play.ReviewItem
 import app.notchess.core.play.SessionSnapshot
+import app.notchess.core.review.ReviewDrill
 import app.notchess.core.review.ReviewResult
 import app.notchess.core.review.ReviewSchedule
 import app.notchess.core.review.SpacedRepetition
@@ -65,17 +67,18 @@ class ProfileRepository(
     /** Current time, by the repository's clock (the one that schedules the reviews). */
     fun now(): Long = clock()
 
-    /** A game mistake becomes a review. */
-    fun addReview(item: ReviewItem) = addReview(item.fen, item.played, item.best, item.quality)
+    /** A game mistake becomes a review, with what led to it and what followed. */
+    fun addReview(item: ReviewItem) = addReview(item.fen, item.played, item.best, item.quality, item.context)
 
     /**
      * A position to review: due at once. The same position again (the same mistake made
      * again, even if it was learned) goes back to the first box.
      */
-    fun addReview(fen: String, played: Move?, best: Move, quality: MoveQuality) {
+    fun addReview(fen: String, played: Move?, best: Move, quality: MoveQuality, context: MistakeContext = MistakeContext.NONE) {
         val now = clock()
-        val fresh = StoredReview(fen, played, best, quality, now)
-        val existing = profile.reviews.firstOrNull { it.key == fresh.key }
+        val existing = profile.reviews.firstOrNull { it.key == ReviewDrill.positionKey(fen) }
+        // A puzzle missed again keeps what the game had told of the position.
+        val fresh = StoredReview(fen, played, best, quality, now, context = if (context == MistakeContext.NONE) existing?.context ?: context else context)
         val review = if (existing != null && existing.schedule.answers > 0) {
             fresh.copy(schedule = SpacedRepetition.relapse(existing.schedule, now))
         } else {
@@ -212,7 +215,8 @@ class ProfileRepository(
     }
 
     /**
-     * One line per review: fen|played|best|quality|created|box|due|last result|last review|answers|lapses.
+     * One line per review: fen|played|best|quality|created|box|due|last result|last review|answers|lapses,
+     * then for a game mistake: lead fen|lead|best line|punishment|game|ply (moves in UCI, by spaces).
      * The played move is empty for a puzzle whose solution was shown.
      */
     private fun encodeReview(r: StoredReview): String {
@@ -222,10 +226,16 @@ class ProfileRepository(
             ReviewResult.WRONG -> "W"
             null -> ""
         }
-        return listOf(
+        val fields = mutableListOf<Any>(
             r.fen, r.played?.uci.orEmpty(), r.best.uci, r.quality.name, r.createdAt,
             s.box, s.dueAt, last, s.lastReviewedAt ?: "", s.answers, s.lapses,
-        ).joinToString("|")
+        )
+        val c = r.context
+        if (c != MistakeContext.NONE) {
+            fun ucis(moves: List<Move>) = moves.joinToString(" ") { it.uci }
+            fields.addAll(listOf(c.leadFen.orEmpty(), ucis(c.lead), ucis(c.bestLine), ucis(c.refutation), c.gameId.orEmpty().replace('|', '/'), c.ply ?: ""))
+        }
+        return fields.joinToString("|")
     }
 
     /** Reads a review line; the old 5-field lines (before the schedule) become due now. */
@@ -239,6 +249,7 @@ class ProfileRepository(
                 review.copy(schedule = SpacedRepetition.new(minOf(review.createdAt, clock())))
             } else {
                 review.copy(
+                    context = if (parts.size >= 17) decodeContext(parts.subList(11, 17)) else MistakeContext.NONE,
                     schedule = ReviewSchedule(
                         box = parts[5].toInt().coerceIn(0, SpacedRepetition.LEARNED_BOX),
                         dueAt = parts[6].toLong(),
@@ -254,6 +265,18 @@ class ProfileRepository(
                 )
             }
         }.getOrNull()
+    }
+
+    private fun decodeContext(fields: List<String>): MistakeContext {
+        fun moves(text: String) = text.split(' ').filter { it.isNotBlank() }.mapNotNull { runCatching { Move.fromUci(it) }.getOrNull() }
+        return MistakeContext(
+            leadFen = fields[0].ifEmpty { null },
+            lead = moves(fields[1]),
+            bestLine = moves(fields[2]),
+            refutation = moves(fields[3]),
+            gameId = fields[4].ifEmpty { null },
+            ply = fields[5].toIntOrNull(),
+        )
     }
 
     companion object {

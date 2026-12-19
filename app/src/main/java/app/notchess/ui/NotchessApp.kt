@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,8 +67,16 @@ import app.notchess.ui.puzzles.PuzzleScreen
 import app.notchess.ui.puzzles.TacticsHome
 import app.notchess.ui.report.GameReportScreen
 import app.notchess.ui.report.GamesScreen
+import app.notchess.ui.reviews.DrillStage
 import app.notchess.ui.reviews.ReviewDrillScreen
+import app.notchess.ui.reviews.ReviewDrillViewModel
 import app.notchess.ui.reviews.ReviewsScreen
+import app.notchess.ui.analysis.AnalysisRequest
+import app.notchess.ui.analysis.AnalysisScreen
+import app.notchess.ui.repertoire.OpeningsPage
+import app.notchess.ui.repertoire.RepertoireTrainingScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.notchess.core.Side
 import app.notchess.ui.settings.AboutScreen
 import app.notchess.ui.settings.SettingsScreen
 import app.notchess.ui.theme.Arcade
@@ -79,6 +88,12 @@ enum class Tab(val label: LocalizedText, val icon: ImageVector) {
     REVIEWS(LocalizedText("Reviews", "Révisions"), AppIcons.Review),
     COACH(LocalizedText("Coach", "Coach"), AppIcons.Trend),
 }
+
+/** The key of the report's saved state ([Overlay.REPORT]). */
+private const val REPORT_STATE = "report"
+
+/** The key of the tabs' saved state: a tab is found as it was left, after a full-screen view. */
+private const val TABS_STATE = "tabs"
 
 /** Full-screen view shown on top of the tabs. */
 enum class Overlay {
@@ -105,8 +120,14 @@ enum class Overlay {
     /** Puzzles one after the other, from the Tactics tab. */
     PUZZLES,
 
-    /** The due reviews, from the Reviews tab. */
+    /** The due reviews, from the Reviews tab; a game's mistakes, from its report. */
     REVIEW_DRILL,
+
+    /** The analysis board with the opening explorer; also builds the repertoire. */
+    ANALYSIS,
+
+    /** The training of the opening repertoire. */
+    REPERTOIRE_TRAINING,
 
     /** The world champions, from the journey. */
     HISTORY,
@@ -157,8 +178,29 @@ private fun AppContent(services: AppServices) {
     var chapterId by rememberSaveable { mutableStateOf<String?>(null) }
     // The import opened from the settings goes back to them.
     var importFromSettings by rememberSaveable { mutableStateOf(false) }
+    // The analysis board's line (see [AnalysisRequest.encode]) and the screen it goes back to.
+    var analysisRequest by rememberSaveable { mutableStateOf<String?>(null) }
+    var analysisFrom by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    // The screen the mistakes' drill goes back to (a report, or the Reviews tab).
+    var drillFrom by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    // The repertoire's training: one side or both (null), every line or the due ones.
+    var trainingSide by rememberSaveable { mutableStateOf<Side?>(null) }
+    var trainingAll by rememberSaveable { mutableStateOf(false) }
     val profiles = services.profiles
     val profile = profiles.profile
+    // One drill for the Reviews tab and the reports, with Stockfish to judge other moves and show lines.
+    val drill: ReviewDrillViewModel = viewModel { ReviewDrillViewModel(profiles, services.sounds, services.engines) }
+    // The tabs are found as they were left; the report keeps where its review was while an
+    // analysis or a drill opened from it is shown.
+    val savedScreens = rememberSaveableStateHolder()
+    LaunchedEffect(overlay) {
+        if (overlay != Overlay.REPORT && overlay != Overlay.ANALYSIS && overlay != Overlay.REVIEW_DRILL) savedScreens.removeState(REPORT_STATE)
+    }
+    val openAnalysis = { request: AnalysisRequest, from: Overlay ->
+        analysisRequest = request.encode()
+        analysisFrom = from
+        overlay = Overlay.ANALYSIS
+    }
 
     LaunchedEffect(profile, services.puzzles.solvedToday, services.puzzles.rating) {
         services.activity.sync(profile, services.puzzles.solvedToday, services.puzzles.rating)
@@ -180,6 +222,7 @@ private fun AppContent(services: AppServices) {
             overlay == Overlay.ABOUT || (overlay == Overlay.IMPORT && importFromSettings) -> Overlay.SETTINGS
             overlay == Overlay.CHAPTER -> Overlay.HISTORY
             overlay == Overlay.REPORT && reportFromGames -> Overlay.GAMES
+            overlay == Overlay.ANALYSIS -> analysisFrom
             else -> Overlay.NONE
         }
     }
@@ -204,7 +247,7 @@ private fun AppContent(services: AppServices) {
             when (shown) {
                 Overlay.FREE_BOARD -> FreeBoardScreen(services, onBack = { overlay = Overlay.NONE }, onOpenReport = openReport)
                 Overlay.GAME -> GameScreen(services, onBack = { overlay = Overlay.NONE }, onOpenReport = openReport)
-                Overlay.REPORT -> {
+                Overlay.REPORT -> savedScreens.SaveableStateProvider(REPORT_STATE) {
                     val id = reportId
                     GameReportScreen(
                         id?.let(services.history::get),
@@ -213,8 +256,32 @@ private fun AppContent(services: AppServices) {
                         analysisFailed = id != null && id in services.reports.failed,
                         onAnalyse = { id?.let(services.reports::analyse) },
                         engines = services.engines,
+                        onRetryMistakes = { record ->
+                            drill.replayGame(record)
+                            if (drill.stage != DrillStage.IDLE) {
+                                drillFrom = Overlay.REPORT
+                                overlay = Overlay.REVIEW_DRILL
+                            }
+                        },
+                        onOpenAnalysis = { request -> openAnalysis(request, Overlay.REPORT) },
+                        repertoire = services.repertoire.repertoire,
                     )
                 }
+                Overlay.ANALYSIS -> {
+                    val request = AnalysisRequest.decode(analysisRequest)
+                    if (request == null) {
+                        LaunchedEffect(Unit) { overlay = analysisFrom }
+                    } else {
+                        AnalysisScreen(services, request, onBack = { overlay = analysisFrom })
+                    }
+                }
+                Overlay.REPERTOIRE_TRAINING -> RepertoireTrainingScreen(
+                    services.repertoire,
+                    side = trainingSide,
+                    all = trainingAll,
+                    sounds = services.sounds,
+                    onClose = { overlay = Overlay.NONE },
+                )
                 Overlay.GAMES -> GamesScreen(
                     services.history.games,
                     onBack = { overlay = Overlay.NONE },
@@ -274,7 +341,7 @@ private fun AppContent(services: AppServices) {
                     onOpenReport = openReport,
                 )
                 Overlay.PUZZLES -> PuzzleScreen(services.puzzles, profiles, services.sounds, onBack = { overlay = Overlay.NONE })
-                Overlay.REVIEW_DRILL -> ReviewDrillScreen(profiles, services.sounds, onClose = { overlay = Overlay.NONE })
+                Overlay.REVIEW_DRILL -> ReviewDrillScreen(profiles, services.sounds, onClose = { overlay = drillFrom }, viewModel = drill)
                 Overlay.HISTORY -> HistoryScreen(
                     profile,
                     onBack = { overlay = Overlay.NONE },
@@ -291,7 +358,7 @@ private fun AppContent(services: AppServices) {
                         LessonScreen(services, champion.stage, onClose = { overlay = Overlay.HISTORY })
                     }
                 }
-                Overlay.NONE -> Column(Modifier.fillMaxSize()) {
+                Overlay.NONE -> savedScreens.SaveableStateProvider(TABS_STATE) { Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
                             Tab.JOURNEY -> JourneyScreen(
@@ -325,7 +392,25 @@ private fun AppContent(services: AppServices) {
                                 profiles,
                                 services.sounds,
                                 onPlay = { tab = Tab.PLAY },
-                                onOpenDrill = { overlay = Overlay.REVIEW_DRILL },
+                                onOpenDrill = {
+                                    drillFrom = Overlay.NONE
+                                    overlay = Overlay.REVIEW_DRILL
+                                },
+                                viewModel = drill,
+                                openings = {
+                                    OpeningsPage(
+                                        services.repertoire,
+                                        services.history.games,
+                                        onEdit = { side, moves ->
+                                            openAnalysis(AnalysisRequest(null, moves.map { it.uci }, orientation = side, repertoireSide = side), Overlay.NONE)
+                                        },
+                                        onTrain = { side, all ->
+                                            trainingSide = side
+                                            trainingAll = all
+                                            overlay = Overlay.REPERTOIRE_TRAINING
+                                        },
+                                    )
+                                },
                             )
                             Tab.COACH -> CoachScreen(
                                 profile,
@@ -342,7 +427,7 @@ private fun AppContent(services: AppServices) {
                         }
                     }
                     BottomNav(selected = tab, onSelect = { tab = it })
-                }
+                } }
             }
         }
     }

@@ -73,6 +73,21 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   l'autre. Un autre coup joué sur l'échiquier ouvre une **variante** que
   Stockfish évalue. Chaque erreur devient une **révision** (répétition espacée :
   elle revient de plus en plus tard tant que tu la réussis).
+- **Refaire mes erreurs** : les moments critiques de tes parties, rejoués avec
+  les derniers coups qui y mènent, trois essais (un coup aussi bon que le
+  meilleur compte, Stockfish le vérifie), indice, solution, et sur l'échiquier
+  pourquoi ton coup était une erreur et la bonne suite. Depuis les Révisions ou
+  le bilan d'une partie.
+- **Explorateur** (bouton Analyse du bilan) : les trois meilleures suites de
+  Stockfish, les parties de maîtres passées par la position (explorateur
+  d'ouvertures de Lichess, avec ton compte Lichess relié : pourcentage de gains
+  des Blancs, de nulles et des Noirs, pour chaque coup) et les mêmes
+  statistiques d'après tes propres parties.
+- **Répertoire d'ouvertures** : tes lignes avec les Blancs et les Noirs,
+  construites sur l'échiquier de l'explorateur ou proposées d'après ce que tu
+  joues le plus, puis entraînées en répétition espacée (l'app joue
+  l'adversaire, tu trouves tes coups). Le bilan dit où la partie a quitté ton
+  répertoire.
 - **Historique** de toutes tes parties, filtré par provenance ; l'analyse se
   fait à l'ouverture du bilan (celle des parties récentes est gardée).
 - **Tactiques** : des puzzles Lichess (licence CC0) un cran au-dessus de ton
@@ -145,7 +160,9 @@ Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src
 7. **Toutes les cadences**, coups anticipés, bilan des deux camps avec
    classement de la partie, statistiques avancées et variantes, historique
    des parties. ✅
-8. **Play Store** : fiche, captures et règles prêtes dans
+8. **Refaire mes erreurs**, explorateur (Stockfish, maîtres, mes parties) et
+   répertoire d'ouvertures avec entraînement. ✅
+9. **Play Store** : fiche, captures et règles prêtes dans
    [docs/PLAY_STORE.md](docs/PLAY_STORE.md) ; la publication demande ton propre
    compte développeur Google.
 
