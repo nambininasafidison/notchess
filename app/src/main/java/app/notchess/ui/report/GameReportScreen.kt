@@ -850,8 +850,9 @@ private fun ScoreTable(record: GameRecord, positions: List<Position>) {
         if (ratings.values.any { it != null }) {
             Spacer(Modifier.height(4.dp))
             TableRow(
-                "Game rating",
+                tr("Game rating", "Classement de la partie"),
                 modifier = Modifier.testTag("game-rating"),
+                titleLines = 2,
                 mine = { SideChip(ratings[me]?.toString(), me) },
                 theirs = { SideChip(ratings[them]?.toString(), them) },
             )
@@ -915,12 +916,20 @@ private fun SkillCell(mark: SkillMark?, language: Language) {
 private fun TableRow(
     title: String,
     modifier: Modifier = Modifier,
+    titleLines: Int = 1,
     mine: @Composable () -> Unit,
     middle: @Composable () -> Unit = {},
     theirs: @Composable () -> Unit,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(
+            title,
+            style = ArcadeType.Strong,
+            color = Arcade.Text,
+            maxLines = titleLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
         Box(Modifier.width(SIDE_COLUMN), contentAlignment = Alignment.Center) { mine() }
         Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { middle() }
         Box(Modifier.width(SIDE_COLUMN), contentAlignment = Alignment.Center) { theirs() }

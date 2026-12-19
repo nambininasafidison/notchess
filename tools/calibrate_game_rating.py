@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
 """
-Measures how the accuracy of a game relates to the strength that played it, so that a
-report can give each side a game rating on the app's Elo scale.
+Fits the game rating: the strength a side played at in one game, on the app's Elo scale,
+from what the analysis says of its play (GameRating.kt).
 
 The players are the app's own opponent levels, whose strength calibrate_elo.py measured
-on Stockfish's scale (EngineLadder.kt). Each level plays the levels next to it from the
-starting position, the first moves picked among the plausible ones, as players follow
-theory. The app then analyses every game exactly as a report does (GameRatingCalibration
-in :core's tests: the same Stockfish, the same settings, Lichess's accuracy), and the fit
-reads, for each accuracy, the strength whose typical game has that accuracy (the median
-accuracy of each level, smoothed, made to rise with the level, and read between the levels).
+on Stockfish's scale (EngineLadder.kt). Each level plays levels near it and far from it
+from the starting position, the first moves picked among the plausible ones, as players
+follow theory. The app then analyses every game exactly as a report does
+(GameRatingCalibration in :core's tests: the same Stockfish, the same settings) and writes,
+for each side, the inputs of the rating (RatingSigns.inputs: accuracy, centipawn loss,
+shares of blunders, mistakes, inaccuracies and best moves, the opponent's accuracy, the
+result, the length).
 
-  calibrate_game_rating.py play --games rating-games.tsv [--per-pair 6] [--workers 4]
-  (analyse: gradle :core:test --tests '*GameRatingCalibration*' with -DgameRating.games=... )
-  calibrate_game_rating.py fit --games rating-games.tsv --analysed rating-analysed.tsv
+The fit is a linear model of the inputs on the levels' strength, one from the play alone
+and one with the opponent's rating too. A linear fit pulls its answers towards the middle,
+so its output is read back on the levels' scale: the median output of each level, smoothed,
+made to rise with the level, gives the knots between which a game's output is read. The
+models are checked on games left out of their fit, and written for GameRating.kt.
+
+  calibrate_game_rating.py play --games rating-games.tsv [--per-pair 6] [--gaps 1,2] [--workers 4]
+  (analyse: gradle :core:test --tests '*GameRatingCalibration*' -DgameRating.games=rating-games.tsv
+            -DgameRating.out=rating-signs.tsv)
+  calibrate_game_rating.py fit --games rating-games.tsv --signs rating-signs.tsv [--kotlin GameRatingModels.kt]
 
 Needs python-chess, numpy and a Stockfish binary with its network (STOCKFISH, EVALFILE).
 """
@@ -94,7 +102,7 @@ def command_play(args):
             done = {line.split("\t", 1)[0] for line in f if line.strip()}
     tasks = []
     for i, (a, _) in enumerate(LEVELS):
-        for step in (1, 2):
+        for step in args.gaps:
             if i + step >= len(LEVELS):
                 continue
             b = LEVELS[i + step][0]
@@ -120,63 +128,150 @@ def command_play(args):
             print(f"{played}/{len(tasks)}", flush=True)
 
 
-def command_fit(args):
-    import numpy as np
+INPUTS = ["log accuracy gap", "log centipawn loss", "blunders", "mistakes", "inaccuracies", "best moves",
+          "log opponent accuracy gap", "result", "log moves"]
 
+
+def load(args):
     players = {}
     with open(args.games) as f:
         for line in f:
             if line.strip():
                 game_id, white, black, *_ = line.rstrip("\n").split("\t")
                 players[game_id] = (white, black)
-    samples = []  # (level Elo, accuracy, judged moves)
-    with open(args.analysed) as f:
+    rows = []  # (game id, own Elo, opponent Elo, inputs)
+    with open(args.signs) as f:
         for line in f:
-            if not line.strip():
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) < 4 or parts[1] not in ("W", "B") or int(parts[2]) < args.min_moves:
                 continue
-            game_id, white_acc, black_acc, white_moves, black_moves = line.rstrip("\n").split("\t")
-            white, black = players[game_id]
-            for name, acc, moves in ((white, white_acc, white_moves), (black, black_acc, black_moves)):
-                if acc != "-" and int(moves) >= args.min_moves:
-                    samples.append((ELO[name], float(acc), int(moves)))
-    print(f"{len(samples)} sides with at least {args.min_moves} judged moves")
-    by_level = {}
-    for elo, acc, _ in samples:
-        by_level.setdefault(elo, []).append(acc)
-    print(" level  sides  median  mean   sd")
-    for elo in sorted(by_level):
-        values = np.array(by_level[elo])
-        print(f"{elo:6d} {len(values):6d} {np.median(values):7.1f} {values.mean():6.1f} {values.std():5.1f}")
+            white, black = players[parts[0]]
+            own, other = (white, black) if parts[1] == "W" else (black, white)
+            rows.append((parts[0], ELO[own], ELO[other], [float(x) for x in parts[3].split(",")]))
+    return rows
 
-    # Typical accuracy of each strength: the median of its sides, smoothed with the levels
-    # next to it, then made to rise with the strength (levels out of order are pooled),
-    # each weighted by its number of sides.
-    levels = sorted(by_level)
-    counts = [len(by_level[e]) for e in levels]
-    medians = [float(np.median(by_level[e])) for e in levels]
+
+def fit_model(X, y, levels, ridge=0.0):
+    """Ridge least squares on the standardised inputs (the inputs move together: a little
+    ridge keeps each weight steady), then knots (output, Elo) that read the output on the
+    levels' scale. Returns the weights on the raw inputs, intercept first."""
+    import numpy as np
+    mean, sd = X.mean(axis=0), X.std(axis=0)
+    sd[sd == 0] = 1.0
+    Z = (X - mean) / sd
+    centred = y - y.mean()
+    w = np.linalg.solve(Z.T @ Z + ridge * len(Z) * np.eye(Z.shape[1]), Z.T @ centred)
+    raw = w / sd
+    weights = np.concatenate([[y.mean() - raw @ mean], raw])
+    out = weights[0] + X @ raw
+    by_level = sorted(set(levels))
+    counts = [int(np.sum(levels == e)) for e in by_level]
+    medians = [float(np.median(out[levels == e])) for e in by_level]
     smoothed = []
-    for i in range(len(levels)):
-        near = range(max(i - 1, 0), min(i + 2, len(levels)))
+    for i in range(len(by_level)):
+        near = range(max(i - 1, 0), min(i + 2, len(by_level)))
         smoothed.append(sum(medians[k] * counts[k] for k in near) / sum(counts[k] for k in near))
-    pooled = pool_rising(smoothed, counts)
-    knots = []  # (accuracy, Elo): pooled levels make one knot at their mean strength
-    for accuracy, members in pooled:
-        weights = [len(by_level[levels[i]]) for i in members]
-        knots.append((accuracy, sum(levels[i] * w for i, w in zip(members, weights)) / sum(weights)))
-    print("knots (accuracy -> Elo): " + ", ".join(f"{a:.1f} -> {e:.0f}" for a, e in knots))
+    knots = []
+    for value, members in pool_rising(smoothed, counts):
+        weight = sum(counts[i] for i in members)
+        knots.append((value, sum(by_level[i] * counts[i] for i in members) / weight))
+    return weights, knots
 
-    # A game's rating: the strength whose typical game has its accuracy, read between
-    # the knots on the log of the gap to 100 %, beyond them along the end segments.
-    elos = np.array([s[0] for s in samples], dtype=float)
-    estimates = np.array([rating_of(acc, knots) for _, acc, _ in samples])
-    errors = estimates - elos
-    print(f"one game's estimate: bias {errors.mean():+.0f}, spread (sd) {errors.std():.0f}, "
-          f"mean error {np.abs(errors).mean():.0f}, median error {np.median(np.abs(errors)):.0f} Elo")
-    for elo in levels:
-        level_errors = errors[elos == elo]
-        quartiles = np.percentile(elo + level_errors, [25, 75])
-        print(f"  {elo:6d}: median estimate {elo + np.median(level_errors):6.0f}  (middle half {quartiles[0]:.0f} to {quartiles[1]:.0f})")
-    print("GameRating knots: " + ", ".join(f"{a:.1f} to {round(e)}" for a, e in knots))
+
+def rate(weights, knots, x, reach=4):
+    """As GameRating.Model.rate reads a game."""
+    output = weights[0] + sum(w * v for w, v in zip(weights[1:], x))
+    if output <= knots[0][0]:
+        i, j = 0, reach
+    elif output >= knots[-1][0]:
+        i, j = len(knots) - 1 - reach, len(knots) - 1
+    else:
+        i = next(k for k in range(len(knots) - 1) if output <= knots[k + 1][0])
+        j = i + 1
+    (x0, y0), (x1, y1) = knots[i], knots[j]
+    return y0 + (output - x0) / (x1 - x0) * (y1 - y0)
+
+
+def rounded(rating):
+    return min(max(int(math.floor(rating / 50.0 + 0.5)) * 50, 100), 4000)
+
+
+def command_fit(args):
+    import numpy as np
+
+    rows = load(args)
+    games = sorted({r[0] for r in rows})
+    y = np.array([r[1] for r in rows], dtype=float)
+    opp = np.array([r[2] for r in rows], dtype=float)
+    X = np.array([r[3] for r in rows])
+    X_against = np.column_stack([X, opp / 1000.0])
+    print(f"{len(rows)} sides of {len(games)} games, at least {args.min_moves} judged moves each")
+
+    models = {
+        "accuracy only": X[:, :1],
+        "play": X,
+        "play and opponent's rating": X_against,
+    }
+    # Checked on games left out: five folds of whole games.
+    fold_of = {g: zlib.crc32(g.encode()) % 5 for g in games}
+    folds = np.array([fold_of[r[0]] for r in rows])
+    def checked(data, ridge):
+        estimates = np.zeros(len(rows))
+        for k in range(5):
+            train, test = folds != k, folds == k
+            weights, knots = fit_model(data[train], y[train], y[train], ridge)
+            estimates[test] = [rounded(rate(weights, knots, x)) for x in data[test]]
+        return estimates
+
+    # What each input must do: errors lower the rating, best moves raise it (None: free).
+    expected = [-1, -1, -1, -1, -1, +1, None, None, None, None]
+
+    def sensible(data, ridge):
+        weights, _ = fit_model(data, y, y, ridge)
+        return all(e is None or e * w >= 0 for e, w in zip(expected, weights[1:]))
+
+    results, ridges = {}, {}
+    for name, data in models.items():
+        # The ridge that errs least on the games left out, among those whose weights make sense.
+        candidates = (0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)
+        allowed = [r for r in candidates if sensible(data, r)] or [candidates[-1]]
+        tried = {ridge: checked(data, ridge) for ridge in allowed}
+        ridges[name] = min(tried, key=lambda r: np.abs(tried[r] - y).mean())
+        estimates = tried[ridges[name]]
+        errors = estimates - y
+        results[name] = (estimates, errors)
+        print(f"\n{name} (ridge {ridges[name]}), on games left out of the fit:")
+        print(f"  bias {errors.mean():+.0f}, mean error {np.abs(errors).mean():.0f}, "
+              f"median error {np.median(np.abs(errors)):.0f}, within 300: {np.mean(np.abs(errors) <= 300):.0%}")
+    print("\n level  sides  median estimate (accuracy only / play / with opponent's rating)")
+    for level in sorted(set(y)):
+        mask = y == level
+        cells = "  ".join(f"{np.median(results[name][0][mask]):6.0f}" for name in models)
+        print(f"{level:6.0f} {int(mask.sum()):6d}  {cells}")
+
+    play_weights, play_knots = fit_model(X, y, y, ridges["play"])
+    against_weights, against_knots = fit_model(X_against, y, y, ridges["play and opponent's rating"])
+    print("\nweights of the play model:")
+    for name, w in zip(["intercept"] + INPUTS, play_weights):
+        print(f"  {name:28s} {w:+10.1f}")
+    print("weights with the opponent's rating:")
+    for name, w in zip(["intercept"] + INPUTS + ["opponent's rating (thousands)"], against_weights):
+        print(f"  {name:28s} {w:+10.1f}")
+    if args.kotlin:
+        def doubles(values):
+            return ", ".join(f"{v:.4f}" for v in values)
+
+        def knots(values):
+            return ", ".join(f"{x:.2f} to {round(e)}" for x, e in values)
+
+        with open(args.kotlin, "w") as f:
+            f.write("package app.notchess.core.review\n\n")
+            f.write("// Written by tools/calibrate_game_rating.py (fit): the game rating's models. Do not edit.\n\n")
+            f.write(f"internal val PLAY_WEIGHTS = doubleArrayOf({doubles(play_weights)})\n")
+            f.write(f"internal val PLAY_KNOTS = listOf({knots(play_knots)})\n")
+            f.write(f"internal val AGAINST_WEIGHTS = doubleArrayOf({doubles(against_weights)})\n")
+            f.write(f"internal val AGAINST_KNOTS = listOf({knots(against_knots)})\n")
+        print(f"models written to {args.kotlin}")
 
 
 def pool_rising(values, weights):
@@ -195,23 +290,6 @@ def pool_rising(values, weights):
     return [(v, members) for v, _, members in blocks]
 
 
-def rating_of(accuracy, knots, top=99.5, low=100, high=4000, reach=4):
-    """As GameRating.kt reads the knots: between two of them on the log of the gap to 100 %;
-    beyond the ends, along the slope of the last [reach] spans (steadier than one)."""
-    gap = math.log(100.0 - min(max(accuracy, 0.0), top))
-    xs = [math.log(100.0 - a) for a, _ in knots]  # falling
-    ys = [e for _, e in knots]
-    if gap >= xs[0]:
-        i, j = 0, reach
-    elif gap <= xs[-1]:
-        i, j = len(xs) - 1 - reach, len(xs) - 1
-    else:
-        i = next(k for k in range(len(xs) - 1) if xs[k] >= gap >= xs[k + 1])
-        j = i + 1
-    t = (gap - xs[i]) / (xs[j] - xs[i])
-    return min(max(ys[i] + t * (ys[j] - ys[i]), low), high)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -219,10 +297,13 @@ def main():
     play.add_argument("--games", required=True)
     play.add_argument("--per-pair", type=int, default=6)
     play.add_argument("--workers", type=int, default=4)
+    play.add_argument("--gaps", type=lambda text: [int(x) for x in text.split(",")], default=[1, 2],
+                      help="how many levels apart the paired levels are (default 1,2)")
     fit = sub.add_parser("fit")
     fit.add_argument("--games", required=True)
-    fit.add_argument("--analysed", required=True)
+    fit.add_argument("--signs", required=True)
     fit.add_argument("--min-moves", type=int, default=10)
+    fit.add_argument("--kotlin", help="write the models there (core/.../review/GameRatingModels.kt)")
     args = parser.parse_args()
     {"play": command_play, "fit": command_fit}[args.command](args)
 

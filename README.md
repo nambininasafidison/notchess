@@ -64,14 +64,15 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   +30) pour te tirer vers le haut, mais les parties restent gagnables.
 - **Bilan de partie**, pour toutes les parties (Stockfish, Parcours, échiquier
   libre, Lichess, parties importées) : la précision des deux camps, leur
-  **Game rating** (le niveau auquel chacun a joué cette partie, sur l'échelle de
-  ton Elo), leurs **statistiques avancées** (ouverture, tactique, stratégie,
-  finale), la courbe d'évaluation, l'ouverture, chaque coup jugé (du coup
-  brillant !! à la gaffe ??) avec le mot du coach et le meilleur coup. Lecture
-  automatique, coup par coup et d'un moment fort à l'autre. Un autre coup joué
-  sur l'échiquier ouvre une **variante** que Stockfish évalue. Chaque erreur
-  devient une **révision** (répétition espacée : elle revient de plus en plus
-  tard tant que tu la réussis).
+  **classement de la partie** (le niveau auquel chacun a joué cette partie, sur
+  l'échelle de ton Elo, d'après la précision, les erreurs, le jeu de
+  l'adversaire et le résultat), leurs **statistiques avancées** (ouverture,
+  tactique, stratégie, finale), la courbe d'évaluation, l'ouverture, chaque
+  coup jugé (du coup brillant !! à la gaffe ??) avec le mot du coach et le
+  meilleur coup. Lecture automatique, coup par coup et d'un moment fort à
+  l'autre. Un autre coup joué sur l'échiquier ouvre une **variante** que
+  Stockfish évalue. Chaque erreur devient une **révision** (répétition espacée :
+  elle revient de plus en plus tard tant que tu la réussis).
 - **Historique** de toutes tes parties, filtré par provenance ; l'analyse se
   fait à l'ouverture du bilan (celle des parties récentes est gardée).
 - **Tactiques** : des puzzles Lichess (licence CC0) un cran au-dessus de ton
@@ -128,7 +129,7 @@ partie et résout des puzzles sur un émulateur Android 14 et joint les captures
 | --- | --- |
 | `core/` | Kotlin pur, sans Android : règles, coach, parcours. Testé en local. |
 | `app/` | L'app Android (Compose). |
-| `tools/` | Compilation de Stockfish, calibration de l'Elo (`calibrate_elo.py`) et du Game rating (`calibrate_game_rating.py`), pièces SVG et script qui génère `PieceVectors.kt`. |
+| `tools/` | Compilation de Stockfish, calibration de l'Elo (`calibrate_elo.py`) et du classement de la partie (`calibrate_game_rating.py`), pièces SVG et script qui génère `PieceVectors.kt`. |
 
 Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src/main/java/app/notchess/ui/board/PieceVectors.kt`.
 
@@ -142,7 +143,8 @@ Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src
 5. **Tactiques** Lichess, placement, plan du jour. ✅
 6. **Import** chess.com / Lichess et **jeu en ligne** via Lichess. ✅
 7. **Toutes les cadences**, coups anticipés, bilan des deux camps avec
-   Game rating, statistiques avancées et variantes, historique des parties. ✅
+   classement de la partie, statistiques avancées et variantes, historique
+   des parties. ✅
 8. **Play Store** : fiche, captures et règles prêtes dans
    [docs/PLAY_STORE.md](docs/PLAY_STORE.md) ; la publication demande ton propre
    compte développeur Google.

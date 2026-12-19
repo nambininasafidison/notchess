@@ -136,6 +136,13 @@ data class GameRecord(
     /** Accuracy of [side], once analysed. */
     fun accuracyOf(side: Side): Double? = if (side == playerSide) accuracy else opponentAccuracy
 
+    /** [side]'s rating when known: a site's rating, or Stockfish's strength in games against it. */
+    fun ratingOf(side: Side): Int? {
+        val stored = if (side == Side.WHITE) whiteElo else blackElo
+        val engine = side != playerSide && !bothSidesMine && kind in ENGINE_KINDS
+        return stored?.takeIf { it > 0 } ?: opponentElo.takeIf { engine && it > 0 }
+    }
+
     /** Both sides are the phone's owner: no opponent, no victory or defeat of theirs. */
     val bothSidesMine: Boolean get() = kind == GameKind.FREE_BOARD
 
@@ -209,6 +216,9 @@ data class GameRecord(
     companion object {
         private const val VERSION = "game-v2"
         private const val VERSION_1 = "game-v1"
+
+        /** Games against Stockfish, whose strength is [opponentElo]. */
+        private val ENGINE_KINDS = setOf(GameKind.STOCKFISH, GameKind.JOURNEY, GameKind.LESSON)
 
         /**
          * A game brought back from a chess site, for the history; null if its result is not
