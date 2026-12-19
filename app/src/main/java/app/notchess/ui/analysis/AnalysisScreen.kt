@@ -521,7 +521,7 @@ private fun MoveRow(position: Position, entry: ExplorerMove, onPlay: (Move) -> U
     ) {
         Text(san, style = ArcadeType.Strong, color = Arcade.Text, modifier = Modifier.width(56.dp), maxLines = 1)
         Text(
-            formatNumber(entry.results.total.toInt()),
+            language.formatCount(entry.results.total),
             style = ArcadeType.Caption,
             color = Arcade.Muted,
             textAlign = TextAlign.End,

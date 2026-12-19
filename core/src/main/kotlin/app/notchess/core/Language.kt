@@ -33,8 +33,18 @@ enum class Language(
         return if (value < 0) "−$grouped" else grouped
     }
 
+    /** A count of games: grouped up to a million, then short ("1.4M", "1,4 M"). */
+    fun formatCount(value: Long): String {
+        if (value < MILLION) return formatNumber(value.toInt())
+        val tenths = (value * 10 + MILLION / 2) / MILLION
+        val whole = formatNumber((tenths / 10).toInt())
+        val short = if (tenths % 10 == 0L || tenths >= 1000) whole else whole + (if (this == FRENCH) "," else ".") + tenths % 10
+        return if (this == FRENCH) "$short\u00A0M" else "${short}M"
+    }
+
     companion object {
         val DEFAULT = ENGLISH
+        private const val MILLION = 1_000_000L
 
         /** The language stored under [code], or the default one. */
         fun fromCode(code: String?): Language = entries.firstOrNull { it.code == code } ?: DEFAULT
