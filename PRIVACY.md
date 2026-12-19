@@ -1,6 +1,6 @@
 # Notchess — Privacy policy / Politique de confidentialité
 
-_Last updated / Dernière mise à jour : 2026-12-17_
+_Last updated / Dernière mise à jour : 2026-12-19_
 
 ## English
 
@@ -15,8 +15,11 @@ Notchess does not collect, store or share any personal data on a server.
     type to `api.chess.com` or `lichess.org` and downloads that player's public games.
   - **Play online on Lichess**: you sign in on lichess.org in your browser; the app
     receives an access token from Lichess, keeps it on your phone, and uses it only
-    to play your games. You can sign out at any time in the app, and revoke the token
+    to play your games and to read the masters' statistics (below). You can sign out at any time in the app, and revoke the token
     on lichess.org.
+  - **Masters page of the explorer**: with your Lichess account linked, the app sends
+    the position on the board (never your games or your name) with your Lichess token
+    to `explorer.lichess.org`, which returns the masters' games statistics.
   These requests go directly from your phone to those sites, under their own privacy
   policies. Notchess has no server of its own.
 - **Notifications**: the daily reminder is scheduled on your phone; nothing is sent
@@ -39,8 +42,12 @@ Notchess ne collecte, ne stocke et ne partage aucune donnée personnelle sur un 
     ce joueur.
   - **Jouer en ligne sur Lichess** : tu te connectes sur lichess.org dans ton
     navigateur ; l'app reçoit un jeton d'accès de Lichess, le garde sur ton téléphone
-    et ne s'en sert que pour jouer tes parties. Tu peux te déconnecter à tout moment
+    et ne s'en sert que pour jouer tes parties et lire les statistiques des maîtres
+    (ci-dessous). Tu peux te déconnecter à tout moment
     dans l'app, et révoquer le jeton sur lichess.org.
+  - **Page Maîtres de l'explorateur** : avec ton compte Lichess relié, l'app envoie
+    la position de l'échiquier (jamais tes parties ni ton nom) avec ton jeton Lichess
+    à `explorer.lichess.org`, qui renvoie les statistiques des parties de maîtres.
   Ces échanges vont directement de ton téléphone à ces sites, selon leurs propres
   règles de confidentialité. Notchess n'a aucun serveur.
 - **Notifications** : le rappel quotidien est programmé sur ton téléphone ; rien

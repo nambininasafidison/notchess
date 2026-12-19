@@ -11,24 +11,24 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 ## Ce que fait l'app
 
 - **Parcours arcade** : 20 mondes, 228 étapes, des règles jusqu'au niveau du
-  moteur. Chaque étape se joue sur l'échiquier, pas de blabla :
+  moteur. Chaque étape se joue sur l'échiquier, sans longs textes :
   - **leçons** : le coach montre (flèches, cases), puis tu trouves le coup,
     tu ramasses des cibles, ou tu joues la position jusqu'au mat, à la
     promotion ou à la nulle contre Stockfish ;
   - **séries d'entraînement** : des puzzles du thème de l'étape ; seules les
-    positions trouvées du premier coup comptent. Plus fort que le monde ? Les
-    puzzles montent avec toi (jusqu'à 300 points au-dessus du monde) ;
+    positions trouvées du premier coup comptent. Les puzzles suivent ton
+    niveau quand il dépasse celui du monde (jusqu'à 300 points au-dessus) ;
   - **contrôle du monde** : 10 positions sur ses thèmes, sans indice, réussi
     avec 7 trouvées du premier coup ;
   - **partie** contre Stockfish un peu sous le boss (à ton niveau si tu es plus
     fort), une victoire suffit ;
   - **révisions** : tes propres erreurs, rejouées ;
   - **boss** à la fin de chaque monde : un match contre Stockfish, **2 victoires
-    sur 3** en alternant les couleurs. Tu vas vite ? Défie le boss suivant en
-    avance et le monde s'ouvre tout de suite.
+    sur 3** en alternant les couleurs. Le boss suivant peut être défié en
+    avance : sa victoire ouvre le monde aussitôt.
   - Les 20 mondes suivent une seule courbe : des marches d'environ 200 points
     au début, où l'on progresse vite, puis de plus en plus petites (environ 100
-    vers le sommet). Les bosses, des niveaux mesurés, vont du débutant (640 au
+    vers le sommet). Les boss, des niveaux mesurés, vont du débutant (640 au
     monde 1) jusqu'à **Stockfish à pleine puissance** au monde 20 : finir le
     parcours, c'est battre le moteur en match. Les séries de puzzles suivent la
     même courbe.
@@ -57,8 +57,8 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 - **Analyse de fin de partie** : toute la partie est analysée en une passe
   après le dernier coup (deux lignes avant chacun de tes coups, et chaque erreur
   ou coup brillant revérifié plus profond : pas de fausse alerte).
-- **Stratégie invisible du coach** : rien ne s'affiche, mais le rythme suit le
-  tien. Tu progresses vite : dès la 2e victoire classée d'affilée, chaque
+- **Rythme adaptatif** : l'adversaire suit ta progression, sans réglage à
+  faire. Tu progresses vite : dès la 2e victoire classée d'affilée, chaque
   victoire relève l'adversaire de +100, sans plafond, et l'Elo monte plus vite.
   Tu progresses lentement : l'adversaire reste au-dessus de toi (jamais moins de
   +30) pour te tirer vers le haut, mais les parties restent gagnables.
@@ -96,10 +96,10 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 - **Import de tes parties** chess.com et Lichess : Stockfish les analyse sur le
   téléphone et tes erreurs partent en révision.
 - **Jeu en ligne sur Lichess** (connexion OAuth sur lichess.org), dans les
-  règles de l'API Lichess : rapide et classique contre n'importe qui, blitz en
-  défi à un ami ou contre l'IA de Lichess ; le bullet et le blitz contre
-  n'importe qui s'ouvrent sur Lichess, puis reviennent dans tes parties. Coach
-  éteint pendant la partie (fair-play), bilan à la fin.
+  règles de l'API Lichess : parties rapides et classiques contre les joueurs
+  de Lichess, blitz en défi à un ami ou contre l'IA de Lichess ; le bullet et le
+  blitz en appariement libre s'ouvrent sur Lichess, puis reviennent dans tes
+  parties. Coach éteint pendant la partie (fair-play), bilan à la fin.
 - Sons, rappel quotidien, coordonnées de l'échiquier, **anglais ou français**
   (anglais par défaut) dans les Réglages.
 - Une partie est **classée** seulement si tu n'as pris aucune aide. Tout est
@@ -148,23 +148,27 @@ partie et résout des puzzles sur un émulateur Android 14 et joint les captures
 
 Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src/main/java/app/notchess/ui/board/PieceVectors.kt`.
 
-## Feuille de route
+## Avancement
 
-1. **Base** : règles, échiquier, design, CI. ✅
+Terminé :
+
+1. **Base** : règles, échiquier, design, CI.
 2. **Parties contre Stockfish** : moteur embarqué, adversaire adaptatif, coach
-   coup par coup. ✅
-3. **Bilan de partie** et **révisions espacées**. ✅
-4. **Leçons interactives**, séries, contrôles, boss et contenu des 20 mondes. ✅
-5. **Tactiques** Lichess, placement, plan du jour. ✅
-6. **Import** chess.com / Lichess et **jeu en ligne** via Lichess. ✅
+   coup par coup.
+3. **Bilan de partie** et **révisions espacées**.
+4. **Leçons interactives**, séries, contrôles, boss et contenu des 20 mondes.
+5. **Tactiques** Lichess, placement, plan du jour.
+6. **Import** chess.com / Lichess et **jeu en ligne** via Lichess.
 7. **Toutes les cadences**, coups anticipés, bilan des deux camps avec
    classement de la partie, statistiques avancées et variantes, historique
-   des parties. ✅
+   des parties.
 8. **Refaire mes erreurs**, explorateur (Stockfish, maîtres, mes parties) et
-   répertoire d'ouvertures avec entraînement. ✅
-9. **Play Store** : fiche, captures et règles prêtes dans
-   [docs/PLAY_STORE.md](docs/PLAY_STORE.md) ; la publication demande ton propre
-   compte développeur Google.
+   répertoire d'ouvertures avec entraînement.
+
+À venir :
+
+9. **Play Store** : fiche, captures et procédure de publication dans
+   [docs/PLAY_STORE.md](docs/PLAY_STORE.md).
 
 ## Licence
 
