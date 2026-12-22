@@ -33,6 +33,10 @@ install() {
   [[ "$answer" == *Success* ]]
 }
 
+# Whether $1 is in the text on the input. Reads it all: with pipefail, a "grep -q" that
+# stops at the first match makes a long answer from the phone count as a failure.
+contains() { [ "$(grep -cF -- "$1" || true)" -gt 0 ]; }
+
 # What is on screen, as XML.
 screen() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -43,7 +47,7 @@ screen() {
 wait_for() {
   local end=$((SECONDS + $2))
   while [ $SECONDS -lt $end ]; do
-    if screen | grep -qiE "(text|content-desc)=\"$1\""; then return 0; fi
+    if [ "$(screen | grep -ciE "(text|content-desc)=\"$1\"" || true)" -gt 0 ]; then return 0; fi
     sleep 1
   done
   return 1
@@ -102,7 +106,7 @@ echo "Version $(version)"
 [ "$(version)" != 2.2.0 ] || fail "still 2.2.0"
 start "Journey"
 adb exec-out screencap -p >"$OUT/updated.png"
-adb shell cat "$PREFS" | grep -q 'name="ci_mark">kept' || fail "the player's data is lost"
+adb shell cat "$PREFS" | contains 'name="ci_mark">kept' || fail "the player's data is lost"
 echo "The player's data is kept."
 
 step "The app signed with the public key alone"
@@ -137,9 +141,17 @@ for _ in $(seq 30); do
   # Android's answer is an error as long as the job is not there.
   adb shell cmd jobscheduler run -f "$PKG" 1 || true
   sleep 3
-  if adb shell dumpsys notification --noredact | grep -qF "Notchess $latest is available"; then announced=yes; break; fi
+  if adb shell dumpsys notification --noredact | contains "Notchess $latest is available"; then announced=yes; break; fi
 done
-[ -n "$announced" ] || { adb shell dumpsys jobscheduler "$PKG" >"$OUT/jobs.txt" || true; fail "the new version is not announced"; }
+if [ -z "$announced" ]; then
+  echo "What the app knows:"
+  adb shell cat "$PREFS" | grep -E 'name="update_(checked_at|announced|automatic|notifies)"' || echo "  no look at GitHub went through"
+  echo "Its notifications:"
+  adb shell dumpsys notification --noredact | grep -A 12 "NotificationRecord.*$PKG" || echo "  none"
+  echo "Its job:"
+  adb shell dumpsys jobscheduler "$PKG" | tail -60 || true
+  fail "the new version is not announced"
+fi
 adb shell cmd statusbar expand-notifications
 wait_for "Notchess $latest is available" 30 || { screen >"$OUT/screen.xml"; fail "the notification is not shown"; }
 sleep 1
@@ -155,7 +167,7 @@ tap "Update" || fail "no button to update"
 # Android's own screen, once the file is downloaded and checked.
 installer=""
 for _ in $(seq 150); do
-  if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity" | grep -qi packageinstaller; then installer=yes; break; fi
+  if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity" | contains packageinstaller; then installer=yes; break; fi
   sleep 2
 done
 [ -n "$installer" ] || { screen >"$OUT/screen.xml"; fail "Android's installation screen does not open"; }
@@ -168,5 +180,5 @@ for _ in $(seq 60); do
 done
 echo "From $before to $(version)"
 [ "$(version)" = "$latest" ] || fail "version $(version) instead of $latest"
-adb shell cat "$PREFS" | grep -q 'name="ci_mark">kept' || fail "the player's data is lost"
+adb shell cat "$PREFS" | contains 'name="ci_mark">kept' || fail "the player's data is lost"
 echo "Updated from GitHub, the player's data is kept."
