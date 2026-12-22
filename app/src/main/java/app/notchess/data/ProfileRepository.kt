@@ -10,6 +10,7 @@ import app.notchess.core.coach.EngineLadder
 import app.notchess.core.coach.MoveQuality
 import app.notchess.core.course.BossMatch
 import app.notchess.core.course.CourseProgress
+import app.notchess.core.course.Curriculum
 import app.notchess.core.course.Stage
 import app.notchess.core.play.GameSummary
 import app.notchess.core.play.MistakeContext
@@ -42,8 +43,9 @@ class ProfileRepository(
         private set
 
     init {
-        // Progress saved by the first release is brought up to date once.
-        if (store.get(KEY_JOURNEY) == null) save(profile)
+        // Progress saved by the first release is brought up to date once; a placement
+        // made before it opened worlds is saved once (see [load]).
+        if (store.get(KEY_JOURNEY) == null || store.get(KEY_PLACED_WORLD) == null) save(profile)
     }
 
     /** Game against Stockfish in progress, to resume; null if there is none. */
@@ -123,6 +125,7 @@ class ProfileRepository(
         update(
             p.copy(
                 rating = rating,
+                progress = if (summary.rated) p.progress.afterRatedGame(rating.elo, settled = !rating.isProvisional) else p.progress,
                 gamesPlayed = p.gamesPlayed + 1,
                 wins = p.wins + if (summary.playerScore == 1.0) 1 else 0,
                 draws = p.draws + if (summary.playerScore == 0.5) 1 else 0,
@@ -137,10 +140,19 @@ class ProfileRepository(
         update(profile.copy(recentAccuracy = (profile.recentAccuracy + accuracy).takeLast(PlayerProfile.RECENT_GAMES)))
     }
 
-    /** Starting Elo from the placement test; only before the first rated game. */
+    /**
+     * Starting Elo from the placement test, and the journey's world for it; only before
+     * the first rated game.
+     */
     fun applyPlacement(elo: Int) {
         if (profile.ratedGames > 0) return
-        update(profile.copy(rating = profile.rating.copy(value = elo.coerceIn(Elo.MIN, Elo.MAX).toDouble())))
+        val value = elo.coerceIn(Elo.MIN, Elo.MAX)
+        update(
+            profile.copy(
+                rating = profile.rating.copy(value = value.toDouble()),
+                progress = profile.progress.placedIn(Curriculum.placementWorld(value)),
+            ),
+        )
     }
 
     fun completeStage(stage: Stage) {
@@ -178,15 +190,25 @@ class ProfileRepository(
 
     private fun load(): PlayerProfile {
         fun int(key: String, default: Int) = store.get(key)?.toIntOrNull() ?: default
+        val rating = ratings.load()
+        val stages = CourseProgress(store.get(KEY_STAGES).orEmpty().split(',').filter { it.isNotBlank() }.toSet())
+            .let { if (store.get(KEY_JOURNEY) == null) it.fromFirstRelease() else it }
+        val placed = store.get(KEY_PLACED_WORLD)?.toIntOrNull()
+        val progress = when {
+            placed != null -> stages.copy(placedWorld = placed.coerceIn(1, Curriculum.WORLDS), placementSettling = store.get(KEY_PLACEMENT_SETTLING) == "1")
+            // A profile saved before the placement opened worlds: a rating still provisional
+            // places the player now. A new profile is placed by the welcome screen.
+            store.get(KEY_ELO) != null && rating.isProvisional -> stages.placedIn(Curriculum.placementWorld(rating.elo))
+            else -> stages
+        }
         return PlayerProfile(
-            rating = ratings.load(),
+            rating = rating,
             gamesPlayed = int(KEY_GAMES, 0),
             wins = int(KEY_WINS, 0),
             draws = int(KEY_DRAWS, 0),
             losses = int(KEY_LOSSES, 0),
             recentAccuracy = store.get(KEY_ACCURACY).orEmpty().split(',').mapNotNull { it.toDoubleOrNull() },
-            progress = CourseProgress(store.get(KEY_STAGES).orEmpty().split(',').filter { it.isNotBlank() }.toSet())
-                .let { if (store.get(KEY_JOURNEY) == null) it.fromFirstRelease() else it },
+            progress = progress,
             bossMatches = store.get(KEY_BOSS_MATCHES).orEmpty().split(',').mapNotNull { entry ->
                 val (id, match) = entry.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
                 BossMatch.decode(match)?.let { id to it }
@@ -208,6 +230,8 @@ class ProfileRepository(
         store.put(KEY_ACCURACY, p.recentAccuracy.joinToString(",") { String.format(Locale.ROOT, "%.1f", it) })
         store.put(KEY_STAGES, p.progress.completed.sorted().joinToString(","))
         store.put(KEY_JOURNEY, JOURNEY_VERSION)
+        store.put(KEY_PLACED_WORLD, p.progress.placedWorld.toString())
+        store.put(KEY_PLACEMENT_SETTLING, if (p.progress.placementSettling) "1" else "0")
         store.put(KEY_BOSS_MATCHES, p.bossMatches.entries.joinToString(",") { "${it.key}=${it.value.encode()}" })
         store.put(KEY_HISTORY, p.historyDone.sorted().joinToString(","))
         store.put(KEY_REVIEWS, p.reviews.joinToString("\n", transform = ::encodeReview))
@@ -296,6 +320,8 @@ class ProfileRepository(
         private const val KEY_JOURNEY = "journey"
         private const val JOURNEY_VERSION = "2"
         private const val KEY_BOSS_MATCHES = "boss_matches"
+        private const val KEY_PLACED_WORLD = "placed_world"
+        private const val KEY_PLACEMENT_SETTLING = "placement_settling"
         private const val KEY_HISTORY = "history_chapters"
         private const val KEY_REVIEWS = "reviews"
         private const val KEY_REVIEW_ANSWERS = "review_answers"

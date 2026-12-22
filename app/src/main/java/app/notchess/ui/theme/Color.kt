@@ -1,6 +1,7 @@
 package app.notchess.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
 /** "Night arcade" palette. */
 object Arcade {
@@ -46,4 +47,45 @@ object Arcade {
     val Red = Color(0xFFFF4D5E)
     val RedLight = Color(0xFFFF7A85)
     val Cyan = Color(0xFF19B5D8)
+}
+
+/** The journey's daylight palette: a light page where each world has its own colour. */
+object Day {
+    val Background = Color(0xFFFAFAFC)
+    val Surface = Color(0xFFF0F2F7)
+    val Raised = Color(0xFFFFFFFF)
+    val Locked = Color(0xFFE5E8EE)
+    val LockedShadow = Color(0xFFCAD0DA)
+    val LockedInk = Color(0xFFA1A8B6)
+    val Path = Color(0xFFDDE1E9)
+    val Ink = Color(0xFF1B1D24)
+    val InkSoft = Color(0xFF454A57)
+    val Muted = Color(0xFF6B7182)
+    val Green = Color(0xFF178A47)
+    val Scrim = Color(0x73161820)
+}
+
+/**
+ * A world's colours: [face] for its banner and stages, [shadow] for their raised edge,
+ * [tint] for soft fills, and [deep] for text on light backgrounds.
+ */
+data class WorldColors(val face: Color, val shadow: Color, val tint: Color, val deep: Color) {
+    /** The raised edge of a [tint] fill. */
+    val tintShadow: Color get() = lerp(tint, face, 0.35f)
+
+    companion object {
+        private val palette = listOf(
+            WorldColors(Color(0xFF3B55E6), Color(0xFF2638B0), Color(0xFFE6EAFF), Color(0xFF2A3DB8)),
+            WorldColors(Color(0xFFEE5236), Color(0xFFB8371F), Color(0xFFFFE8E2), Color(0xFFB63A22)),
+            WorldColors(Color(0xFF0E9C89), Color(0xFF09705F), Color(0xFFDCF4EF), Color(0xFF0A7666)),
+            WorldColors(Color(0xFF7A4FE6), Color(0xFF5733B5), Color(0xFFEEE8FF), Color(0xFF5C37BE)),
+            WorldColors(Color(0xFFEA7410), Color(0xFFB15606), Color(0xFFFFEFDD), Color(0xFFA34F06)),
+            WorldColors(Color(0xFFD93C84), Color(0xFFA42963), Color(0xFFFFE6F1), Color(0xFFA62A65)),
+            WorldColors(Color(0xFF0A8CCC), Color(0xFF066797), Color(0xFFDFF2FC), Color(0xFF07699B)),
+            WorldColors(Color(0xFF219F57), Color(0xFF157540), Color(0xFFE0F5E8), Color(0xFF157843)),
+        )
+
+        /** World [number]'s colours: the palette in turn. */
+        fun of(number: Int): WorldColors = palette[(number - 1).mod(palette.size)]
+    }
 }

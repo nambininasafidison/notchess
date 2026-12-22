@@ -394,6 +394,19 @@ object Curriculum {
         return EngineLadder.playable(nextOpponent).coerceIn(elo, worldOf(stage).bossElo)
     }
 
+    /**
+     * How far above a world's boss the placement must put a player to start past it:
+     * the placement is a first estimate, so the player starts where they still learn.
+     */
+    const val PLACEMENT_MARGIN = 100
+
+    /**
+     * The world a player rated [elo] starts in: past every boss they should beat clearly
+     * ([PLACEMENT_MARGIN] above it), at the first one that still matches their level.
+     */
+    fun placementWorld(elo: Int): Int =
+        1 + worlds.dropLast(1).takeWhile { elo >= it.bossElo + PLACEMENT_MARGIN }.size
+
     /** How a stage's positions count (practice, review, test). */
     fun drillScore(stage: Stage): DrillScore = when (stage.kind) {
         StageKind.MASTERY -> DrillScore(stage.steps, DrillRule.TEST, passMark = MASTERY_PASS)
@@ -423,8 +436,19 @@ enum class StageState {
  * ahead"). The boss then counts as done, the world's stages open in order, and the
  * world after it opens once all of them are done. Only stage ids are stored, so a
  * progress saved before skipping existed (always a prefix of the journey) reads the same.
+ *
+ * The placement opens the worlds up to [placedWorld] ([Curriculum.placementWorld] of
+ * the player's first rating). While the rating settles ([placementSettling]), each
+ * rated game can lower it to the world of the new rating, never raise it: what lies
+ * above is opened by the player. Worlds the player opened on their own stay open.
  */
-data class CourseProgress(val completed: Set<String> = emptySet()) {
+data class CourseProgress(
+    val completed: Set<String> = emptySet(),
+    /** The furthest world the placement opened; 1 without a placement. */
+    val placedWorld: Int = 1,
+    /** The placement still follows the rating down, until the rating is settled. */
+    val placementSettling: Boolean = false,
+) {
     /**
      * The coach's next stage: the first stage not done in the furthest open world
      * (after a skip, the journey goes on from there), or, at the very end, one left
@@ -442,12 +466,31 @@ data class CourseProgress(val completed: Set<String> = emptySet()) {
     val currentWorld: World
         get() = currentStage?.let { Curriculum.worldOf(it) } ?: Curriculum.worlds.last()
 
-    /** A world can be played: the first one, one after a finished world, or one whose boss was beaten. */
+    /**
+     * A world can be played: one the placement opened, one after a finished world, or one
+     * whose boss was beaten.
+     */
     fun isOpen(world: World): Boolean {
-        if (world.number == 1) return true
-        if (world.stages.any { it.id in completed }) return true
+        if (world.number <= placedWorld) return true
+        if (world.boss.id in completed) return true
         val previous = Curriculum.worlds.firstOrNull { it.number == world.number - 1 } ?: return true
-        return previous.stages.all { it.id in completed }
+        if (previous.stages.all { it.id in completed }) return true
+        // Begun after the previous boss was beaten: stages added later to the previous
+        // world do not close it again.
+        return previous.boss.id in completed && world.stages.any { it.id in completed }
+    }
+
+    /** Placed in [world] by the placement: it and the worlds before it open. */
+    fun placedIn(world: Int): CourseProgress =
+        copy(placedWorld = world.coerceIn(1, Curriculum.WORLDS), placementSettling = true)
+
+    /**
+     * After a rated game that leaves the rating at [elo]: while the placement settles, it
+     * goes down to the world of [elo], never up; it stays as it is once [settled].
+     */
+    fun afterRatedGame(elo: Int, settled: Boolean): CourseProgress {
+        if (!placementSettling) return this
+        return copy(placedWorld = minOf(placedWorld, Curriculum.placementWorld(elo)), placementSettling = !settled)
     }
 
     /** The player may challenge this world's boss before the world opens: it comes right after an open world. */

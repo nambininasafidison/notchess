@@ -39,6 +39,7 @@ import app.notchess.core.Language
 import app.notchess.core.Side
 import app.notchess.core.coach.Placement
 import app.notchess.core.coach.SelfAssessedLevel
+import app.notchess.core.course.Curriculum
 import app.notchess.data.PuzzleRepository
 import app.notchess.data.SettingsRepository
 import app.notchess.data.SoundPlayer
@@ -52,6 +53,7 @@ import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.RisingKing
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -288,10 +290,12 @@ private fun PlacementResult(placement: Placement, onDone: (Placement) -> Unit) {
         RisingKing(Modifier.size(96.dp), animated = false)
         Text(tr("Your starting level", "Ton niveau de départ"), style = ArcadeType.Label, color = Arcade.CobaltLight)
         Text(formatNumber(placement.gameElo), style = ArcadeType.Display, color = Arcade.Text)
+        val world = Curriculum.worlds[Curriculum.placementWorld(placement.gameElo) - 1]
+        val worldTitle = world.title(LocalLanguage.current)
         Text(
             tr(
-                "Your training starts here.",
-                "Ton entraînement commence ici.",
+                "You start in world ${world.number}: $worldTitle.",
+                "Tu commences au monde ${world.number} : $worldTitle.",
             ),
             style = ArcadeType.Body,
             color = Arcade.TextSoft,

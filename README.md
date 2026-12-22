@@ -11,7 +11,8 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 ## Ce que fait l'app
 
 - **Parcours arcade** : 20 mondes, 228 étapes, des règles jusqu'au niveau du
-  moteur. Chaque étape se joue sur l'échiquier, sans longs textes :
+  moteur, sur une carte claire où chaque monde a sa couleur. Chaque étape se
+  joue sur l'échiquier, sans longs textes :
   - **leçons** : le coach montre (flèches, cases), puis tu trouves le coup,
     tu ramasses des cibles, ou tu joues la position jusqu'au mat, à la
     promotion ou à la nulle contre Stockfish ;
@@ -38,7 +39,9 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 - **Plan du jour** : une étape, des révisions, des puzzles et une partie
   classée, dosés selon tes 14 derniers jours.
 - **Test de placement** au premier lancement : 8 puzzles pour fixer ton niveau
-  de départ (ou choisis-le toi-même).
+  de départ (ou choisis-le toi-même). Le Parcours commence au monde de ce
+  niveau ; tant que l'Elo est provisoire, il peut redescendre au monde de l'Elo
+  calculé, jamais monter.
 - **Parties contre Stockfish 19**, embarqué dans l'app (hors ligne).
   L'adversaire joue un peu au-dessus de ton Elo (+60), d'environ 350 jusqu'à
   Stockfish à pleine puissance (environ 3350), ou à la force que tu choisis.

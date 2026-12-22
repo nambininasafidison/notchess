@@ -16,7 +16,7 @@ android {
         targetSdk = 35
         // Each CI build gets a higher version code, as the Play Store requires.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 1
-        versionName = "2.1.1"
+        versionName = "2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

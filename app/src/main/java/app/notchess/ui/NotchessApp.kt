@@ -80,6 +80,7 @@ import app.notchess.core.Side
 import app.notchess.ui.settings.AboutScreen
 import app.notchess.ui.settings.SettingsScreen
 import app.notchess.ui.theme.Arcade
+import app.notchess.ui.theme.Day
 
 enum class Tab(val label: LocalizedText, val icon: ImageVector) {
     JOURNEY(LocalizedText("Journey", "Parcours"), AppIcons.Map),
@@ -358,7 +359,11 @@ private fun AppContent(services: AppServices) {
                         LessonScreen(services, champion.stage, onClose = { overlay = Overlay.HISTORY })
                     }
                 }
-                Overlay.NONE -> savedScreens.SaveableStateProvider(TABS_STATE) { Column(Modifier.fillMaxSize()) {
+                Overlay.NONE -> savedScreens.SaveableStateProvider(TABS_STATE) { Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(if (tab == Tab.JOURNEY) Day.Background else Arcade.Background),
+                ) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (tab) {
                             Tab.JOURNEY -> JourneyScreen(
@@ -426,7 +431,7 @@ private fun AppContent(services: AppServices) {
                             )
                         }
                     }
-                    BottomNav(selected = tab, onSelect = { tab = it })
+                    BottomNav(selected = tab, onSelect = { tab = it }, light = tab == Tab.JOURNEY)
                 } }
             }
         }
@@ -436,9 +441,10 @@ private fun AppContent(services: AppServices) {
 /**
  * The tabs along the bottom: icons alone, grouped in the middle, right on the screen; the
  * current one on a soft rounded pill. Each tab still says its name to screen readers.
+ * [light] under the journey's light page.
  */
 @Composable
-private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
+private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit, light: Boolean = false) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -450,7 +456,14 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
         for (tab in Tab.entries) {
             val active = tab == selected
             val label = tab.label.localized()
-            val pill by animateColorAsState(if (active) Arcade.Surface2 else Color.Transparent, label = "tab")
+            val pill by animateColorAsState(
+                when {
+                    !active -> Color.Transparent
+                    light -> Day.Surface
+                    else -> Arcade.Surface2
+                },
+                label = "tab",
+            )
             Box(
                 Modifier
                     .size(width = 60.dp, height = 42.dp)
@@ -463,7 +476,10 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
                 Icon(
                     tab.icon,
                     contentDescription = null,
-                    tint = if (active) Arcade.Text else Arcade.Inactive,
+                    tint = when {
+                        light -> if (active) Day.Ink else Day.Muted
+                        else -> if (active) Arcade.Text else Arcade.Inactive
+                    },
                     modifier = Modifier.size(24.dp),
                 )
             }
