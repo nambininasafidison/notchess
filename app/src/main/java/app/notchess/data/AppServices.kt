@@ -13,6 +13,8 @@ class AppServices(
     val settings: SettingsRepository,
     val sounds: SoundPlayer = SoundPlayer.SILENT,
     val reminders: Reminders = Reminders.NONE,
+    /** Whether the player wants notifications at all. */
+    val notifications: NotificationAccess = NotificationAccess.NONE,
     /** Version shown in "About". */
     val version: String = "dev",
     /** The last finished games, for their reports. */

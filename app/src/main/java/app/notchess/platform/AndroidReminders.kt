@@ -1,6 +1,5 @@
 package app.notchess.platform
 
-import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,12 +7,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import app.notchess.MainActivity
 import app.notchess.R
 import app.notchess.data.Reminders
-import java.lang.ref.WeakReference
 import java.util.Calendar
 
 /**
@@ -21,19 +16,6 @@ import java.util.Calendar
  * posts a notification in the player's language. Rescheduled after a reboot.
  */
 class AndroidReminders(private val context: Context) : Reminders {
-    override val needsPermission: Boolean
-        get() = Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-
-    override fun requestPermission(onResult: (Boolean) -> Unit) {
-        val activity = currentActivity?.get()
-        if (activity == null || !needsPermission) {
-            onResult(!needsPermission)
-            return
-        }
-        activity.requestNotificationPermission(onResult)
-    }
-
     override fun schedule(enabled: Boolean, hour: Int) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         val intent = pendingIntent(context)
@@ -45,10 +27,6 @@ class AndroidReminders(private val context: Context) : Reminders {
     companion object {
         private const val CHANNEL = "training"
         private const val NOTIFICATION_ID = 1
-
-        /** The visible activity, to ask for permissions. */
-        @Volatile
-        var currentActivity: WeakReference<MainActivity>? = null
 
         private fun pendingIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
             context,
@@ -92,23 +70,16 @@ class AndroidReminders(private val context: Context) : Reminders {
                     "Ta prochaine étape t'attend. Cinq minutes suffisent.",
                 )
             }
-            val open = PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
             val notification = android.app.Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(language.pick("Time to train", "C'est l'heure de t'entraîner"))
                 .setContentText(text)
                 .setStyle(android.app.Notification.BigTextStyle().bigText(text))
-                .setContentIntent(open)
+                .setContentIntent(AndroidNotifications.openApp(context))
                 .setAutoCancel(true)
                 .build()
             runCatching { manager.notify(NOTIFICATION_ID, notification) }
         }
-
     }
 }
 

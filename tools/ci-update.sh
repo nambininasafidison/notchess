@@ -3,7 +3,9 @@
 #  1. Version 2.2.0 (signed with the public key) updates to this build (signed with a
 #     throwaway private key, through the rotation of tools/sign-apk.sh) and keeps its data.
 #  2. Android 9 and later then refuse the same app signed with the public key alone.
-#  3. An older version finds the newest release on GitHub, downloads and installs it.
+#  3. An older version, closed, announces the newest release on GitHub by a notification,
+#     which opens the app on it.
+#  4. It then downloads the release and installs it.
 set -euo pipefail
 PKG="io.github.nambininasafidison.notchess"
 APKS="dist/update-test"
@@ -114,7 +116,7 @@ else
   echo "Refused, as it should be."
 fi
 
-step "The app updates itself from GitHub"
+step "A new version is announced while the app is closed"
 adb uninstall "$PKG" >/dev/null
 install "$APKS/older.apk" || fail "the older version does not install"
 write_player
@@ -126,6 +128,27 @@ if [ -z "$latest" ]; then
   echo "::warning::GitHub does not answer from this machine: self-update not tested"
   exit 0
 fi
+[ "$SDK" -lt 33 ] || adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+adb shell input keyevent KEYCODE_HOME
+# What Android tells an app it has just updated: the daily look is set up without opening it.
+adb shell am broadcast -f 32 -a android.intent.action.MY_PACKAGE_REPLACED -n "$PKG/app.notchess.platform.ReminderReceiver" >/dev/null
+announced=""
+for _ in $(seq 30); do
+  # Android's answer is an error as long as the job is not there.
+  adb shell cmd jobscheduler run -f "$PKG" 1 || true
+  sleep 3
+  if adb shell dumpsys notification --noredact | grep -qF "Notchess $latest is available"; then announced=yes; break; fi
+done
+[ -n "$announced" ] || { adb shell dumpsys jobscheduler "$PKG" >"$OUT/jobs.txt" || true; fail "the new version is not announced"; }
+adb shell cmd statusbar expand-notifications
+wait_for "Notchess $latest is available" 30 || { screen >"$OUT/screen.xml"; fail "the notification is not shown"; }
+sleep 1
+adb exec-out screencap -p >"$OUT/notification.png"
+tap "Notchess $latest is available" || fail "the notification cannot be tapped"
+wait_for "Update" 60 || { screen >"$OUT/screen.xml"; fail "the notification does not open the new version"; }
+echo "Announced once closed, and opened by a tap."
+
+step "The app updates itself from GitHub"
 start "Update"
 adb exec-out screencap -p >"$OUT/sheet.png"
 tap "Update" || fail "no button to update"

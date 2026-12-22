@@ -15,6 +15,7 @@ object AppIcons {
     val Review by lazy { stroke("review", "M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5") }
     val Trend by lazy { stroke("trend", "M3 17l6-6 4 4 8-8", "M15 7h6v6") }
     val Check by lazy { stroke("check", "M5 12.5l4.5 4.5L19 7.5", width = 3f) }
+    val Bell by lazy { stroke("bell", "M6 9.5a6 6 0 0 1 12 0c0 5.5 2.2 7 2.2 7H3.8S6 15 6 9.5z", "M10 20.2a2.2 2.2 0 0 0 4 0", width = 2.2f) }
     val Book by lazy {
         stroke(
             "book",

@@ -57,6 +57,15 @@ class SettingsRepository(private val store: KeyValueStore) {
     var onboarded by mutableStateOf(store.get(KEY_ONBOARDED) == "yes")
         private set
 
+    /** The app has proposed its notifications once; afterwards they are found in the settings. */
+    var notificationsProposed by mutableStateOf(store.get(KEY_NOTIFICATIONS_PROPOSED) == "yes")
+        private set
+
+    fun markNotificationsProposed() {
+        notificationsProposed = true
+        store.put(KEY_NOTIFICATIONS_PROPOSED, "yes")
+    }
+
     fun completeOnboarding() {
         onboarded = true
         store.put(KEY_ONBOARDED, "yes")
@@ -116,6 +125,7 @@ class SettingsRepository(private val store: KeyValueStore) {
         private const val KEY_REMINDER_HOUR = "reminder_hour"
         private const val KEY_COORDINATES = "coordinates"
         private const val KEY_ONBOARDED = "onboarded"
+        private const val KEY_NOTIFICATIONS_PROPOSED = "notifications_proposed"
         private const val KEY_PREMOVE = "premove"
         private const val KEY_GAME_SETUP = "game_setup"
         private const val KEY_FREE_CLOCK = "free_board_clock"

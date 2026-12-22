@@ -98,6 +98,16 @@ class AppUpdateTest {
     }
 
     @Test
+    fun oneNoticePerVersionAndSilentAtNight() {
+        val v = AppVersion(2, 4, 0)
+        assertTrue(UpdatePolicy.shouldAnnounce(v, null))
+        assertFalse(UpdatePolicy.shouldAnnounce(v, v))
+        assertTrue(UpdatePolicy.shouldAnnounce(AppVersion(2, 4, 1), v))
+        assertFalse(UpdatePolicy.shouldAnnounce(AppVersion(2, 3, 9), v))
+        assertEquals((9..20).toList(), (0..23).filterNot(UpdatePolicy::isQuietHour))
+    }
+
+    @Test
     fun onlyANewerVersionIsAnUpdate() {
         val release = assertNotNull(ReleaseFeed.parse(answer()))
         assertTrue(UpdatePolicy.isNewer(release, AppVersion(2, 2, 0)))

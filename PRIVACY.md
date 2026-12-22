@@ -10,8 +10,8 @@ Notchess does not collect, store or share any personal data on a server.
 - Your games, ratings, progress, reviews and settings are stored **only on your
   phone**, in the app's private storage. Uninstalling the app deletes them.
 - The chess engine (Stockfish) runs **on your phone**.
-- **New versions**: once a day, the app asks `api.github.com` for its latest
-  version. The request carries nothing about you or your games. A new version is
+- **New versions**: once a day, even while it is closed, the app asks
+  `api.github.com` for its latest version. The request carries nothing about you or your games. A new version is
   downloaded from GitHub only if you accept it. You can turn this check off in the
   settings. The Play Store version does not do this.
 - Otherwise, the app connects to the internet only when **you** ask it to:
@@ -26,8 +26,8 @@ Notchess does not collect, store or share any personal data on a server.
     to `explorer.lichess.org`, which returns the masters' games statistics.
   These requests go directly from your phone to those sites, under their own privacy
   policies. Notchess has no server of its own.
-- **Notifications**: the daily reminder is scheduled on your phone; nothing is sent
-  anywhere.
+- **Notifications**: the daily reminder and the news of a new version are prepared on
+  your phone, without any notification server. Each can be turned off in the settings.
 
 Contact: open an issue at https://github.com/nambininasafidison/notchess/issues
 
@@ -40,8 +40,8 @@ Notchess ne collecte, ne stocke et ne partage aucune donnée personnelle sur un 
   enregistrés **uniquement sur ton téléphone**, dans l'espace privé de l'app.
   Désinstaller l'app les efface.
 - Le moteur d'échecs (Stockfish) tourne **sur ton téléphone**.
-- **Nouvelles versions** : une fois par jour, l'app demande à `api.github.com` quelle
-  est sa dernière version. La requête ne contient rien sur toi ni sur tes parties. Une
+- **Nouvelles versions** : une fois par jour, même fermée, l'app demande à
+  `api.github.com` quelle est sa dernière version. La requête ne contient rien sur toi ni sur tes parties. Une
   nouvelle version n'est téléchargée depuis GitHub que si tu l'acceptes. Tu peux
   désactiver cette vérification dans les réglages. La version du Play Store ne le fait
   pas.
@@ -59,7 +59,8 @@ Notchess ne collecte, ne stocke et ne partage aucune donnée personnelle sur un 
     à `explorer.lichess.org`, qui renvoie les statistiques des parties de maîtres.
   Ces échanges vont directement de ton téléphone à ces sites, selon leurs propres
   règles de confidentialité. Notchess n'a aucun serveur.
-- **Notifications** : le rappel quotidien est programmé sur ton téléphone ; rien
-  n'est envoyé nulle part.
+- **Notifications** : le rappel quotidien et l'annonce d'une nouvelle version sont
+  préparés sur ton téléphone, sans serveur de notifications. Chacun se désactive dans
+  les réglages.
 
 Contact : ouvre une issue sur https://github.com/nambininasafidison/notchess/issues

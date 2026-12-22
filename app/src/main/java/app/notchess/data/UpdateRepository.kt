@@ -9,6 +9,8 @@ import app.notchess.core.update.ReleaseFeed
 import app.notchess.core.update.ReleaseFile
 import app.notchess.core.update.UpdatePolicy
 import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -73,8 +75,9 @@ enum class UpdateStage {
 enum class UpdateCheck { IDLE, CHECKING, UP_TO_DATE, FAILED }
 
 /**
- * New versions of the app: looks for them once a day (or when asked), tells the player,
- * then downloads and installs the one they accept. Compose state.
+ * New versions of the app: looks for them once a day (or when asked), tells the player, in
+ * the app or by a notification when it is closed, then downloads and installs the one they
+ * accept. Compose state.
  */
 class UpdateRepository(
     private val store: KeyValueStore,
@@ -82,6 +85,7 @@ class UpdateRepository(
     private val installer: UpdateInstaller,
     installedVersion: String,
     private val scope: CoroutineScope,
+    private val notices: UpdateNotices = UpdateNotices.NONE,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val installed = AppVersion.parse(installedVersion)
@@ -91,6 +95,10 @@ class UpdateRepository(
 
     /** Looks for a new version by itself, once a day. */
     var automatic by mutableStateOf(store.get(KEY_AUTOMATIC) != "off")
+        private set
+
+    /** Tells the player about it by a notification too, if the phone allows them. */
+    var notifies by mutableStateOf(store.get(KEY_NOTIFIES) != "off")
         private set
 
     /** The newer version, once known. */
@@ -131,9 +139,16 @@ class UpdateRepository(
     /** The file has just been downloaded, and nothing was done with it yet. */
     private var fresh = false
 
+    init {
+        scheduleNotices()
+    }
+
     /** To call when the tabs are shown: finds the version already known, and looks for a new one when a day has gone by. */
     fun refresh() {
-        if (!isEnabled || refreshing?.isActive == true) return
+        if (!isEnabled) return
+        // The player may have changed their mind in the phone's settings.
+        scheduleNotices()
+        if (refreshing?.isActive == true) return
         refreshing = scope.launch {
             if (!restored) restore()
             if (automatic && UpdatePolicy.isCheckDue(store.get(KEY_CHECKED_AT)?.toLongOrNull(), clock())) look()
@@ -146,7 +161,10 @@ class UpdateRepository(
             show(known)
         } else {
             // Installed, or nothing under way: the files are no longer needed.
-            if (known != null) store.put(KEY_RELEASE, null)
+            if (known != null) {
+                store.put(KEY_RELEASE, null)
+                notices.cancel()
+            }
             installer.clean(keep = null)
         }
         restored = true
@@ -168,9 +186,62 @@ class UpdateRepository(
         }
     }
 
+    /**
+     * To call now and then while the app is closed: looks for a new version when a day has
+     * gone by, and tells the player once about each.
+     */
+    fun checkInBackground(): Job {
+        val previous = refreshing
+        return scope.launch {
+            if (!wantsNotices) return@launch
+            previous?.join()
+            if (!restored) restore()
+            if (UpdatePolicy.isCheckDue(store.get(KEY_CHECKED_AT)?.toLongOrNull(), clock())) look()
+            val found = release ?: return@launch
+            // On screen, the app shows it itself.
+            if (notices.isAppOpen) return@launch
+            if (!UpdatePolicy.shouldAnnounce(found.version, AppVersion.parse(store.get(KEY_ANNOUNCED)))) return@launch
+            store.put(KEY_ANNOUNCED, found.version.toString())
+            val hour = Instant.ofEpochMilli(clock()).atZone(ZoneId.systemDefault()).hour
+            notices.post(found, quiet = UpdatePolicy.isQuietHour(hour))
+        }.also { refreshing = it }
+    }
+
+    /** The player tapped the notification: brings the new version up, even one put off before. */
+    fun open() {
+        if (!isEnabled) return
+        val previous = refreshing
+        refreshing = scope.launch {
+            previous?.join()
+            if (!restored) restore()
+            if (release != null && stage != UpdateStage.DOWNLOADING) prompt = true
+        }
+    }
+
+    /** To call when the app itself shows the new version: no notification is needed any more. */
+    fun seen() {
+        val version = release?.version ?: return
+        store.put(KEY_ANNOUNCED, version.toString())
+        notices.cancel()
+    }
+
+    private val wantsNotices: Boolean get() = isEnabled && automatic && notifies && notices.isAllowed
+
+    private fun scheduleNotices() {
+        if (isEnabled) notices.schedule(wantsNotices)
+    }
+
     fun changeAutomatic(enabled: Boolean) {
         automatic = enabled
         store.put(KEY_AUTOMATIC, if (enabled) "on" else "off")
+        scheduleNotices()
+    }
+
+    /** Notifications about new versions; they need the app to look for them by itself. */
+    fun changeNotifies(enabled: Boolean) {
+        notifies = enabled
+        store.put(KEY_NOTIFIES, if (enabled) "on" else "off")
+        if (enabled && !automatic) changeAutomatic(true) else scheduleNotices()
     }
 
     /** "Later": the same version is not brought up again for a few days. */
@@ -279,6 +350,10 @@ class UpdateRepository(
 
     private companion object {
         const val KEY_AUTOMATIC = "update_automatic"
+        const val KEY_NOTIFIES = "update_notifies"
+
+        /** The last version the player was told about. */
+        const val KEY_ANNOUNCED = "update_announced"
         const val KEY_CHECKED_AT = "update_checked_at"
         const val KEY_RELEASE = "update_release"
 

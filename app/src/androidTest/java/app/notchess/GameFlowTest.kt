@@ -2,6 +2,7 @@ package app.notchess
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -30,6 +31,7 @@ import app.notchess.core.puzzle.PuzzleLibrary
 import app.notchess.platform.AndroidServices
 import java.io.File
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +50,14 @@ class GameFlowTest {
     val compose = createEmptyComposeRule()
 
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /** Already allowed, the notifications are not proposed over the tabs after the first game. */
+    @Before
+    fun allowNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     @Test
     fun playAGameWithTheCoach() {
