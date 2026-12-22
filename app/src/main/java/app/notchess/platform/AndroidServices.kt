@@ -11,8 +11,10 @@ import app.notchess.data.ProfileRepository
 import app.notchess.data.PuzzleRepository
 import app.notchess.data.RepertoireRepository
 import app.notchess.data.SettingsRepository
+import app.notchess.data.UpdateRepository
 import app.notchess.core.puzzle.PuzzleLibrary
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.withContext
 
 /** The app's services, created once for the whole process. */
@@ -26,6 +28,7 @@ object AndroidServices {
             val store = PreferencesStore(app.getSharedPreferences("notchess", Context.MODE_PRIVATE))
             val settings = SettingsRepository(store)
             val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
+            val http = AndroidHttp(userAgent = "Notchess/$version (Android chess coach)")
             AppServices(
                 engines = AndroidStockfish(app),
                 profiles = ProfileRepository(store),
@@ -34,12 +37,13 @@ object AndroidServices {
                 sounds = AndroidSounds(settings),
                 reminders = AndroidReminders(app),
                 version = version,
-                http = AndroidHttp(userAgent = "Notchess/$version (Android chess coach)"),
+                http = http,
                 accounts = AccountsRepository(store),
                 browser = AndroidUrlOpener(app),
                 history = GameHistoryRepository(store),
                 activity = ActivityRepository(store),
                 repertoire = RepertoireRepository(store),
+                updates = UpdateRepository(store, http, AndroidUpdateInstaller(app), version, MainScope()),
             )
         }.also { instance = it }
     }

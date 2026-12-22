@@ -24,9 +24,9 @@ import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
-/** Credits, licenses and privacy. */
+/** Credits, licenses and privacy; [updates] when this build looks for its own. */
 @Composable
-fun AboutScreen(version: String, onBack: () -> Unit) {
+fun AboutScreen(version: String, onBack: () -> Unit, updates: Boolean = false) {
     Column(
         Modifier
             .fillMaxSize()
@@ -51,10 +51,12 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             tr(
                 "No account, no ads, no tracking. Your games, ratings and settings stay on this phone. " +
                     "The app only goes online when you import your games from chess.com or Lichess, " +
-                    "or play on Lichess: then it talks to those sites directly.",
+                    "or play on Lichess: then it talks to those sites directly." +
+                    if (updates) " Once a day, it also asks GitHub for its latest version, without sending anything about you." else "",
                 "Pas de compte, pas de pub, pas de pistage. Tes parties, ton classement et tes réglages restent sur ce téléphone. " +
                     "L'app ne se connecte que si tu importes tes parties depuis chess.com ou Lichess, " +
-                    "ou si tu joues sur Lichess : elle parle alors directement à ces sites.",
+                    "ou si tu joues sur Lichess : elle parle alors directement à ces sites." +
+                    if (updates) " Une fois par jour, elle demande aussi à GitHub sa dernière version, sans rien envoyer sur toi." else "",
             ),
         )
         Section(

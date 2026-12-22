@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# Run by CI once the emulator is up: the app as published, updated to the build under test.
+#  1. Version 2.2.0 (signed with the public key) updates to this build (signed with a
+#     throwaway private key, through the rotation of tools/sign-apk.sh) and keeps its data.
+#  2. Android 9 and later then refuse the same app signed with the public key alone.
+#  3. An older version finds the newest release on GitHub, downloads and installs it.
+set -euo pipefail
+PKG="io.github.nambininasafidison.notchess"
+APKS="dist/update-test"
+OUT="build/update"
+PREFS="/data/data/$PKG/shared_prefs/notchess.xml"
+mkdir -p "$OUT"
+SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+
+finish() {
+  status=$?
+  adb exec-out screencap -p >"$OUT/end.png" || true
+  adb logcat -d >"$OUT/logcat.txt" || true
+  exit $status
+}
+trap finish EXIT
+
+step() { echo; echo "== $*"; }
+fail() { echo "::error::Android API $SDK: $*"; exit 1; }
+version() { adb shell dumpsys package "$PKG" | tr -d '\r' | sed -n 's/^ *versionName=//p' | head -1; }
+
+install() {
+  # Older Android versions print the failure without an error status.
+  answer=$(adb install -r "$1" 2>&1 || true)
+  echo "$answer" | tail -2
+  [[ "$answer" == *Success* ]]
+}
+
+# What is on screen, as XML.
+screen() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r' || true
+}
+
+# Waits until something with exactly this text (any case) is on screen, $2 seconds at most.
+wait_for() {
+  local end=$((SECONDS + $2))
+  while [ $SECONDS -lt $end ]; do
+    if screen | grep -qiE "(text|content-desc)=\"$1\""; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+tap() {
+  local bounds x y
+  bounds=$(screen | sed 's/>/>\n/g' | grep -iE "(text|content-desc)=\"$1\"" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | tail -1)
+  [ -n "$bounds" ] || return 1
+  read -r x1 y1 x2 y2 <<<"$bounds"
+  x=$(((x1 + x2) / 2)); y=$(((y1 + y2) / 2))
+  adb shell input tap $x $y
+}
+
+# Starts the app and checks that it is still there, on its journey, a few seconds later.
+start() {
+  adb logcat -c || true
+  adb shell am force-stop "$PKG"
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  wait_for "$1" 60 || { screen >"$OUT/screen.xml"; fail "the app does not show \"$1\""; }
+  sleep 3
+  [ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] || fail "the app stopped"
+  if adb logcat -d | grep -A 20 "FATAL EXCEPTION"; then fail "the app crashed"; fi
+}
+
+# A player past the welcome screen, with a mark to find again after the update.
+write_player() {
+  local uid
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 8
+  adb shell am force-stop "$PKG"
+  cat >"$OUT/player.xml" <<XML
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="onboarded">yes</string>
+    <string name="ci_mark">kept</string>
+</map>
+XML
+  adb push "$OUT/player.xml" /data/local/tmp/player.xml >/dev/null
+  uid=$(adb shell stat -c %U "/data/data/$PKG" | tr -d '\r')
+  adb shell "mkdir -p /data/data/$PKG/shared_prefs && cp /data/local/tmp/player.xml $PREFS && chown -R $uid:$uid /data/data/$PKG/shared_prefs && chmod 771 /data/data/$PKG/shared_prefs && chmod 660 $PREFS && restorecon -R /data/data/$PKG/shared_prefs"
+}
+
+adb root >/dev/null
+adb wait-for-device
+adb shell settings put system screen_off_timeout 2147483647 || true
+adb shell svc power stayon true || true
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+
+step "The app published before the private key, then this build"
+install "$APKS/2.2.0.apk" || fail "2.2.0 does not install"
+write_player
+install "$APKS/rotated.apk" || fail "the update from 2.2.0 is refused"
+echo "Version $(version)"
+[ "$(version)" != 2.2.0 ] || fail "still 2.2.0"
+start "Journey"
+adb exec-out screencap -p >"$OUT/updated.png"
+adb shell cat "$PREFS" | grep -q 'name="ci_mark">kept' || fail "the player's data is lost"
+echo "The player's data is kept."
+
+step "The app signed with the public key alone"
+if [ "$SDK" -lt 28 ]; then
+  # Android 8 does not know about rotation: it goes on with the first key.
+  install "$APKS/public.apk" || fail "Android 8 cannot go on with the first key"
+elif install "$APKS/public.apk"; then
+  fail "an app signed with the public key is accepted"
+else
+  [[ "$answer" == *INSTALL_FAILED_UPDATE_INCOMPATIBLE* ]] || fail "refused for another reason: $answer"
+  echo "Refused, as it should be."
+fi
+
+step "The app updates itself from GitHub"
+adb uninstall "$PKG" >/dev/null
+install "$APKS/older.apk" || fail "the older version does not install"
+write_player
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+before=$(version)
+latest=$(curl -fsS https://api.github.com/repos/nambininasafidison/notchess/releases/latest | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' || true)
+if [ -z "$latest" ]; then
+  # The runners share their address, and GitHub's anonymous limit.
+  echo "::warning::GitHub does not answer from this machine: self-update not tested"
+  exit 0
+fi
+start "Update"
+adb exec-out screencap -p >"$OUT/sheet.png"
+tap "Update" || fail "no button to update"
+# Android's own screen, once the file is downloaded and checked.
+installer=""
+for _ in $(seq 150); do
+  if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity" | grep -qi packageinstaller; then installer=yes; break; fi
+  sleep 2
+done
+[ -n "$installer" ] || { screen >"$OUT/screen.xml"; fail "Android's installation screen does not open"; }
+sleep 2
+adb exec-out screencap -p >"$OUT/installer.png"
+tap "Update" || tap "Install" || { screen >"$OUT/screen.xml"; fail "no button on Android's installation screen"; }
+for _ in $(seq 60); do
+  [ "$(version)" = "$before" ] || break
+  sleep 2
+done
+echo "From $before to $(version)"
+[ "$(version)" = "$latest" ] || fail "version $(version) instead of $latest"
+adb shell cat "$PREFS" | grep -q 'name="ci_mark">kept' || fail "the player's data is lost"
+echo "Updated from GitHub, the player's data is kept."

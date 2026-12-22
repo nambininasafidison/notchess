@@ -86,6 +86,9 @@ import app.notchess.ui.settings.AboutScreen
 import app.notchess.ui.settings.SettingsScreen
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.JourneyPalette
+import app.notchess.ui.update.UpdateBanner
+import app.notchess.ui.update.UpdateSheet
+import app.notchess.ui.update.UpdatesSection
 
 enum class Tab(val label: LocalizedText, val icon: ImageVector) {
     JOURNEY(LocalizedText("Journey", "Parcours"), AppIcons.Map),
@@ -229,6 +232,15 @@ private fun AppContent(services: AppServices) {
         Appearance.DARK -> JourneyPalette.DARK
         Appearance.SYSTEM -> if (isSystemInDarkTheme()) JourneyPalette.DARK else JourneyPalette.LIGHT
     }
+    val shownPalette = if (overlay == Overlay.NONE && tab == Tab.JOURNEY) journeyPalette else JourneyPalette.DARK
+
+    // New versions are looked for and brought up from the tabs and the settings; a file that
+    // finishes downloading during a game waits for the player to come back.
+    val updates = services.updates
+    LaunchedEffect(overlay == Overlay.NONE) { if (overlay == Overlay.NONE) updates.refresh() }
+    PlatformResumeEffect { if (overlay == Overlay.NONE) updates.refresh() }
+    LaunchedEffect(updates.stage) { updates.settle(here = overlay == Overlay.NONE || overlay == Overlay.SETTINGS) }
+
     PlatformBackHandler(enabled = overlay != Overlay.NONE) {
         overlay = when {
             overlay == Overlay.ABOUT || (overlay == Overlay.IMPORT && importFromSettings) -> Overlay.SETTINGS
@@ -239,6 +251,7 @@ private fun AppContent(services: AppServices) {
         }
     }
     PlatformBackHandler(enabled = overlay == Overlay.NONE && tab != Tab.JOURNEY) { tab = Tab.JOURNEY }
+    PlatformBackHandler(enabled = overlay == Overlay.NONE && updates.prompt) { updates.later() }
 
     Box(
         Modifier
@@ -314,8 +327,9 @@ private fun AppContent(services: AppServices) {
                             overlay = Overlay.IMPORT
                         }
                     },
+                    updates = { if (updates.isEnabled) UpdatesSection(updates, services.version) },
                 )
-                Overlay.ABOUT -> AboutScreen(services.version, onBack = { overlay = Overlay.SETTINGS })
+                Overlay.ABOUT -> AboutScreen(services.version, onBack = { overlay = Overlay.SETTINGS }, updates = updates.isEnabled)
                 Overlay.STAGE -> {
                     val stage = stageId?.let(Curriculum::stage)
                     when {
@@ -452,10 +466,13 @@ private fun AppContent(services: AppServices) {
                             )
                         }
                     }
+                    UpdateBanner(updates, palette = shownPalette)
                     BottomNav(selected = tab, onSelect = { tab = it }, palette = journeyPalette.takeIf { tab == Tab.JOURNEY })
                 } }
             }
         }
+        // Over the tabs only: a game or a lesson is never interrupted.
+        UpdateSheet(updates, shown = overlay == Overlay.NONE && updates.prompt, palette = shownPalette)
     }
 }
 

@@ -11,21 +11,16 @@ Créer un compte sur <https://play.google.com/console> (frais unique de 25 $,
 vérification d'identité). Les comptes personnels récents doivent faire tester l'app
 par au moins 12 testeurs pendant 14 jours avant la production (« test fermé »).
 
-## 2. Clé d'envoi (une seule fois)
+## 2. Clé de signature
 
-Sur l'ordinateur de publication (Java installé) :
-
-```sh
-tools/make-upload-key.sh
-```
-
-Le script crée `notchess-upload.jks` et affiche les 4 secrets à ajouter dans GitHub :
-**Settings → Secrets and variables → Actions → New repository secret**.
-Le fichier `.jks` et son mot de passe se conservent en lieu sûr, hors du dépôt.
-
-À chaque push, la CI produit alors `notchess-aab` (onglet **Actions**) signé avec
-cette clé. Sans les secrets, l'AAB est signé avec la clé de debug et le Play Store le
+La clé privée de l'app, décrite dans [SIGNATURE.md](SIGNATURE.md), signe aussi le
+bundle du Play Store. À chaque push, la CI produit `notchess-aab` (onglet **Actions**)
+signé avec elle. Sans la clé, l'AAB est signé avec la clé de test et le Play Store le
 refuse.
+
+À la création de l'app, dans **Intégrité de l'app → Signature d'application**, choisir
+d'**utiliser une clé existante** et fournir cette même clé : les joueurs venus de
+GitHub (Android 9 et plus) pourront passer au Play Store sans désinstaller.
 
 ## 3. Créer l'app dans la Play Console
 
@@ -41,9 +36,10 @@ refuse.
 
 ## 4. Publier
 
-Test fermé → envoyer `app-release.aab` (artefact `notchess-aab`) → testeurs →
+Test fermé → envoyer `app-play-release.aab` (artefact `notchess-aab`) → testeurs →
 production. Pour chaque mise à jour, la CI augmente le `versionCode`
 automatiquement.
 
-L'app signée par Google Play (Play App Signing) n'aura pas la même signature que
-l'APK de la release `latest` : désinstaller l'une avant d'installer l'autre.
+La version du Play Store ne se met pas à jour elle-même, Google l'interdit : la
+variante `play` n'a ni l'écran de mise à jour ni l'autorisation d'installer des
+applications.

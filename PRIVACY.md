@@ -1,6 +1,6 @@
 # Notchess — Privacy policy / Politique de confidentialité
 
-_Last updated / Dernière mise à jour : 2026-12-19_
+_Last updated / Dernière mise à jour : 2026-12-22_
 
 ## English
 
@@ -10,7 +10,11 @@ Notchess does not collect, store or share any personal data on a server.
 - Your games, ratings, progress, reviews and settings are stored **only on your
   phone**, in the app's private storage. Uninstalling the app deletes them.
 - The chess engine (Stockfish) runs **on your phone**.
-- The app connects to the internet only when **you** ask it to:
+- **New versions**: once a day, the app asks `api.github.com` for its latest
+  version. The request carries nothing about you or your games. A new version is
+  downloaded from GitHub only if you accept it. You can turn this check off in the
+  settings. The Play Store version does not do this.
+- Otherwise, the app connects to the internet only when **you** ask it to:
   - **Import your games** from chess.com or Lichess: the app sends the username you
     type to `api.chess.com` or `lichess.org` and downloads that player's public games.
   - **Play online on Lichess**: you sign in on lichess.org in your browser; the app
@@ -36,7 +40,12 @@ Notchess ne collecte, ne stocke et ne partage aucune donnée personnelle sur un 
   enregistrés **uniquement sur ton téléphone**, dans l'espace privé de l'app.
   Désinstaller l'app les efface.
 - Le moteur d'échecs (Stockfish) tourne **sur ton téléphone**.
-- L'app ne se connecte à internet que quand **tu** le demandes :
+- **Nouvelles versions** : une fois par jour, l'app demande à `api.github.com` quelle
+  est sa dernière version. La requête ne contient rien sur toi ni sur tes parties. Une
+  nouvelle version n'est téléchargée depuis GitHub que si tu l'acceptes. Tu peux
+  désactiver cette vérification dans les réglages. La version du Play Store ne le fait
+  pas.
+- Pour le reste, l'app ne se connecte à internet que quand **tu** le demandes :
   - **Importer tes parties** depuis chess.com ou Lichess : l'app envoie le pseudo que
     tu tapes à `api.chess.com` ou `lichess.org` et télécharge les parties publiques de
     ce joueur.

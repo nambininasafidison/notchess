@@ -42,6 +42,14 @@ enum class Language(
         return if (this == FRENCH) "$short\u00A0M" else "${short}M"
     }
 
+    /** The size of a file: "4.2 MB", "96 MB" in English, "4,2 Mo", "96 Mo" in French. */
+    fun formatSize(bytes: Long): String {
+        // Never "0.0": a file left to download has a size.
+        val tenths = ((bytes + 50_000) / 100_000).coerceAtLeast(1)
+        val number = if (tenths >= 100) "${(tenths + 5) / 10}" else "${tenths / 10}${if (this == FRENCH) "," else "."}${tenths % 10}"
+        return if (this == FRENCH) "$number\u00A0Mo" else "$number\u00A0MB"
+    }
+
     companion object {
         val DEFAULT = ENGLISH
         private const val MILLION = 1_000_000L

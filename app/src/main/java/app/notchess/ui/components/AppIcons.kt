@@ -40,6 +40,7 @@ object AppIcons {
     val Close by lazy { stroke("close", "M6 6l12 12M18 6L6 18", width = 2.4f) }
     val Search by lazy { stroke("search", circle(11f, 11f, 7f), "M20.5 20.5l-4.5-4.5", width = 2.2f) }
     val Lock by lazy { stroke("lock", rect(5f, 11f, 14f, 10f, 2f), "M8 11V7a4 4 0 0 1 8 0v4") }
+    val Download by lazy { stroke("download", "M12 3.5v11", "M7 10l5 5 5-5", "M4.5 19.5h15", width = 2.2f) }
     val Restart by lazy { stroke("restart", "M21 12a9 9 0 1 1-3-6.7L21 8", "M21 3v5h-5") }
     val Calendar by lazy { stroke("calendar", rect(3f, 5f, 18f, 16f, 2f), "M3 10h18M8 3v4M16 3v4") }
     val Users by lazy {

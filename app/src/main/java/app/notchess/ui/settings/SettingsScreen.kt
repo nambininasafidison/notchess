@@ -55,6 +55,8 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     /** The "Accounts" section (Lichess, chess.com). */
     accounts: @Composable () -> Unit = {},
+    /** The "Updates" section, in a build that updates itself. */
+    updates: @Composable () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -156,6 +158,7 @@ fun SettingsScreen(
         }
 
         accounts()
+        updates()
 
         Panel {
             Row(
@@ -271,7 +274,7 @@ private fun LanguageOption(language: Language, selected: Boolean, onSelect: () -
 }
 
 @Composable
-private fun ToggleRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val on = tr("On", "Activé")
     val off = tr("Off", "Désactivé")
     Row(

@@ -36,4 +36,6 @@ class AppServices(
     val repertoire: RepertoireRepository = RepertoireRepository(InMemoryStore()),
     /** The masters database of the opening explorer, through the linked Lichess account. */
     val masters: MastersDatabase = MastersDatabase(http, accounts),
+    /** New versions of the app; none are looked for by default. */
+    val updates: UpdateRepository = UpdateRepository(InMemoryStore(), HttpClient.OFFLINE, UpdateInstaller.NONE, version, MainScope()),
 )

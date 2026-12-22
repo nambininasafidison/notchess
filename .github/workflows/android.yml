@@ -82,48 +82,104 @@ jobs:
           REQUIRE_PUZZLES: "1"
         run: ./gradlew :core:test
 
-      - name: Build the APK
-        run: ./gradlew :app:assembleDebug
+      # The app's private key, from the repository's secrets (see docs/SIGNATURE.md).
+      - name: Read the signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NOTCHESS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/notchess.jks"
+            echo "keystore=$RUNNER_TEMP/notchess.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No private key in the secrets: this build is for tests only."
+          fi
+
+      # The optimised app for GitHub, and the Play Store bundle. Without the private key,
+      # both are signed with the public debug key.
+      - name: Build the app
+        env:
+          NOTCHESS_KEYSTORE: ${{ steps.key.outputs.keystore }}
+          NOTCHESS_KEYSTORE_PASSWORD: ${{ secrets.NOTCHESS_KEYSTORE_PASSWORD }}
+          NOTCHESS_KEY_ALIAS: ${{ secrets.NOTCHESS_KEY_ALIAS }}
+          NOTCHESS_KEY_PASSWORD: ${{ secrets.NOTCHESS_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleGithubRelease :app:bundlePlayRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/github/release/app-github-release.apk dist/notchess.apk
 
       - name: Check that Stockfish and the puzzles are in the APK
         run: |
-          apk=app/build/outputs/apk/debug/app-debug.apk
-          unzip -l "$apk" > contents.txt
+          unzip -l dist/notchess.apk > contents.txt
           for f in lib/arm64-v8a/libstockfish.so lib/armeabi-v7a/libstockfish.so lib/x86_64/libstockfish.so \
                    assets/nnue/nn-1a298aa575a0.nnue assets/licenses/stockfish-COPYING.txt \
                    assets/puzzles/puzzles.csv assets/puzzles/SOURCE.txt; do
             grep -q " $f\$" contents.txt || { echo "Missing from the APK: $f"; exit 1; }
           done
-          ls -lh "$apk"
+          ls -lh dist/notchess.apk
 
-      - name: Build the Play Store bundle (AAB)
+      - name: Check that only the GitHub build updates itself
+        run: |
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump permissions dist/notchess.apk | grep -q REQUEST_INSTALL_PACKAGES
+          unzip -p app/build/outputs/bundle/playRelease/app-play-release.aab base/manifest/AndroidManifest.xml > manifest.pb
+          if grep -aq REQUEST_INSTALL_PACKAGES manifest.pb; then echo "The Play Store build must not install packages"; exit 1; fi
+
+      - name: Sign the APK with the private key
+        if: steps.key.outputs.keystore != ''
         env:
-          KEYSTORE_BASE64: ${{ secrets.NOTCHESS_KEYSTORE_BASE64 }}
+          NOTCHESS_KEYSTORE: ${{ steps.key.outputs.keystore }}
           NOTCHESS_KEYSTORE_PASSWORD: ${{ secrets.NOTCHESS_KEYSTORE_PASSWORD }}
           NOTCHESS_KEY_ALIAS: ${{ secrets.NOTCHESS_KEY_ALIAS }}
           NOTCHESS_KEY_PASSWORD: ${{ secrets.NOTCHESS_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-            export NOTCHESS_KEYSTORE="$RUNNER_TEMP/upload.jks"
-            echo "Signed with the upload key."
-          else
-            echo "No upload key in the secrets: bundle signed with the debug key (not for the Play Store)."
-          fi
-          ./gradlew :app:bundleRelease
-          rm -f "$RUNNER_TEMP/upload.jks"
+          tools/sign-apk.sh dist/notchess.apk dist/signed.apk
+          mv dist/signed.apk dist/notchess.apk
+
+      - name: Forget the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/notchess.jks"
+
+      # What tools/ci-update.sh installs over the published app. The key of these builds is
+      # thrown away: they are not meant for a phone.
+      - name: Build the update's test apps
+        env:
+          NOTCHESS_KEYSTORE_PASSWORD: throwaway-test-key
+          NOTCHESS_KEY_PASSWORD: throwaway-test-key
+          NOTCHESS_KEY_ALIAS: test
+        run: |
+          mkdir -p dist/update-test
+          export NOTCHESS_TEST_KEYSTORE="$RUNNER_TEMP/test.jks"
+          keytool -genkeypair -keystore "$NOTCHESS_TEST_KEYSTORE" -storetype PKCS12 -alias test -keyalg RSA -keysize 2048 \
+            -validity 2 -storepass:env NOTCHESS_KEYSTORE_PASSWORD -dname "CN=Notchess CI"
+          NOTCHESS_KEYSTORE="$NOTCHESS_TEST_KEYSTORE" tools/sign-apk.sh dist/notchess.apk dist/update-test/rotated.apk
+          tools/check-signature.sh dist/update-test/rotated.apk
+          # The same app and an older version of it, with the public key alone.
+          tools/sign-public.sh dist/notchess.apk dist/update-test/public.apk
+          if tools/check-signature.sh dist/update-test/public.apk; then echo "The public key went unnoticed"; exit 1; fi
+          NOTCHESS_KEYSTORE= NOTCHESS_TEST_VERSION=2.1.0 ./gradlew :app:assembleGithubRelease
+          cp app/build/outputs/apk/github/release/app-github-release.apk dist/update-test/older.apk
+          rm -f "$NOTCHESS_TEST_KEYSTORE"
+
+      - name: Attach the update's test apps
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-test
+          path: dist/update-test
+          retention-days: 1
+          compression-level: 0
 
       - name: Attach the bundle to the run
         uses: actions/upload-artifact@v4
         with:
           name: notchess-aab
-          path: app/build/outputs/bundle/release/app-release.aab
+          path: app/build/outputs/bundle/playRelease/app-play-release.aab
 
       - name: Attach the APK to the run
         uses: actions/upload-artifact@v4
         with:
           name: notchess-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: dist/notchess.apk
 
       - name: Attach the test reports
         if: failure()
@@ -131,31 +187,6 @@ jobs:
         with:
           name: core-test-reports
           path: core/build/reports/tests
-
-      - name: Publish the main APK as the "latest" release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          cp app/build/outputs/apk/debug/app-debug.apk notchess.apk
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest notchess.apk \
-            --title "Notchess $version · latest" \
-            --notes "Version $version, APK construit automatiquement depuis main (${GITHUB_SHA::7})." \
-            --prerelease
-          # The first build of a new version also gets a release of its own, which later pushes leave as it is.
-          if ! gh release view "v$version" > /dev/null 2>&1; then
-            notes="release-notes/$version.md"
-            if [ ! -f "$notes" ]; then
-              notes="$RUNNER_TEMP/notes.md"
-              echo "Notchess $version." > "$notes"
-            fi
-            gh release create "v$version" notchess.apk \
-              --title "Notchess $version" \
-              --notes-file "$notes" \
-              --target "$GITHUB_SHA"
-          fi
 
   emulator:
     needs: build
@@ -220,3 +251,95 @@ jobs:
           path: |
             build/emulator
             app/build/reports/androidTests
+
+  # The published app updated to this build, on the oldest and a recent Android.
+  update:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [26, 34]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the test apps
+        uses: actions/download-artifact@v4
+        with:
+          name: update-test
+          path: dist/update-test
+
+      - name: Get the last version signed with the public key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v2.2.0 --pattern notchess.apk --output dist/update-test/2.2.0.apk
+
+      - name: Free disk space for the emulator
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Update the app (Android API ${{ matrix.api-level }})
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: tools/ci-update.sh
+
+      - name: Attach the screenshots and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-api${{ matrix.api-level }}
+          path: build/update
+
+  # Only what passed every test is published, and never without the private key: phones
+  # updated once with it refuse an app signed any other way.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, emulator, update]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Get the APK
+        uses: actions/download-artifact@v4
+        with:
+          name: notchess-apk
+          path: dist
+
+      - name: Check the signature
+        env:
+          HAS_KEY: ${{ secrets.NOTCHESS_KEYSTORE_BASE64 != '' }}
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::error::Not published: the private key is missing from the repository's secrets (see docs/SIGNATURE.md)."
+            exit 1
+          fi
+          tools/check-signature.sh dist/notchess.apk
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/publish-release.sh dist/notchess.apk
+
