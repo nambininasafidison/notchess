@@ -64,6 +64,7 @@ import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.StoredReview
+import app.notchess.ui.art.ScoreMedal
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
@@ -752,16 +753,7 @@ private fun DrillEnd(viewModel: ReviewDrillViewModel, profile: PlayerProfile, no
 
 @Composable
 private fun DrillResults(viewModel: ReviewDrillViewModel, stillDue: Int, nextDue: Long?, now: Long) {
-    val all = viewModel.firstTry == viewModel.positions
-    Box(
-        Modifier
-            .size(112.dp)
-            .clip(CircleShape)
-            .background(if (all) Arcade.Green else Arcade.Surface2),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("${viewModel.firstTry}/${viewModel.positions}", style = ArcadeType.Display, color = if (all) Color.White else Arcade.Text)
-    }
+    ScoreMedal("${viewModel.firstTry}/${viewModel.positions}", perfect = viewModel.firstTry == viewModel.positions)
     Text(
         tr("found at the first try", "trouvées du premier coup"),
         style = ArcadeType.BodySmall,

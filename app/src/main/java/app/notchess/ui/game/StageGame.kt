@@ -14,6 +14,7 @@ import app.notchess.core.Side
 import app.notchess.core.course.BossMatch
 import app.notchess.core.course.Curriculum
 import app.notchess.core.course.StageKind
+import app.notchess.ui.art.WorldMedal
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.appear
@@ -55,12 +56,16 @@ internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
     val match = outcome.match
     Panel(Modifier.testTag("stage-result").appear().confetti(outcome.cleared, seed = 11)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(
-                if (game.isBoss) AppIcons.Crown else AppIcons.Engine,
-                contentDescription = null,
-                tint = if (outcome.cleared) Arcade.Yellow else Arcade.CobaltLight,
-                modifier = Modifier.size(24.dp),
-            )
+            if (outcome.cleared) {
+                WorldMedal(game.world, Modifier.size(84.dp))
+            } else {
+                Icon(
+                    if (game.isBoss) AppIcons.Crown else AppIcons.Engine,
+                    contentDescription = null,
+                    tint = Arcade.CobaltLight,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
             Text(
                 when {
                     !game.isBoss -> if (outcome.won) tr("Stage cleared!", "Étape validée !") else tr("Not yet", "Pas encore")

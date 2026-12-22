@@ -58,7 +58,7 @@ data class JourneyPalette(
     val page: Color,
     /** Cards on the page. */
     val surface: Color,
-    /** What stands out of a card: the day's tasks still to do. */
+    /** Cards on a world's sky. */
     val raised: Color,
     /** The stage's sheet, and the area set in it. */
     val sheet: Color,
@@ -74,6 +74,9 @@ data class JourneyPalette(
     val accent: Color,
     val scrim: Color,
 ) {
+    /** What stands out of a [raised] card: the day's tasks still to do. */
+    val todo: Color get() = if (isLight) surface else lerp(raised, Color.White, 0.1f)
+
     /** A soft fill of [world]'s colour. */
     fun tint(world: WorldColors): Color = if (isLight) world.tint else lerp(surface, world.face, 0.3f)
 

@@ -29,6 +29,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -65,6 +66,7 @@ import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.importing.ImportScreen
 import app.notchess.ui.journey.JourneyScreen
+import app.notchess.ui.journey.JourneyWalk
 import app.notchess.ui.lesson.DrillScreen
 import app.notchess.ui.lesson.LessonScreen
 import app.notchess.ui.onboarding.OnboardingScreen
@@ -232,6 +234,7 @@ private fun AppContent(services: AppServices) {
         Appearance.DARK -> JourneyPalette.DARK
         Appearance.SYSTEM -> if (isSystemInDarkTheme()) JourneyPalette.DARK else JourneyPalette.LIGHT
     }
+    val journeyWalk = remember { JourneyWalk() }
     val shownPalette = if (overlay == Overlay.NONE && tab == Tab.JOURNEY) journeyPalette else JourneyPalette.DARK
 
     // New versions are looked for and brought up from the tabs and the settings; a file that
@@ -414,6 +417,7 @@ private fun AppContent(services: AppServices) {
                                 },
                                 onOpenHistory = { overlay = Overlay.HISTORY },
                                 palette = journeyPalette,
+                                walk = journeyWalk,
                             )
                             Tab.PLAY -> PlayScreen(
                                 profile = profile,

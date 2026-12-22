@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Language
@@ -43,6 +45,7 @@ import app.notchess.core.course.Curriculum
 import app.notchess.data.PuzzleRepository
 import app.notchess.data.SettingsRepository
 import app.notchess.data.SoundPlayer
+import app.notchess.ui.art.ArtTones
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
@@ -54,11 +57,13 @@ import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.RisingKing
 import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
-import app.notchess.ui.components.popIn
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
+import app.notchess.ui.journey.LandscapeBanner
+import app.notchess.ui.journey.NightPalette
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import app.notchess.ui.theme.WorldColors
 
 private enum class OnboardingStep { WELCOME, LEVEL, TEST, RESULT }
 
@@ -78,7 +83,6 @@ fun OnboardingScreen(
         Modifier
             .fillMaxSize()
             .background(Arcade.Background)
-            .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("onboarding")
             .semantics { stateDescription = step.name },
@@ -102,52 +106,64 @@ fun OnboardingScreen(
 
 @Composable
 private fun Welcome(settings: SettingsRepository, onNext: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
-        ) {
-        RisingKing(Modifier.size(132.dp))
-        Text("Notchess", style = ArcadeType.Display, color = Arcade.Text)
-        Text(
-            tr(
-                "Your chess coach. Always one notch above your level, at your own pace.",
-                "Ton coach d'échecs. Toujours un cran au-dessus de ton niveau, à ton rythme.",
-            ),
-            style = ArcadeType.Body,
-            color = Arcade.TextSoft,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (language in Language.entries) {
-                val selected = language == settings.language
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val scene = (maxHeight * 0.3f).coerceIn(130.dp, 280.dp)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            WorldScene(1, scene)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+            ) {
+                RisingKing(Modifier.size(104.dp))
+                Text("Notchess", style = ArcadeType.Display, color = Arcade.Text)
                 Text(
-                    language.nativeName,
-                    style = ArcadeType.Strong,
-                    color = if (selected) Arcade.Text else Arcade.Muted,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
-                        .semantics { this.selected = selected }
-                        .clickable(role = Role.RadioButton) { settings.selectLanguage(language) }
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    tr(
+                        "Your chess coach. Always one notch above your level, at your own pace.",
+                        "Ton coach d'échecs. Toujours un cran au-dessus de ton niveau, à ton rythme.",
+                    ),
+                    style = ArcadeType.Body,
+                    color = Arcade.TextSoft,
+                    textAlign = TextAlign.Center,
                 )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (language in Language.entries) {
+                        val selected = language == settings.language
+                        Text(
+                            language.nativeName,
+                            style = ArcadeType.Strong,
+                            color = if (selected) Arcade.Text else Arcade.Muted,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
+                                .semantics { this.selected = selected }
+                                .clickable(role = Role.RadioButton) { settings.selectLanguage(language) }
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                        )
+                    }
+                }
             }
+            Spacer(Modifier.height(16.dp))
+            ArcadeButton(
+                tr("Let's go", "C'est parti"),
+                onClick = onNext,
+                icon = AppIcons.ArrowRight,
+                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            )
         }
-        }
-        Spacer(Modifier.height(16.dp))
-        ArcadeButton(tr("Let's go", "C'est parti"), onClick = onNext, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
     }
+}
+
+/** World [number]'s landscape across the top of the screen, its sky behind the status bar. */
+@Composable
+private fun WorldScene(number: Int, height: Dp) {
+    val sky = ArtTones.sky(WorldColors.of(number), NightPalette)
+    Box(Modifier.fillMaxWidth().background(sky).statusBarsPadding()) { LandscapeBanner(number, height) }
 }
 
 @Composable
@@ -155,6 +171,7 @@ private fun LevelChoice(onLevel: (SelfAssessedLevel) -> Unit, onTest: () -> Unit
     Column(
         Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -217,7 +234,7 @@ private fun PlacementRun(
         PlacementResult(viewModel.result, onDone)
         return
     }
-    Column(Modifier.fillMaxSize().testTag("placement").semantics { stateDescription = "${viewModel.stage.name}:${viewModel.puzzle?.id.orEmpty()}" }) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().testTag("placement").semantics { stateDescription = "${viewModel.stage.name}:${viewModel.puzzle?.id.orEmpty()}" }) {
         Column(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -280,31 +297,35 @@ private fun PlacementRun(
 
 @Composable
 private fun PlacementResult(placement: Placement, onDone: (Placement) -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .confetti(seed = 3)
-            .padding(horizontal = 24.dp, vertical = 24.dp)
-            .testTag("placement-result"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Spacer(Modifier.height(32.dp))
-        RisingKing(Modifier.size(96.dp).popIn(), animated = false)
-        Text(tr("Your starting level", "Ton niveau de départ"), style = ArcadeType.Label, color = Arcade.CobaltLight)
-        Text(formatNumber(placement.gameElo), style = ArcadeType.Display, color = Arcade.Text)
-        val world = Curriculum.worlds[Curriculum.placementWorld(placement.gameElo) - 1]
-        val worldTitle = world.title(LocalLanguage.current)
-        Text(
-            tr(
-                "You start in world ${world.number}: $worldTitle.",
-                "Tu commences au monde ${world.number} : $worldTitle.",
-            ),
-            style = ArcadeType.Body,
-            color = Arcade.TextSoft,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.weight(1f))
-        ArcadeButton(tr("Start training", "Commencer"), onClick = { onDone(placement) }, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+    val world = Curriculum.worlds[Curriculum.placementWorld(placement.gameElo) - 1]
+    BoxWithConstraints(Modifier.fillMaxSize().confetti(seed = 3).testTag("placement-result")) {
+        val scene = (maxHeight * 0.32f).coerceIn(130.dp, 300.dp)
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            WorldScene(world.number, scene)
+            Text(tr("Your starting level", "Ton niveau de départ"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            Text(formatNumber(placement.gameElo), style = ArcadeType.Display, color = Arcade.Text)
+            val worldTitle = world.title(LocalLanguage.current)
+            Text(
+                tr(
+                    "You start in world ${world.number}: $worldTitle.",
+                    "Tu commences au monde ${world.number} : $worldTitle.",
+                ),
+                style = ArcadeType.Body,
+                color = Arcade.TextSoft,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            ArcadeButton(
+                tr("Start training", "Commencer"),
+                onClick = { onDone(placement) },
+                icon = AppIcons.ArrowRight,
+                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            )
+        }
     }
 }
