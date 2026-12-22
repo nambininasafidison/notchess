@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.notchess.core.Language
 import app.notchess.core.play.PremoveMode
+import app.notchess.data.Appearance
 import app.notchess.data.Reminders
 import app.notchess.data.SettingsRepository
 import app.notchess.ui.components.AppIcons
@@ -107,6 +108,25 @@ fun SettingsScreen(
         }
 
         Panel {
+            Text(tr("Appearance", "Apparence"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            ChoiceSetting(
+                title = tr("Journey", "Parcours"),
+                detail = tr("The map of the worlds, light or dark.", "La carte des mondes, claire ou sombre."),
+                options = Appearance.entries,
+                selected = settings.appearance,
+                tag = "appearance",
+                label = { option ->
+                    when (option) {
+                        Appearance.SYSTEM -> tr("System", "Système")
+                        Appearance.LIGHT -> tr("Light", "Clair")
+                        Appearance.DARK -> tr("Dark", "Sombre")
+                    }
+                },
+                onSelect = settings::selectAppearance,
+            )
+        }
+
+        Panel {
             Text(tr("Daily reminder", "Rappel quotidien"), style = ArcadeType.Label, color = Arcade.CobaltLight)
             ToggleRow(
                 title = tr("Remind me to train", "Me rappeler de m'entraîner"),
@@ -162,14 +182,38 @@ fun SettingsScreen(
 /** Moves played in advance, while the opponent thinks: none, one, or several in a row. */
 @Composable
 private fun PremoveSetting(mode: PremoveMode, onSelect: (PremoveMode) -> Unit) {
+    ChoiceSetting(
+        title = tr("Premoves", "Coups anticipés"),
+        detail = tr("Play your next moves while the opponent thinks.", "Joue tes prochains coups pendant que l'adversaire réfléchit."),
+        options = PremoveMode.entries,
+        selected = mode,
+        tag = "premove-mode",
+        label = { option ->
+            when (option) {
+                PremoveMode.OFF -> tr("Off", "Désactivés")
+                PremoveMode.SINGLE -> tr("One move", "Un coup")
+                PremoveMode.MULTIPLE -> tr("Several", "Plusieurs")
+            }
+        },
+        onSelect = onSelect,
+    )
+}
+
+/** A setting with a few choices side by side. */
+@Composable
+private fun <T> ChoiceSetting(
+    title: String,
+    detail: String,
+    options: List<T>,
+    selected: T,
+    tag: String,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
         Column {
-            Text(tr("Premoves", "Coups anticipés"), style = ArcadeType.Strong, color = Arcade.Text)
-            Text(
-                tr("Play your next moves while the opponent thinks.", "Joue tes prochains coups pendant que l'adversaire réfléchit."),
-                style = ArcadeType.Caption,
-                color = Arcade.Muted,
-            )
+            Text(title, style = ArcadeType.Strong, color = Arcade.Text)
+            Text(detail, style = ArcadeType.Caption, color = Arcade.Muted)
         }
         Row(
             Modifier
@@ -177,27 +221,22 @@ private fun PremoveSetting(mode: PremoveMode, onSelect: (PremoveMode) -> Unit) {
                 .clip(RoundedCornerShape(14.dp))
                 .background(Arcade.Surface2)
                 .padding(4.dp)
-                .testTag("premove-mode"),
+                .testTag(tag),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            for (option in PremoveMode.entries) {
-                val selected = option == mode
-                val label = when (option) {
-                    PremoveMode.OFF -> tr("Off", "Désactivés")
-                    PremoveMode.SINGLE -> tr("One move", "Un coup")
-                    PremoveMode.MULTIPLE -> tr("Several", "Plusieurs")
-                }
+            for (option in options) {
+                val isSelected = option == selected
                 Box(
                     Modifier
                         .weight(1f)
                         .height(40.dp)
                         .clip(RoundedCornerShape(11.dp))
-                        .background(if (selected) Arcade.CobaltDeep else Color.Transparent)
-                        .semantics { this.selected = selected }
+                        .background(if (isSelected) Arcade.CobaltDeep else Color.Transparent)
+                        .semantics { this.selected = isSelected }
                         .clickable(role = Role.RadioButton) { onSelect(option) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, style = ArcadeType.Label, color = if (selected) Arcade.Text else Arcade.TextSoft, maxLines = 1)
+                    Text(label(option), style = ArcadeType.Label, color = if (isSelected) Arcade.Text else Arcade.TextSoft, maxLines = 1)
                 }
             }
         }

@@ -52,7 +52,9 @@ import app.notchess.ui.components.BoardTextAction
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.RisingKing
+import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.components.popIn
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
@@ -281,13 +283,14 @@ private fun PlacementResult(placement: Placement, onDone: (Placement) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
+            .confetti(seed = 3)
             .padding(horizontal = 24.dp, vertical = 24.dp)
             .testTag("placement-result"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.height(32.dp))
-        RisingKing(Modifier.size(96.dp), animated = false)
+        RisingKing(Modifier.size(96.dp).popIn(), animated = false)
         Text(tr("Your starting level", "Ton niveau de départ"), style = ArcadeType.Label, color = Arcade.CobaltLight)
         Text(formatNumber(placement.gameElo), style = ArcadeType.Display, color = Arcade.Text)
         val world = Curriculum.worlds[Curriculum.placementWorld(placement.gameElo) - 1]

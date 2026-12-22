@@ -16,6 +16,8 @@ import app.notchess.core.course.Curriculum
 import app.notchess.core.course.StageKind
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Panel
+import app.notchess.ui.components.appear
+import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
@@ -51,7 +53,7 @@ data class StageGameOutcome(
 @Composable
 internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
     val match = outcome.match
-    Panel(Modifier.testTag("stage-result")) {
+    Panel(Modifier.testTag("stage-result").appear().confetti(outcome.cleared, seed = 11)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(
                 if (game.isBoss) AppIcons.Crown else AppIcons.Engine,

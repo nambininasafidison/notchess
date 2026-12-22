@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -301,18 +300,8 @@ fun ChessBoard(
                 tints.filter { it.square == square }.forEach { color = lerp(color, it.color, it.amount) }
                 if (square in premoveSquares) color = lerp(color, PremoveColor, if (light) 0.5f else 0.62f)
                 if (square == selected) color = lerp(color, Arcade.Coral, 0.6f)
+                if (square == checkSquare) color = lerp(color, Arcade.Red, 0.72f)
                 drawRect(color, topLeft = o, size = Size(sq, sq))
-                if (square == checkSquare) {
-                    drawRect(
-                        Brush.radialGradient(
-                            listOf(Arcade.Red, Arcade.Red.copy(alpha = 0.55f), Color.Transparent),
-                            center = o + Offset(sq / 2, sq / 2),
-                            radius = sq * 0.62f,
-                        ),
-                        topLeft = o,
-                        size = Size(sq, sq),
-                    )
-                }
             }
 
             if (coordinates) drawCoordinates(labels, sq, orientation)

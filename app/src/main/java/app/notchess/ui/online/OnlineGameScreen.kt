@@ -48,8 +48,8 @@ import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
 import app.notchess.ui.components.BoardArea
-import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BoardOption
+import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.BrowseActions
 import app.notchess.ui.components.MaterialLine
@@ -58,6 +58,8 @@ import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.appear
+import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.moveAt
 import app.notchess.ui.components.positionAfter
@@ -416,7 +418,7 @@ private fun EndPanel(game: OnlineGame, viewModel: OnlineViewModel, onBack: () ->
         0.5 -> tr("Draw", "Nulle") to Arcade.Yellow
         else -> tr("Game aborted", "Partie annulée") to Arcade.Text
     }
-    Panel {
+    Panel(Modifier.appear().confetti(score == 1.0, seed = 13)) {
         Text(title, style = ArcadeType.Title, color = color)
         endReason(game)?.let { Text(it, style = ArcadeType.BodySmall, color = Arcade.Muted) }
         // The report analyses the game with the engine: both sides' moves, the mistakes to review.

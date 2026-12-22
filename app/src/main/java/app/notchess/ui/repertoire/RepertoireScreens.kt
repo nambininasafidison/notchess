@@ -54,6 +54,7 @@ import app.notchess.core.repertoire.RepertoireBuilder
 import app.notchess.core.repertoire.RepertoireCard
 import app.notchess.core.repertoire.RepertoireLine
 import app.notchess.core.repertoire.RepertoireTraining
+import app.notchess.core.review.GameRecord
 import app.notchess.data.RepertoireRepository
 import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
@@ -69,13 +70,13 @@ import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.reviews.PageSwitch
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
-import app.notchess.core.review.GameRecord
 import kotlinx.coroutines.delay
 
 /** "1.e4 e5 2.Nf3 Nc6": a line from the start, with its move numbers. */
@@ -581,7 +582,7 @@ fun RepertoireTrainingScreen(
 
 @Composable
 private fun TrainingEnd(trainer: RepertoireTrainer, onClose: () -> Unit) {
-    Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 18.dp)) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding().confetti(seed = 9).padding(horizontal = 24.dp, vertical = 18.dp)) {
         Text(tr("Training done", "Entraînement terminé"), style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.fillMaxWidth())
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             Column(

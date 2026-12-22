@@ -11,8 +11,9 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 ## Ce que fait l'app
 
 - **Parcours arcade** : 20 mondes, 228 étapes, des règles jusqu'au niveau du
-  moteur, sur une carte claire où chaque monde a sa couleur. Chaque étape se
-  joue sur l'échiquier, sans longs textes :
+  moteur, sur une carte illustrée où chaque monde a sa couleur, en clair ou
+  en sombre, avec des animations à chaque réussite.
+  Chaque étape se joue sur l'échiquier, sans longs textes :
   - **leçons** : le coach montre (flèches, cases), puis tu trouves le coup,
     tu ramasses des cibles, ou tu joues la position jusqu'au mat, à la
     promotion ou à la nulle contre Stockfish ;

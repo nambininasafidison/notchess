@@ -31,6 +31,8 @@ import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
+import app.notchess.ui.components.appear
+import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
@@ -100,7 +102,7 @@ internal fun EndPanel(
         0.0 -> tr("Defeat", "Défaite") to Arcade.RedLight
         else -> tr("Draw", "Nulle") to Arcade.CobaltLight
     }
-    Panel(Modifier.testTag("summary")) {
+    Panel(Modifier.testTag("summary").appear().confetti(summary.playerScore == 1.0)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = ArcadeType.Headline, color = color)
             Text(reasonText(summary, language), style = ArcadeType.BodySmall, color = Arcade.Muted)

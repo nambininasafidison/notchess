@@ -49,30 +49,86 @@ object Arcade {
     val Cyan = Color(0xFF19B5D8)
 }
 
-/** The journey's daylight palette: a light page where each world has its own colour. */
-object Day {
-    val Background = Color(0xFFFAFAFC)
-    val Surface = Color(0xFFF0F2F7)
-    val Raised = Color(0xFFFFFFFF)
-    val Locked = Color(0xFFE5E8EE)
-    val LockedShadow = Color(0xFFCAD0DA)
-    val LockedInk = Color(0xFFA1A8B6)
-    val Path = Color(0xFFDDE1E9)
-    val Ink = Color(0xFF1B1D24)
-    val InkSoft = Color(0xFF454A57)
-    val Muted = Color(0xFF6B7182)
-    val Green = Color(0xFF178A47)
-    val Scrim = Color(0x73161820)
+/**
+ * The journey's page: [LIGHT], a bright page; [DARK], a night page lit by the colour of
+ * each world. The worlds keep their colours in both.
+ */
+data class JourneyPalette(
+    val isLight: Boolean,
+    val page: Color,
+    /** Cards on the page. */
+    val surface: Color,
+    /** What stands out of a card: the day's tasks still to do. */
+    val raised: Color,
+    /** The stage's sheet, and the area set in it. */
+    val sheet: Color,
+    val well: Color,
+    val locked: Color,
+    val lockedShadow: Color,
+    val lockedInk: Color,
+    val path: Color,
+    val ink: Color,
+    val inkSoft: Color,
+    val muted: Color,
+    val green: Color,
+    val accent: Color,
+    val scrim: Color,
+) {
+    /** A soft fill of [world]'s colour. */
+    fun tint(world: WorldColors): Color = if (isLight) world.tint else lerp(surface, world.face, 0.3f)
+
+    /** The raised edge of a [tint] fill. */
+    fun tintShadow(world: WorldColors): Color = if (isLight) lerp(world.tint, world.face, 0.35f) else lerp(page, world.face, 0.12f)
+
+    /** [world]'s colour for text on the page. */
+    fun deep(world: WorldColors): Color = if (isLight) world.deep else lerp(world.face, Color.White, 0.45f)
+
+    companion object {
+        val LIGHT = JourneyPalette(
+            isLight = true,
+            page = Color(0xFFFAFAFC),
+            surface = Color(0xFFF0F2F7),
+            raised = Color(0xFFFFFFFF),
+            sheet = Color(0xFFFFFFFF),
+            well = Color(0xFFF0F2F7),
+            locked = Color(0xFFE5E8EE),
+            lockedShadow = Color(0xFFCAD0DA),
+            lockedInk = Color(0xFFA1A8B6),
+            path = Color(0xFFDDE1E9),
+            ink = Color(0xFF1B1D24),
+            inkSoft = Color(0xFF454A57),
+            muted = Color(0xFF6B7182),
+            green = Color(0xFF178A47),
+            accent = Color(0xFF3B55E6),
+            scrim = Color(0x73161820),
+        )
+
+        val DARK = JourneyPalette(
+            isLight = false,
+            page = Color(0xFF13162B),
+            surface = Color(0xFF1E2240),
+            raised = Color(0xFF2A3056),
+            sheet = Color(0xFF1C203D),
+            well = Color(0xFF282E52),
+            locked = Color(0xFF282D4D),
+            lockedShadow = Color(0xFF181B31),
+            lockedInk = Color(0xFF636A8E),
+            path = Color(0xFF2B3157),
+            ink = Color(0xFFF3F1EC),
+            inkSoft = Color(0xFFCACDDC),
+            muted = Color(0xFF9DA3BF),
+            green = Color(0xFF6FDB8F),
+            accent = Color(0xFF8EA0FF),
+            scrim = Color(0x99000000),
+        )
+    }
 }
 
 /**
  * A world's colours: [face] for its banner and stages, [shadow] for their raised edge,
- * [tint] for soft fills, and [deep] for text on light backgrounds.
+ * [tint] for soft fills and [deep] for text, on a light page (see [JourneyPalette]).
  */
 data class WorldColors(val face: Color, val shadow: Color, val tint: Color, val deep: Color) {
-    /** The raised edge of a [tint] fill. */
-    val tintShadow: Color get() = lerp(tint, face, 0.35f)
-
     companion object {
         private val palette = listOf(
             WorldColors(Color(0xFF3B55E6), Color(0xFF2638B0), Color(0xFFE6EAFF), Color(0xFF2A3DB8)),
