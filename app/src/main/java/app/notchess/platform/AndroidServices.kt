@@ -36,6 +36,7 @@ object AndroidServices {
                 settings = settings,
                 sounds = AndroidSounds(settings),
                 reminders = AndroidReminders(app),
+                notifications = AndroidNotifications(app),
                 version = version,
                 http = http,
                 accounts = AccountsRepository(store),
@@ -43,7 +44,14 @@ object AndroidServices {
                 history = GameHistoryRepository(store),
                 activity = ActivityRepository(store),
                 repertoire = RepertoireRepository(store),
-                updates = UpdateRepository(store, http, AndroidUpdateInstaller(app), version, MainScope()),
+                updates = UpdateRepository(
+                    store,
+                    http,
+                    AndroidUpdateInstaller(app),
+                    version,
+                    MainScope(),
+                    AndroidUpdateNotices(app) { settings.language },
+                ),
             )
         }.also { instance = it }
     }

@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import app.notchess.core.Language
 import app.notchess.core.play.PremoveMode
 import app.notchess.data.Appearance
-import app.notchess.data.Reminders
 import app.notchess.data.SettingsRepository
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Panel
@@ -50,9 +49,10 @@ import app.notchess.ui.theme.ArcadeType
 @Composable
 fun SettingsScreen(
     settings: SettingsRepository,
-    reminders: Reminders,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
+    /** The "Notifications" section. */
+    notifications: @Composable () -> Unit = {},
     /** The "Accounts" section (Lichess, chess.com). */
     accounts: @Composable () -> Unit = {},
     /** The "Updates" section, in a build that updates itself. */
@@ -128,35 +128,7 @@ fun SettingsScreen(
             )
         }
 
-        Panel {
-            Text(tr("Daily reminder", "Rappel quotidien"), style = ArcadeType.Label, color = Arcade.CobaltLight)
-            ToggleRow(
-                title = tr("Remind me to train", "Me rappeler de m'entraîner"),
-                detail = tr("One notification a day, never more.", "Une notification par jour, jamais plus."),
-                checked = settings.reminderEnabled,
-                onChange = { enabled ->
-                    if (!enabled) {
-                        settings.setReminder(false)
-                        reminders.schedule(false, settings.reminderHour)
-                    } else {
-                        reminders.requestPermission { granted ->
-                            settings.setReminder(granted)
-                            reminders.schedule(granted, settings.reminderHour)
-                        }
-                    }
-                },
-            )
-            if (settings.reminderEnabled) {
-                HourPicker(
-                    hour = settings.reminderHour,
-                    onChange = { hour ->
-                        settings.setReminder(true, hour)
-                        reminders.schedule(true, hour)
-                    },
-                )
-            }
-        }
-
+        notifications()
         accounts()
         updates()
 
@@ -313,34 +285,5 @@ private fun Switch(checked: Boolean) {
                 .clip(RoundedCornerShape(12.dp))
                 .background(Arcade.Text),
         )
-    }
-}
-
-@Composable
-private fun HourPicker(hour: Int, onChange: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(tr("Every day at", "Chaque jour à"), style = ArcadeType.Body, color = Arcade.TextSoft, modifier = Modifier.weight(1f))
-        StepButton("−", tr("Earlier", "Plus tôt")) { onChange((hour + 23) % 24) }
-        Text("${hour.toString().padStart(2, '0')}:00", style = ArcadeType.Title, color = Arcade.Text)
-        StepButton("+", tr("Later", "Plus tard")) { onChange((hour + 1) % 24) }
-    }
-}
-
-@Composable
-private fun StepButton(symbol: String, description: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Arcade.Surface2)
-            .semantics { contentDescription = description }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(symbol, style = ArcadeType.Title, color = Arcade.Text)
     }
 }

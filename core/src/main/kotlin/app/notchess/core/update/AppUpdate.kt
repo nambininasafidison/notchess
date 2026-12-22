@@ -132,4 +132,10 @@ object UpdatePolicy {
         if (snoozed == null || snoozedAt == null || version > snoozed) return true
         return now < snoozedAt || now - snoozedAt >= SNOOZE_MS
     }
+
+    /** One notification per version, the last one the player was told about being [announced]. */
+    fun shouldAnnounce(version: AppVersion, announced: AppVersion?): Boolean = announced == null || version > announced
+
+    /** The hours (0 to 23) when a notification about a new version comes without a sound. */
+    fun isQuietHour(hour: Int): Boolean = hour !in 9..20
 }

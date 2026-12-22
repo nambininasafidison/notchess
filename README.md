@@ -107,7 +107,7 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   parties. Nulle et reprise de coup proposées ou répondues, victoire réclamée
   quand l'adversaire est parti. Coach éteint pendant la partie (fair-play),
   bilan à la fin.
-- Sons, rappel quotidien, coordonnées de l'échiquier, **anglais ou français**
+- Sons, notifications (rappel quotidien, nouvelles versions), coordonnées de l'échiquier, **anglais ou français**
   (anglais par défaut) dans les Réglages.
 - Une partie est **classée** seulement si tu n'as pris aucune aide. Tout est
   enregistré sur le téléphone ; la partie en cours se reprend après fermeture.
@@ -117,8 +117,9 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 Sur le téléphone : télécharger `notchess.apk` depuis la
 [**dernière version**](../../releases/latest), l'ouvrir, autoriser l'installation.
 
-Ensuite, l'app s'occupe du reste. Une fois par jour, elle regarde si une nouvelle
-version est sortie et la propose, sans jamais interrompre une partie. Elle ne
+Ensuite, l'app s'occupe du reste. Une fois par jour, même fermée, elle regarde si une
+nouvelle version est sortie, prévient par une notification (une seule par version) et
+la propose à l'ouverture, sans jamais interrompre une partie. Elle ne
 télécharge que ce qui a changé (quelques Mo le plus souvent), vérifie l'empreinte du
 fichier, puis Android demande de confirmer. La progression est conservée.
 

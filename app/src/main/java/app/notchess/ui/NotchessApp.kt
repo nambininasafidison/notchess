@@ -85,12 +85,15 @@ import app.notchess.ui.reviews.ReviewDrillScreen
 import app.notchess.ui.reviews.ReviewDrillViewModel
 import app.notchess.ui.reviews.ReviewsScreen
 import app.notchess.ui.settings.AboutScreen
+import app.notchess.ui.settings.NotificationsSection
+import app.notchess.ui.settings.NotificationsSheet
 import app.notchess.ui.settings.SettingsScreen
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.JourneyPalette
 import app.notchess.ui.update.UpdateBanner
 import app.notchess.ui.update.UpdateSheet
 import app.notchess.ui.update.UpdatesSection
+import kotlinx.coroutines.delay
 
 enum class Tab(val label: LocalizedText, val icon: ImageVector) {
     JOURNEY(LocalizedText("Journey", "Parcours"), AppIcons.Map),
@@ -105,6 +108,9 @@ private const val REPORT_STATE = "report"
 
 /** The key of the tabs' saved state: a tab is found as it was left, after a full-screen view. */
 private const val TABS_STATE = "tabs"
+
+/** Lets the player see the tabs again before the notifications are proposed. */
+private const val PROPOSAL_DELAY_MS = 1_500L
 
 /** Full-screen view shown on top of the tabs. */
 enum class Overlay {
@@ -197,6 +203,7 @@ private fun AppContent(services: AppServices) {
     // The repertoire's training: one side or both (null), every line or the due ones.
     var trainingSide by rememberSaveable { mutableStateOf<Side?>(null) }
     var trainingAll by rememberSaveable { mutableStateOf(false) }
+    val settings = services.settings
     val profiles = services.profiles
     val profile = profiles.profile
     // One drill for the Reviews tab and the reports, with Stockfish to judge other moves and show lines.
@@ -255,6 +262,19 @@ private fun AppContent(services: AppServices) {
     }
     PlatformBackHandler(enabled = overlay == Overlay.NONE && tab != Tab.JOURNEY) { tab = Tab.JOURNEY }
     PlatformBackHandler(enabled = overlay == Overlay.NONE && updates.prompt) { updates.later() }
+
+    // Notifications are proposed once, to a player who has started, back on the tabs.
+    var proposingNotifications by remember { mutableStateOf(false) }
+    val hasStarted = profile.gamesPlayed > 0 || profile.progress.completed.isNotEmpty()
+    val canPropose = overlay == Overlay.NONE && !updates.prompt && hasStarted &&
+        !settings.notificationsProposed && services.notifications.isAvailable
+    LaunchedEffect(canPropose) {
+        proposingNotifications = false
+        if (!canPropose || services.notifications.isAllowed) return@LaunchedEffect
+        delay(PROPOSAL_DELAY_MS)
+        proposingNotifications = true
+    }
+    PlatformBackHandler(enabled = proposingNotifications) { settings.markNotificationsProposed() }
 
     Box(
         Modifier
@@ -320,10 +340,10 @@ private fun AppContent(services: AppServices) {
                     },
                 )
                 Overlay.SETTINGS -> SettingsScreen(
-                    services.settings,
-                    services.reminders,
+                    settings,
                     onBack = { overlay = Overlay.NONE },
                     onOpenAbout = { overlay = Overlay.ABOUT },
+                    notifications = { NotificationsSection(settings, services.reminders, services.notifications, updates) },
                     accounts = {
                         AccountsSection(services.accounts, services.lichessLogin) {
                             importFromSettings = true
@@ -477,6 +497,7 @@ private fun AppContent(services: AppServices) {
         }
         // Over the tabs only: a game or a lesson is never interrupted.
         UpdateSheet(updates, shown = overlay == Overlay.NONE && updates.prompt, palette = shownPalette)
+        NotificationsSheet(proposingNotifications && canPropose, settings, services.reminders, services.notifications, updates, palette = shownPalette)
     }
 }
 

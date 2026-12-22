@@ -6,28 +6,20 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,21 +33,22 @@ import app.notchess.core.update.AppRelease
 import app.notchess.data.UpdateCheck
 import app.notchess.data.UpdateRepository
 import app.notchess.data.UpdateStage
-import app.notchess.ui.art.ArtPicture
-import app.notchess.ui.art.ArtTones
 import app.notchess.ui.art.launch
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.ArtSheet
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
+import app.notchess.ui.components.SheetActions
+import app.notchess.ui.components.SheetPoints
+import app.notchess.ui.components.SheetTitle
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.settings.ToggleRow
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 import app.notchess.ui.theme.JourneyPalette
-import app.notchess.ui.theme.WorldColors
 
 /** A new version of the app, at the bottom of the screen: what is new, and the player's choice. */
 @Composable
@@ -64,82 +57,20 @@ fun UpdateSheet(updates: UpdateRepository, shown: Boolean, palette: JourneyPalet
     var last by remember { mutableStateOf<AppRelease?>(null) }
     updates.release?.let { last = it }
     val visible = shown && updates.release != null
-    Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(palette.scrim)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = updates::later),
-            )
-        }
-        AnimatedVisibility(
-            visible,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            val release = last ?: return@AnimatedVisibility
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .testTag("update-sheet")
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(palette.sheet)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                val colors = WorldColors.of(1)
-                val page = palette.copy(page = palette.sheet)
-                Box(Modifier.fillMaxWidth().background(ArtTones.sky(colors, page))) {
-                    ArtPicture(colors, page, Modifier.fillMaxWidth().height(150.dp)) { launch() }
-                    Box(
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 12.dp)
-                            .size(width = 40.dp, height = 4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(palette.lockedInk),
-                    )
-                }
-                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tr("New version", "Nouvelle version"), style = ArcadeType.Label, color = palette.accent)
-                        Text("Notchess ${release.version}", style = ArcadeType.Headline, color = palette.ink)
-                    }
-                    val highlights = release.highlights[LocalLanguage.current].orEmpty()
-                    if (highlights.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            for (line in highlights) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Icon(AppIcons.Check, contentDescription = null, tint = palette.green, modifier = Modifier.padding(top = 2.dp).size(18.dp))
-                                    Text(line, style = ArcadeType.Body, color = palette.inkSoft, modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-                    Text(downloadNote(updates), style = ArcadeType.Caption, color = palette.muted)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ArcadeButton(
-                            if (updates.stage == UpdateStage.READY) tr("Install", "Installer") else tr("Update", "Mettre à jour"),
-                            onClick = updates::update,
-                            icon = AppIcons.Download,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        QuietButton(
-                            tr("Later", "Plus tard"),
-                            onClick = updates::later,
-                            color = palette.well,
-                            contentColor = palette.ink,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-        }
+    LaunchedEffect(visible, updates.release) { if (visible) updates.seen() }
+    ArtSheet(visible, palette, tag = "update-sheet", onDismiss = updates::later, picture = { launch() }) {
+        val release = last ?: return@ArtSheet
+        SheetTitle(tr("New version", "Nouvelle version"), "Notchess ${release.version}", palette)
+        SheetPoints(release.highlights[LocalLanguage.current].orEmpty(), palette)
+        Text(downloadNote(updates), style = ArcadeType.Caption, color = palette.muted)
+        SheetActions(
+            accept = if (updates.stage == UpdateStage.READY) tr("Install", "Installer") else tr("Update", "Mettre à jour"),
+            icon = AppIcons.Download,
+            onAccept = updates::update,
+            dismiss = tr("Later", "Plus tard"),
+            onDismiss = updates::later,
+            palette = palette,
+        )
     }
 }
 

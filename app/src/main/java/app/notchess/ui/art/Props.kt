@@ -508,6 +508,46 @@ internal fun ArtBuilder.rocket(x: Float, y: Float, s: Float) {
     box(tones.shade, x, y + s * 0.44f, s * 0.04f, s * 0.34f)
 }
 
+/** A golden bell hung at ([x], [y]), [s] tall: it rings for a moment, then comes to rest. */
+internal fun ArtBuilder.bell(x: Float, y: Float, s: Float) {
+    fun ring(t: Float, reach: Float): Float {
+        val moment = (t * BELL_RINGS) % 1f
+        return reach * sin(2 * PI * 6 * moment).toFloat() * (1f - moment) * (1f - moment)
+    }
+    val gold = GoldTones
+    // The clapper swings further than the bell.
+    group(x, y, motion = { t -> turn = ring(t, 25f) }) { oval(gold.shade, x, y + s * 0.88f, s * 0.1f) }
+    group(x, y, motion = { t -> turn = ring(t, 16f) }) {
+        oval(gold.shade, x, y + s * 0.03f, s * 0.085f)
+        oval(tones.sky, x, y + s * 0.03f, s * 0.04f)
+        fun side(color: Color, k: Float) = shape(color) {
+            move(x, y + s * 0.08f)
+            curve(x + s * 0.3f * k, y + s * 0.08f, x + s * 0.25f * k, y + s * 0.46f, x + s * 0.31f * k, y + s * 0.64f)
+            curve(x + s * 0.34f * k, y + s * 0.73f, x + s * 0.43f * k, y + s * 0.74f, x + s * 0.43f * k, y + s * 0.82f)
+            line(x, y + s * 0.82f)
+            close()
+        }
+        side(gold.light, -1f)
+        side(gold.base, 1f)
+        side(gold.base, -0.62f)
+        side(gold.shade, 0.99f)
+        side(gold.base, 0.66f)
+        // The rim.
+        box(gold.shade, x, y + s * 0.88f, s * 0.92f, s * 0.09f, s * 0.045f)
+        box(gold.light, x - s * 0.2f, y + s * 0.85f, s * 0.44f, s * 0.032f, s * 0.016f)
+        shape(gold.gleam) {
+            move(x - s * 0.13f, y + s * 0.2f)
+            curve(x - s * 0.2f, y + s * 0.3f, x - s * 0.19f, y + s * 0.46f, x - s * 0.24f, y + s * 0.6f)
+            curve(x - s * 0.2f, y + s * 0.6f, x - s * 0.18f, y + s * 0.6f, x - s * 0.17f, y + s * 0.6f)
+            curve(x - s * 0.13f, y + s * 0.46f, x - s * 0.14f, y + s * 0.3f, x - s * 0.13f, y + s * 0.2f)
+            close()
+        }
+    }
+}
+
+/** How often a bell rings in one loop of the clock. */
+private const val BELL_RINGS = 6
+
 /** A laurel leaf from ([x], [y]) towards [angle], in radians. */
 private fun ArtBuilder.leaf(color: Color, x: Float, y: Float, length: Float, angle: Double) = shape(color) {
     val ux = cos(angle).toFloat() * length

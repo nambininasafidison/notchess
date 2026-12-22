@@ -243,3 +243,19 @@ internal fun ArtBuilder.launch() {
     mistBank(lerp(tones.sky, tones.mid, 0.25f), 82f, 20f, 9, 0.7f)
     mist(94f)
 }
+
+/** A golden bell ringing in the sky, for the notifications; 100 units tall. */
+internal fun ArtBuilder.chime() {
+    stars(46, 310, bottom = 80f, always = true)
+    sun(cx - 76f, 30f, 12f)
+    group(motion = { t -> dy = u(1.4f) * wave(t, 2, 0.4f) }) {
+        tile(cx + 68f, 36f, 9f, tones.light, tones.shade, tones.dark)
+        tile(cx + 42f, 62f, 6f, tones.base, tones.shade, tones.dark)
+        tile(cx - 44f, 60f, 7f, tones.base, tones.shade, tones.dark)
+    }
+    mistBank(lerp(tones.sky, tones.mid, 0.6f), 76f, 22f, 8, 0.6f)
+    bell(cx, 21f, 56f)
+    glints(cx, 50f, 46f, 26f, 8, 29, tones.warm, 3.4f)
+    mistBank(lerp(tones.sky, tones.mid, 0.25f), 86f, 20f, 9, 0.1f)
+    mist(95f)
+}
