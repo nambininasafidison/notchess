@@ -43,6 +43,29 @@ screen() {
   adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r' || true
 }
 
+# Waits until the emulator finds GitHub's address, two minutes at most: its network can come
+# up late, or not at all until it is turned off and on again.
+wait_for_network() {
+  local try
+  for try in $(seq 24); do
+    # The address is what counts: emulators often lose the answer to the ping itself.
+    if { adb shell ping -c 1 -W 2 api.github.com 2>&1 || true; } | contains "PING "; then return 0; fi
+    if [ "$try" = 10 ]; then
+      echo "No network yet: turned off and on again."
+      adb shell svc wifi disable || true; adb shell svc data disable || true
+      sleep 3
+      adb shell svc wifi enable || true; adb shell svc data enable || true
+    fi
+    sleep 5
+  done
+  return 1
+}
+
+# GitHub's anonymous requests left for this address, which the emulator and other runners share.
+requests_left() {
+  curl -fsS https://api.github.com/rate_limit | tr -d ' \n' | sed -n 's/.*"core":{[^}]*"remaining":\([0-9]*\).*/\1/p' || true
+}
+
 # Waits until something with exactly this text (any case) is on screen, $2 seconds at most.
 wait_for() {
   local end=$((SECONDS + $2))
@@ -132,6 +155,7 @@ if [ -z "$latest" ]; then
   echo "::warning::GitHub does not answer from this machine: self-update not tested"
   exit 0
 fi
+wait_for_network || fail "the emulator has no network"
 [ "$SDK" -lt 33 ] || adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb shell input keyevent KEYCODE_HOME
 # What Android tells an app it has just updated: the daily look is set up without opening it.
@@ -143,7 +167,13 @@ for _ in $(seq 30); do
   sleep 3
   if adb shell dumpsys notification --noredact | contains "Notchess $latest is available"; then announced=yes; break; fi
 done
+if [ -z "$announced" ] && [ "$(requests_left)" = 0 ]; then
+  echo "::warning::GitHub's limit is reached for this machine: notification and self-update not tested"
+  exit 0
+fi
 if [ -z "$announced" ]; then
+  echo "Requests left at GitHub: $(requests_left)"
+  adb shell ping -c 1 -W 2 api.github.com 2>&1 | head -3 || true
   echo "What the app knows:"
   adb shell cat "$PREFS" | grep -E 'name="update_(checked_at|announced|automatic|notifies)"' || echo "  no look at GitHub went through"
   echo "Its notifications:"
