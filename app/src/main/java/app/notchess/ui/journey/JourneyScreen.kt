@@ -38,11 +38,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,7 +76,9 @@ import app.notchess.core.course.StageKind
 import app.notchess.core.course.StageState
 import app.notchess.core.course.World
 import app.notchess.core.course.boss
+import app.notchess.ui.PlatformLightSystemBars
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.components.AnimatedNumber
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ArcadeSurface
@@ -82,19 +86,25 @@ import app.notchess.ui.components.Chip
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.appear
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.components.popOn
 import app.notchess.ui.components.semanticsLabel
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import app.notchess.ui.theme.JourneyPalette
+import app.notchess.ui.theme.WorldColors
+import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * The main screen: today's plan, the next stage, and the arcade journey, world after
- * world. [onStartStage] opens a stage (a boss game for a boss, also one challenged early).
+ * world, on a light or a dark page ([palette]). [onStartStage] opens a stage (a boss
+ * game for a boss, also one challenged early).
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun JourneyScreen(
     profile: PlayerProfile,
@@ -102,7 +112,26 @@ fun JourneyScreen(
     onStartStage: (Stage) -> Unit = {},
     onTask: (TaskKind) -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    palette: JourneyPalette = JourneyPalette.LIGHT,
 ) {
+    CompositionLocalProvider(LocalJourneyPalette provides palette) {
+        Journey(profile, plan, onStartStage, onTask, onOpenHistory)
+    }
+}
+
+/** The journey's page colours, for its parts. */
+private val LocalJourneyPalette = staticCompositionLocalOf { JourneyPalette.LIGHT }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Journey(
+    profile: PlayerProfile,
+    plan: DailyPlan?,
+    onStartStage: (Stage) -> Unit,
+    onTask: (TaskKind) -> Unit,
+    onOpenHistory: () -> Unit,
+) {
+    val day = LocalJourneyPalette.current
     val progress = profile.progress
     val current = progress.currentStage
     var openStage by remember { mutableStateOf<Stage?>(null) }
@@ -115,7 +144,7 @@ fun JourneyScreen(
         val world = Curriculum.worldOf(stage)
         val index = Curriculum.worlds.indexOf(world)
         val nodeY = MapTop + NodeSpacing * world.stages.indexOf(stage)
-        val offset = with(density) { (nodeY - 150.dp).roundToPx() }
+        val offset = with(density) { (nodeY - 200.dp).roundToPx() }
         if (offset > 0) 2 * index + 1 to offset else 2 * index to 0
     }
     val listState = rememberLazyListState(anchor.first, anchor.second)
@@ -126,7 +155,8 @@ fun JourneyScreen(
         listState.scrollToItem(anchor.first, anchor.second)
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    if (day.isLight) PlatformLightSystemBars()
+    BoxWithConstraints(Modifier.fillMaxSize().background(day.page)) {
         // On a short screen, the cards leave more room to the map.
         val compact = maxHeight < 620.dp
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -146,9 +176,7 @@ fun JourneyScreen(
                         WorldHeader(world, progress, dimmed, onChallenge = { openStage = world.boss })
                     }
                     item(key = "map-${world.number}") {
-                        Box(Modifier.graphicsLayer { alpha = if (dimmed) 0.6f else 1f }) {
-                            StageMap(world, progress, profile.rating.nextOpponent, onStage = { openStage = it })
-                        }
+                        StageMap(world, progress, profile.rating.nextOpponent, onStage = { openStage = it })
                     }
                 }
                 item {
@@ -158,7 +186,7 @@ fun JourneyScreen(
                             "Le dernier boss est Stockfish à pleine puissance.",
                         ),
                         style = ArcadeType.Caption,
-                        color = Arcade.Faint,
+                        color = day.muted,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                     )
@@ -180,15 +208,17 @@ fun JourneyScreen(
 
 @Composable
 private fun Header(profile: PlayerProfile, onOpenHistory: () -> Unit) {
+    val day = LocalJourneyPalette.current
     Row(
         Modifier
             .fillMaxWidth()
+            .appear(0)
             .padding(start = 20.dp, end = 20.dp, top = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(formatNumber(profile.elo), style = ArcadeType.Display, color = Arcade.Text)
+            AnimatedNumber(profile.elo, style = ArcadeType.Display, color = day.ink)
             Text(
                 when {
                     profile.isProvisional -> tr("Provisional Elo", "Elo provisoire")
@@ -198,30 +228,37 @@ private fun Header(profile: PlayerProfile, onOpenHistory: () -> Unit) {
                     }
                 },
                 style = ArcadeType.Caption,
-                color = Arcade.Muted,
+                color = day.muted,
             )
         }
         if (profile.reviewsDue > 0) {
             val due = formatNumber(profile.reviewsDue)
             Chip(
                 tr("$due to review", "$due à réviser"),
-                color = Arcade.Surface,
-                contentColor = Arcade.Text,
+                color = day.surface,
+                contentColor = day.ink,
                 dot = Arcade.Coral,
             )
         }
-        RoundIconButton(AppIcons.Crown, tr("History: the world champions", "Histoire : les champions du monde"), onOpenHistory)
+        RoundIconButton(
+            AppIcons.Crown,
+            tr("History: the world champions", "Histoire : les champions du monde"),
+            onOpenHistory,
+            color = day.surface,
+            contentColor = day.inkSoft,
+        )
     }
 }
 
 @Composable
 private fun NextStepCard(stage: Stage, world: World, compact: Boolean, onStart: () -> Unit) {
     val title = stage.title(LocalLanguage.current)
+    val colors = WorldColors.of(world.number)
     ArcadeSurface(
         onClick = onStart,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = if (compact) 12.dp else 16.dp),
-        color = Arcade.Cobalt,
-        shadow = Arcade.CobaltShadow,
+        modifier = Modifier.appear(2).padding(start = 16.dp, end = 16.dp, top = if (compact) 12.dp else 16.dp),
+        color = colors.face,
+        shadow = colors.shadow,
         shape = RoundedCornerShape(22.dp),
         contentDescription = tr("Next stage: $title", "Prochaine étape : $title"),
     ) {
@@ -233,13 +270,13 @@ private fun NextStepCard(stage: Stage, world: World, compact: Boolean, onStart: 
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tr("Your coach · next stage", "Ton coach · prochaine étape"), style = ArcadeType.Label, color = Arcade.CobaltTint)
-                Text(title, style = ArcadeType.Title, color = Arcade.Text)
+                Text(tr("Your coach · next stage", "Ton coach · prochaine étape"), style = ArcadeType.Label, color = Color.White.copy(alpha = 0.85f))
+                Text(title, style = ArcadeType.Title, color = Color.White)
                 if (!compact) {
                     Text(
                         coachReason(stage, world),
                         style = ArcadeType.BodySmall,
-                        color = Arcade.CobaltTint,
+                        color = Color.White.copy(alpha = 0.92f),
                     )
                 }
             }
@@ -247,12 +284,12 @@ private fun NextStepCard(stage: Stage, world: World, compact: Boolean, onStart: 
                 Modifier
                     .size(if (compact) 48.dp else 56.dp)
                     .drawBehind {
-                        drawCircle(Arcade.CoralShadow, radius = size.minDimension / 2, center = center + Offset(0f, 5.dp.toPx()))
-                        drawCircle(Arcade.Coral, radius = size.minDimension / 2)
+                        drawCircle(colors.shadow, radius = size.minDimension / 2, center = center + Offset(0f, 5.dp.toPx()))
+                        drawCircle(Color.White, radius = size.minDimension / 2)
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(AppIcons.Play, contentDescription = null, tint = Arcade.OnCoral, modifier = Modifier.size(24.dp))
+                Icon(AppIcons.Play, contentDescription = null, tint = colors.face, modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -292,26 +329,28 @@ private fun coachReason(stage: Stage, world: World): String = when {
 /** Today's plan: a few tasks, each one tap away. */
 @Composable
 private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
+    val day = LocalJourneyPalette.current
     Row(
         Modifier
+            .appear(1)
             .padding(start = 16.dp, end = 16.dp, top = 12.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Arcade.Surface)
+            .background(day.surface)
             .testTag("today")
             .semantics { stateDescription = plan.tasks.joinToString(" ") { "${it.kind}:${it.done}/${it.target}" } }
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(AppIcons.Calendar, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(18.dp))
+        Icon(AppIcons.Calendar, contentDescription = null, tint = day.accent, modifier = Modifier.size(18.dp))
         if (plan.isComplete) {
-            Text(tr("Today: all done!", "Aujourd'hui : tout est fait !"), style = ArcadeType.Label, color = Arcade.GreenLight, modifier = Modifier.weight(1f))
-            Icon(AppIcons.Check, contentDescription = null, tint = Arcade.GreenLight, modifier = Modifier.size(18.dp))
+            Text(tr("Today: all done!", "Aujourd'hui : tout est fait !"), style = ArcadeType.Label, color = day.green, modifier = Modifier.weight(1f))
+            Icon(AppIcons.Check, contentDescription = null, tint = day.green, modifier = Modifier.size(18.dp))
         } else {
             // The title gives way to the tasks when there are four of them.
             if (plan.tasks.size <= 3) {
-                Text(tr("Today", "Aujourd'hui"), style = ArcadeType.Label, color = Arcade.Text, maxLines = 1)
+                Text(tr("Today", "Aujourd'hui"), style = ArcadeType.Label, color = day.ink, maxLines = 1)
                 Spacer(Modifier.width(2.dp))
             }
             for (task in plan.tasks) {
@@ -324,6 +363,7 @@ private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
 /** One task of the day: the icon of the tab where it is done, and how far it is. */
 @Composable
 private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
+    val day = LocalJourneyPalette.current
     val icon = when (task.kind) {
         TaskKind.STAGE -> AppIcons.Map
         TaskKind.REVIEWS -> AppIcons.Review
@@ -342,7 +382,7 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
         modifier
             .height(34.dp)
             .clip(shape)
-            .background(if (task.isDone) Arcade.Surface else Arcade.Surface2)
+            .background(if (task.isDone) day.surface else day.raised)
             .clickable(onClick = onClick)
             .semanticsLabel(description)
             .padding(horizontal = 6.dp),
@@ -352,53 +392,134 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
         Icon(
             if (task.isDone) AppIcons.Check else icon,
             contentDescription = null,
-            tint = if (task.isDone) Arcade.GreenLight else Arcade.CobaltLight,
+            tint = if (task.isDone) day.green else day.accent,
             modifier = Modifier.size(15.dp),
         )
-        Text(count, style = ArcadeType.Label, color = if (task.isDone) Arcade.GreenLight else Arcade.Text, maxLines = 1)
+        Text(count, style = ArcadeType.Label, color = if (task.isDone) day.green else day.ink, maxLines = 1)
     }
 }
 
+/** Stars on the dark page, per world. */
+private const val STARS = 22
+
+/** Floating tiles on the map, per stage. */
+private const val TILES_PER_STAGE = 2
+
+/** One loop of the scenes' float and twinkle. */
+private const val SCENE_LOOP_MS = 6_000
+
+/** An illustration beside the path: its [piece], standing on ([x], [y]), [height] tall. */
+private data class SceneSpot(val piece: ScenePiece, val x: Dp, val y: Dp, val height: Dp)
+
+/**
+ * Where a world's illustrations stand: beside every few stages, on the side the path
+ * leaves free, away from the labels of the stages that have one ([labelled]).
+ */
+private fun sceneSpots(
+    world: World,
+    width: Dp,
+    amplitude: Dp,
+    centerX: (Int) -> Dp,
+    centerY: (Int) -> Dp,
+    labelled: (Stage) -> Boolean,
+): List<SceneSpot> {
+    val stages = world.stages
+    val spots = mutableListOf<SceneSpot>()
+    var i = 1
+    while (i < stages.size - 1) {
+        val near = (i - 1..i + 1).map { stages[it] }
+        val swing = centerX(i) - width / 2
+        if (near.none(labelled) && swing.value.let { kotlin.math.abs(it) } >= amplitude.value * 0.45f) {
+            // Free side: away from the path, past the nodes around this one.
+            val onLeft = swing > 0.dp
+            val edge = if (onLeft) {
+                (i - 1..i + 1).minOf { centerX(it) } - NodeHalf - 10.dp
+            } else {
+                (i - 1..i + 1).maxOf { centerX(it) } + NodeHalf + 10.dp
+            }
+            val free = if (onLeft) edge - 12.dp else width - 12.dp - edge
+            if (free >= 84.dp) {
+                val x = if (onLeft) (12.dp + edge) / 2 else (edge + width - 12.dp) / 2
+                val height = minOf(76.dp, free * 0.62f)
+                val piece = ScenePiece.entries[(world.number + spots.size * 2) % ScenePiece.entries.size]
+                spots += SceneSpot(piece, x, centerY(i) + 26.dp, height)
+                i += 3
+                continue
+            }
+        }
+        i++
+    }
+    return spots
+}
+
 private val NodeSpacing = 92.dp
+
+/** Half the widest node but the boss's. */
+private val NodeHalf = 38.dp
 private val MapTop = 46.dp
 
+/** A world's banner, in its colours (grey while the world is closed), kept at the top while its stages scroll. */
 @Composable
 private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean, onChallenge: () -> Unit) {
+    val day = LocalJourneyPalette.current
     val done = progress.completedIn(world)
+    val colors = WorldColors.of(world.number)
+    val face = if (dimmed) day.locked else colors.face
+    val ink = if (dimmed) day.muted else Color.White
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Arcade.Background)
-            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp),
+            // The page under the banner, fading out below it over the stages.
+            .background(day.page)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth().graphicsLayer { alpha = if (dimmed) 0.6f else 1f },
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
+        ArcadeSurface(
+            onClick = null,
+            color = face,
+            shadow = if (dimmed) day.lockedShadow else colors.shadow,
+            shape = RoundedCornerShape(18.dp),
+            depth = 4.dp,
         ) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                Text(tr("World ${world.number}", "Monde ${world.number}"), style = ArcadeType.Label, color = Arcade.CobaltLight)
-                Text(world.title(LocalLanguage.current), style = ArcadeType.TitleSmall.copy(fontSize = ArcadeType.Title.fontSize * 0.95f), color = Arcade.Text, maxLines = 1)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tr("World ${world.number}", "Monde ${world.number}"), style = ArcadeType.Label, color = ink.copy(alpha = 0.85f))
+                        Text(world.title(LocalLanguage.current), style = ArcadeType.Title, color = ink)
+                    }
+                    Text("$done / ${world.stages.size}", style = ArcadeType.Label, color = ink)
+                }
+                ProgressBar(
+                    done.toFloat() / world.stages.size,
+                    color = if (dimmed) day.lockedInk else Color.White,
+                    track = when {
+                        !dimmed -> Color.White.copy(alpha = 0.3f)
+                        day.isLight -> day.raised.copy(alpha = 0.6f)
+                        else -> day.page
+                    },
+                )
             }
-            Text("$done / ${world.stages.size}", style = ArcadeType.Caption, color = Arcade.Muted)
         }
-        ProgressBar(done.toFloat() / world.stages.size, Modifier.graphicsLayer { alpha = if (dimmed) 0.6f else 1f })
         if (progress.canChallengeEarly(world)) {
             Row(
                 Modifier
                     .clip(RoundedCornerShape(15.dp))
-                    .background(Arcade.CobaltDeep)
+                    .background(day.tint(colors))
                     .clickable(onClick = onChallenge)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(AppIcons.Crown, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(16.dp))
+                Icon(AppIcons.Crown, contentDescription = null, tint = day.deep(colors), modifier = Modifier.size(16.dp))
                 Text(
                     tr("Skip ahead: challenge the boss", "Prends de l'avance : défie le boss"),
                     style = ArcadeType.Label,
-                    color = Arcade.CobaltTint,
+                    color = day.deep(colors),
                     maxLines = 1,
                 )
             }
@@ -409,6 +530,7 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean,
 /** A world's stages, linked by a winding path. */
 @Composable
 private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, onStage: (Stage) -> Unit) {
+    val day = LocalJourneyPalette.current
     val stages = world.stages
     val height = MapTop + NodeSpacing * (stages.size - 1) + 70.dp
     BoxWithConstraints(
@@ -423,8 +545,44 @@ private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, 
 
         val states = stages.map { progress.stateOf(it) }
         val pick = progress.currentStage
+        val colors = WorldColors.of(world.number)
+        val open = progress.isOpen(world)
+        val scenes = remember(world.number, width, pick?.id) {
+            sceneSpots(world, width, amplitude, ::centerX, ::centerY) { stage ->
+                stage.kind == StageKind.REVIEW || stage.kind == StageKind.GAME || stage.kind == StageKind.BOSS || stage == pick
+            }
+        }
+        val sceneColors = remember(world.number, day) { SceneColors(colors, day) }
+        // One clock for the scenes and the stars: read while drawing only.
+        val time by rememberInfiniteTransition(label = "scenery").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(SCENE_LOOP_MS, easing = LinearEasing), RepeatMode.Restart),
+            label = "time",
+        )
 
         Canvas(Modifier.fillMaxSize()) {
+            // On the dark page, a few stars.
+            if (!day.isLight) {
+                val stars = Random(world.number)
+                repeat(STARS) {
+                    val twinkle = (sin(2 * PI * (time * 3 + stars.nextFloat())).toFloat() + 1f) / 2f
+                    drawCircle(
+                        Color.White.copy(alpha = 0.04f + twinkle * (0.06f + stars.nextFloat() * 0.12f)),
+                        radius = (1f + stars.nextFloat() * 1.4f) * density,
+                        center = Offset(stars.nextFloat() * size.width, stars.nextFloat() * size.height),
+                    )
+                }
+            }
+            // Tiles float everywhere but on the path and its nodes.
+            val nodeRadius = 48.dp.toPx()
+            drawFloatingTiles(TILES_PER_STAGE * stages.size, world.number * 31, sceneColors, time) { at ->
+                stages.indices.any { i -> (Offset(centerX(i).toPx(), centerY(i).toPx()) - at).getDistance() < nodeRadius } ||
+                    scenes.any { (Offset(it.x.toPx(), it.y.toPx() - it.height.toPx() * 0.4f) - at).getDistance() < it.height.toPx() * 0.95f }
+            }
+            scenes.forEachIndexed { n, scene ->
+                drawScene(scene.piece, scene.x.toPx(), scene.y.toPx(), scene.height.toPx(), sceneColors, time, phase = n * 0.37f)
+            }
             val stroke = 10.dp.toPx()
             for (i in 0 until stages.size - 1) {
                 val a = Offset(centerX(i).toPx(), centerY(i).toPx())
@@ -436,11 +594,11 @@ private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, 
                 }
                 val walked = states[i] == StageState.DONE && states[i + 1] != StageState.LOCKED
                 if (walked) {
-                    drawPath(path, Arcade.Cobalt, style = Stroke(width = stroke, cap = StrokeCap.Round))
+                    drawPath(path, colors.face.copy(alpha = 0.3f), style = Stroke(width = stroke, cap = StrokeCap.Round))
                 } else {
                     drawPath(
                         path,
-                        Arcade.PathIdle,
+                        day.path,
                         style = Stroke(
                             width = stroke,
                             cap = StrokeCap.Round,
@@ -462,6 +620,7 @@ private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, 
                 state = state,
                 picked = picked,
                 index = i,
+                colors = colors,
                 modifier = Modifier.offset(x = cx - size / 2, y = cy - size / 2),
                 onClick = { onStage(stage) },
             )
@@ -470,6 +629,7 @@ private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, 
                 picked -> CurrentBubble(
                     stage = stage,
                     index = i,
+                    colors = colors,
                     modifier = Modifier
                         .offset(
                             x = if (onRight) cx + size / 2 + 16.dp else 16.dp,
@@ -485,7 +645,7 @@ private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, 
                     } else {
                         stockfishLabel(Curriculum.opponentFor(stage, nextOpponent))
                     },
-                    color = if (stage.kind == StageKind.REVIEW) Arcade.CoralLight else Arcade.CobaltLight,
+                    color = if (open) day.deep(colors) else day.muted,
                     alignEnd = !onRight,
                     modifier = Modifier
                         .offset(
@@ -531,22 +691,28 @@ private fun stockfishLabel(elo: Int): String {
 }
 
 @Composable
-private fun StageNode(stage: Stage, state: StageState, picked: Boolean, index: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun StageNode(
+    stage: Stage,
+    state: StageState,
+    picked: Boolean,
+    index: Int,
+    colors: WorldColors,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val day = LocalJourneyPalette.current
     val size = nodeSize(stage, picked)
     val isBoss = stage.kind == StageKind.BOSS
     val shape = if (isBoss) RoundedCornerShape(26.dp) else CircleShape
+    // Done and next in the world's colour, open in its soft tint, locked in grey.
     val (face, shadow, ink) = when (state) {
-        StageState.DONE -> Triple(Arcade.Cobalt, Arcade.CobaltShadow, Color.White)
+        StageState.DONE -> Triple(colors.face, colors.shadow, Color.White)
         StageState.CURRENT -> if (picked) {
-            Triple(Arcade.Coral, Arcade.CoralShadow, Arcade.OnCoral)
+            Triple(colors.face, colors.shadow, Color.White)
         } else {
-            Triple(Arcade.CoralNight, Arcade.CoralShadow, Arcade.CoralLight)
+            Triple(day.tint(colors), day.tintShadow(colors), day.deep(colors))
         }
-        StageState.LOCKED -> when (stage.kind) {
-            StageKind.REVIEW -> Triple(Arcade.CoralNight, Arcade.LockedShadow, Arcade.CoralLight)
-            StageKind.BOSS -> Triple(Arcade.Surface2, Arcade.LockedShadow, Arcade.CobaltLight)
-            else -> Triple(Arcade.Surface2, Arcade.LockedShadow, Arcade.Faint)
-        }
+        StageState.LOCKED -> Triple(day.locked, day.lockedShadow, if (isBoss) day.muted else day.lockedInk)
     }
     val pulse = if (picked) {
         val transition = rememberInfiniteTransition(label = "pulse")
@@ -572,12 +738,12 @@ private fun StageNode(stage: Stage, state: StageState, picked: Boolean, index: I
         StageState.LOCKED -> tr("$kind: $title, locked", "$kind : $title, verrouillée")
     }
     val depth = if (picked || isBoss) 7.dp else 6.dp
-    Box(modifier.size(width = size, height = size + depth)) {
+    Box(modifier.size(width = size, height = size + depth).popOn(state)) {
         if (pulse >= 0f) {
             Canvas(Modifier.size(size)) {
                 val grow = 18.dp.toPx() * pulse
                 drawCircle(
-                    Arcade.Coral.copy(alpha = 0.45f * (1f - pulse)),
+                    colors.face.copy(alpha = 0.35f * (1f - pulse)),
                     radius = this.size.minDimension / 2 + grow,
                     center = center,
                 )
@@ -605,8 +771,16 @@ private fun StageNode(stage: Stage, state: StageState, picked: Boolean, index: I
 }
 
 @Composable
-private fun CurrentBubble(stage: Stage, index: Int, modifier: Modifier, pointerOnLeft: Boolean) {
-    Box(modifier) {
+private fun CurrentBubble(stage: Stage, index: Int, colors: WorldColors, modifier: Modifier, pointerOnLeft: Boolean) {
+    val day = LocalJourneyPalette.current
+    // Floats gently by its stage.
+    val bob by rememberInfiniteTransition(label = "bubble").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2_600, easing = LinearEasing)),
+        label = "bob",
+    )
+    Box(modifier.graphicsLayer { translationY = sin(2 * PI * bob).toFloat() * 3.dp.toPx() }) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -619,10 +793,10 @@ private fun CurrentBubble(stage: Stage, index: Int, modifier: Modifier, pointerO
                         lineTo(x, 38.dp.toPx())
                         close()
                     }
-                    drawPath(path, Arcade.Text)
+                    drawPath(path, day.tint(colors))
                 }
                 .clip(RoundedCornerShape(16.dp))
-                .background(Arcade.Text)
+                .background(day.tint(colors))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -632,27 +806,29 @@ private fun CurrentBubble(stage: Stage, index: Int, modifier: Modifier, pointerO
                 StageKind.MASTERY -> tr("${stage.steps} positions", "${stage.steps} positions")
                 else -> tr("${stage.steps} steps", "${stage.steps} étapes")
             }
-            Text("${kindLabel(stage.kind, LocalLanguage.current)} ${index + 1} · $detail", style = ArcadeType.Label, color = Arcade.CoralShadow)
-            Text(stage.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = Arcade.Ink)
+            Text("${kindLabel(stage.kind, LocalLanguage.current)} ${index + 1} · $detail", style = ArcadeType.Label, color = day.deep(colors))
+            Text(stage.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = day.ink)
         }
     }
 }
 
 @Composable
 private fun SideLabel(title: String, subtitle: String, color: Color, alignEnd: Boolean, modifier: Modifier) {
+    val day = LocalJourneyPalette.current
     Column(
         modifier,
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         Text(title, style = ArcadeType.Label, color = color)
-        Text(subtitle, style = ArcadeType.BodySmall, color = Arcade.TextSoft)
+        Text(subtitle, style = ArcadeType.BodySmall, color = day.muted)
     }
 }
 
 /** Details of a stage, at the bottom of the screen. */
 @Composable
 private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Unit, onStart: (Stage) -> Unit) {
+    val day = LocalJourneyPalette.current
     val progress = profile.progress
     var shown by remember { mutableStateOf<Stage?>(null) }
     if (stage != null) shown = stage
@@ -661,7 +837,7 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
+                    .background(day.scrim)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
             )
         }
@@ -676,13 +852,14 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
             val index = world.stages.indexOf(s)
             val state = progress.stateOf(s)
             val early = s.kind == StageKind.BOSS && state == StageState.LOCKED && progress.canChallengeEarly(world)
+            val colors = WorldColors.of(world.number)
             Column(
                 Modifier
                     .fillMaxWidth()
                     .testTag("stage-sheet")
                     .semantics { stateDescription = "${s.id}:$state${if (early) ":early" else ""}" }
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(Arcade.Surface)
+                    .background(day.sheet)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -692,20 +869,30 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                         .align(Alignment.CenterHorizontally)
                         .size(width = 40.dp, height = 4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(Arcade.Line),
+                        .background(day.locked),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Box(
                         Modifier
                             .size(52.dp)
                             .clip(if (s.kind == StageKind.BOSS) RoundedCornerShape(18.dp) else CircleShape)
-                            .background(if (state == StageState.CURRENT) Arcade.Coral else Arcade.Surface2),
+                            .background(
+                                when (state) {
+                                    StageState.CURRENT -> colors.face
+                                    StageState.DONE -> day.tint(colors)
+                                    StageState.LOCKED -> day.locked
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             kindIcon(s.kind),
                             contentDescription = null,
-                            tint = if (state == StageState.CURRENT) Arcade.OnCoral else Arcade.CobaltLight,
+                            tint = when (state) {
+                                StageState.CURRENT -> Color.White
+                                StageState.DONE -> day.deep(colors)
+                                StageState.LOCKED -> day.muted
+                            },
                             modifier = Modifier.size(26.dp),
                         )
                     }
@@ -716,9 +903,9 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                                 tr("World ${world.number} · $kind", "Monde ${world.number} · $kind")
                             },
                             style = ArcadeType.Label,
-                            color = Arcade.CobaltLight,
+                            color = day.deep(colors),
                         )
-                        Text(s.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.Text)
+                        Text(s.title(LocalLanguage.current), style = ArcadeType.Title, color = day.ink)
                     }
                 }
                 Text(
@@ -768,7 +955,7 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                         }
                     },
                     style = ArcadeType.Body,
-                    color = Arcade.TextSoft,
+                    color = day.inkSoft,
                 )
                 if (state == StageState.LOCKED && !early) {
                     val all = Curriculum.allStages
@@ -777,12 +964,12 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Arcade.Surface2)
+                            .background(day.well)
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(AppIcons.Lock, contentDescription = null, tint = Arcade.Faint, modifier = Modifier.size(20.dp))
+                        Icon(AppIcons.Lock, contentDescription = null, tint = day.muted, modifier = Modifier.size(20.dp))
                         Text(
                             if (blocker != null) {
                                 val blockerTitle = blocker.title(LocalLanguage.current)
@@ -791,7 +978,7 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                                 tr("Locked", "Verrouillée")
                             },
                             style = ArcadeType.BodySmall,
-                            color = Arcade.Muted,
+                            color = day.muted,
                         )
                     }
                     if (progress.canChallengeEarly(world)) {
@@ -800,6 +987,8 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                             onClick = { onStart(world.boss) },
                             icon = AppIcons.Crown,
                             modifier = Modifier.fillMaxWidth(),
+                            color = day.tint(colors),
+                            contentColor = day.deep(colors),
                         )
                     }
                 } else {
@@ -817,6 +1006,9 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                         onClick = { onStart(s) },
                         icon = if (state == StageState.DONE) AppIcons.Restart else AppIcons.Play,
                         modifier = Modifier.fillMaxWidth(),
+                        color = colors.face,
+                        shadow = colors.shadow,
+                        contentColor = Color.White,
                     )
                 }
                 Spacer(Modifier.height(0.dp))

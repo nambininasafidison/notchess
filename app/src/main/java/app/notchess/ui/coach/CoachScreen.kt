@@ -18,16 +18,19 @@ import androidx.compose.ui.unit.dp
 import app.notchess.core.course.Curriculum
 import app.notchess.core.review.GameRecord
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.components.AnimatedNumber
 import app.notchess.ui.components.AppIcons
+import app.notchess.ui.components.Appear
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.appear
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
-import app.notchess.ui.report.RecentGames
 import app.notchess.ui.online.ImportGamesCard
+import app.notchess.ui.report.RecentGames
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
@@ -55,15 +58,15 @@ fun CoachScreen(
             .padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().appear(0).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Your coach", "Ton coach"), style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.weight(1f))
             RoundIconButton(AppIcons.Settings, tr("Settings", "Réglages"), onOpenSettings)
         }
 
-        Panel {
+        Panel(Modifier.appear(1)) {
             Text(tr("Rating", "Classement"), style = ArcadeType.Label, color = Arcade.CobaltLight)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(formatNumber(profile.elo), style = ArcadeType.Display, color = Arcade.Text)
+                AnimatedNumber(profile.elo, style = ArcadeType.Display, color = Arcade.Text)
                 Text(
                     if (profile.isProvisional) tr("provisional", "provisoire") else "Elo",
                     style = ArcadeType.Caption,
@@ -73,7 +76,7 @@ fun CoachScreen(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.appear(2), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Stat(tr("Games", "Parties"), formatNumber(profile.gamesPlayed), Arcade.Text, Modifier.weight(1f))
             val percent = tr("%", "\u00A0%")
             val accuracy = profile.averageAccuracy?.let { "${kotlin.math.round(it).toInt()}$percent" } ?: "—"
@@ -81,9 +84,9 @@ fun CoachScreen(
             Stat(tr("To review", "À réviser"), formatNumber(profile.reviewsDue), Arcade.CoralLight, Modifier.weight(1f))
         }
 
-        RecentGames(recentGames, onOpenGame, onShowAllGames)
+        Appear(3) { RecentGames(recentGames, onOpenGame, onShowAllGames) }
 
-        Panel {
+        Panel(Modifier.appear(4)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(tr("Journey", "Parcours"), style = ArcadeType.Label, color = Arcade.CobaltLight)
                 Text(tr("$done / $total stages", "$done / $total étapes"), style = ArcadeType.Caption, color = Arcade.Muted)
@@ -96,7 +99,7 @@ fun CoachScreen(
             ArcadeButton(tr("See the journey", "Voir le parcours"), onOpenJourney, icon = AppIcons.Map, modifier = Modifier.fillMaxWidth())
         }
 
-        if (onImportGames != null) ImportGamesCard(onImportGames)
+        if (onImportGames != null) Appear(5) { ImportGamesCard(onImportGames) }
     }
 }
 

@@ -25,8 +25,10 @@ import app.notchess.core.play.SessionSnapshot
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
+import app.notchess.ui.components.Appear
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Panel
+import app.notchess.ui.components.appear
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.online.OnlineCard
 import app.notchess.ui.theme.Arcade
@@ -56,14 +58,14 @@ fun PlayScreen(
             .padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.appear(0).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr("Play", "Jouer"), style = ArcadeType.Headline, color = Arcade.Text)
             Text(tr("Real games, at your pace.", "De vraies parties, à ton rythme."), style = ArcadeType.BodySmall, color = Arcade.Muted)
         }
 
-        StockfishCard(profile, savedGame, nextSide, setup, onSetup, onPlay)
+        Appear(1) { StockfishCard(profile, savedGame, nextSide, setup, onSetup, onPlay) }
 
-        Panel {
+        Panel(Modifier.appear(2)) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 ChessBoard(
                     position = Position.START,
@@ -87,6 +89,6 @@ fun PlayScreen(
             ArcadeButton(tr("Open the board", "Ouvrir l'échiquier"), onOpenFreeBoard, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
         }
 
-        OnlineCard(onPlayOnline)
+        Appear(3) { OnlineCard(onPlayOnline) }
     }
 }

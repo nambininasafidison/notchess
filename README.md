@@ -11,7 +11,9 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 ## Ce que fait l'app
 
 - **Parcours arcade** : 20 mondes, 228 étapes, des règles jusqu'au niveau du
-  moteur. Chaque étape se joue sur l'échiquier, sans longs textes :
+  moteur, sur une carte illustrée où chaque monde a sa couleur, en clair ou
+  en sombre, avec des animations à chaque réussite.
+  Chaque étape se joue sur l'échiquier, sans longs textes :
   - **leçons** : le coach montre (flèches, cases), puis tu trouves le coup,
     tu ramasses des cibles, ou tu joues la position jusqu'au mat, à la
     promotion ou à la nulle contre Stockfish ;
@@ -38,7 +40,9 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 - **Plan du jour** : une étape, des révisions, des puzzles et une partie
   classée, dosés selon tes 14 derniers jours.
 - **Test de placement** au premier lancement : 8 puzzles pour fixer ton niveau
-  de départ (ou choisis-le toi-même).
+  de départ (ou choisis-le toi-même). Le Parcours commence au monde de ce
+  niveau ; tant que l'Elo est provisoire, il peut redescendre au monde de l'Elo
+  calculé, jamais monter.
 - **Parties contre Stockfish 19**, embarqué dans l'app (hors ligne).
   L'adversaire joue un peu au-dessus de ton Elo (+60), d'environ 350 jusqu'à
   Stockfish à pleine puissance (environ 3350), ou à la force que tu choisis.
@@ -99,7 +103,9 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   règles de l'API Lichess : parties rapides et classiques contre les joueurs
   de Lichess, blitz en défi à un ami ou contre l'IA de Lichess ; le bullet et le
   blitz en appariement libre s'ouvrent sur Lichess, puis reviennent dans tes
-  parties. Coach éteint pendant la partie (fair-play), bilan à la fin.
+  parties. Nulle et reprise de coup proposées ou répondues, victoire réclamée
+  quand l'adversaire est parti. Coach éteint pendant la partie (fair-play),
+  bilan à la fin.
 - Sons, rappel quotidien, coordonnées de l'échiquier, **anglais ou français**
   (anglais par défaut) dans les Réglages.
 - Une partie est **classée** seulement si tu n'as pris aucune aide. Tout est

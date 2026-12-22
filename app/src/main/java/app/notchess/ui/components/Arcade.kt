@@ -127,38 +127,47 @@ fun QuietButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     height: Dp = 48.dp,
+    color: Color = Arcade.Surface2,
+    contentColor: Color = Arcade.Text,
 ) {
     Row(
         modifier
             .height(height)
             .clip(RoundedCornerShape(14.dp))
-            .background(Arcade.Surface2)
+            .background(color)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = Arcade.TextSoft, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1)
+        Text(text, style = ArcadeType.Strong, color = contentColor, maxLines = 1)
     }
 }
 
 /** Round navigation button (back, close). */
 @Composable
-fun RoundIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RoundIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = Arcade.Surface,
+    contentColor: Color = Arcade.TextSoft,
+) {
     Box(
         modifier
             .size(44.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(Arcade.Surface)
+            .background(color)
             .clickable(role = Role.Button, onClick = onClick)
             .semanticsLabel(contentDescription),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = Arcade.TextSoft, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -198,13 +207,13 @@ fun Chip(text: String, modifier: Modifier = Modifier, color: Color = Arcade.Coba
 
 /** Rounded progress bar. */
 @Composable
-fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, color: Color = Arcade.Cobalt) {
+fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, color: Color = Arcade.Cobalt, track: Color = Arcade.Surface2) {
     Box(
         modifier
             .fillMaxWidth()
             .height(8.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(Arcade.Surface2),
+            .background(track),
     ) {
         Box(
             Modifier

@@ -2,15 +2,6 @@ package app.notchess.ui.reviews
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import app.notchess.core.coach.MoveQuality
-import app.notchess.ui.report.QualityDot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,12 +29,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -59,6 +57,7 @@ import app.notchess.core.Notation
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.Squares
+import app.notchess.core.coach.MoveQuality
 import app.notchess.core.review.ReviewStatus
 import app.notchess.data.ProfileRepository
 import app.notchess.data.SoundPlayer
@@ -78,10 +77,13 @@ import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.appear
+import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.game.QualityStyle
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
+import app.notchess.ui.report.QualityDot
 import app.notchess.ui.report.backText
 import app.notchess.ui.report.daysBetween
 import app.notchess.ui.theme.Arcade
@@ -133,7 +135,7 @@ fun ReviewsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().appear(1)) {
             when {
                 openings != null && page == 1 -> openings()
                 profile.reviews.isEmpty() -> EmptyReviews(onPlay, withTitle = openings == null)
@@ -729,7 +731,7 @@ private fun lineText(start: Position, moves: List<Move>, notation: Notation): St
 private fun DrillEnd(viewModel: ReviewDrillViewModel, profile: PlayerProfile, now: Long) {
     val stillDue = profile.reviewsDueAt(now)
     val nextDue = profile.reviews.filter { !it.isLearned && !it.schedule.isDue(now) }.minOfOrNull { it.schedule.dueAt }
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
+    Column(Modifier.fillMaxSize().confetti(seed = 5).padding(horizontal = 24.dp, vertical = 18.dp)) {
         Text(tr("Review done", "Révision terminée"), style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.fillMaxWidth())
         // The results sit in the middle of the room left, and scroll on a short screen.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {

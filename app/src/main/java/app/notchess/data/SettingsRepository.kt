@@ -8,6 +8,17 @@ import app.notchess.core.online.TimeControl
 import app.notchess.core.play.GameSetup
 import app.notchess.core.play.PremoveMode
 
+/** The journey's page: as the phone's setting, light or dark. */
+enum class Appearance(val key: String) {
+    SYSTEM("system"),
+    LIGHT("light"),
+    DARK("dark");
+
+    companion object {
+        fun fromKey(key: String?): Appearance = entries.firstOrNull { it.key == key } ?: SYSTEM
+    }
+}
+
 /** The player's settings, read from and written to a [KeyValueStore] (Compose state). */
 class SettingsRepository(private val store: KeyValueStore) {
     /** Language of the app: English unless the player chose otherwise. */
@@ -88,6 +99,15 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.put(KEY_FREE_CLOCK, clock?.label)
     }
 
+    /** The journey's page, light or dark. */
+    var appearance by mutableStateOf(Appearance.fromKey(store.get(KEY_APPEARANCE)))
+        private set
+
+    fun selectAppearance(value: Appearance) {
+        appearance = value
+        store.put(KEY_APPEARANCE, value.key)
+    }
+
     companion object {
         const val DEFAULT_REMINDER_HOUR = 18
         private const val KEY_LANGUAGE = "language"
@@ -99,5 +119,6 @@ class SettingsRepository(private val store: KeyValueStore) {
         private const val KEY_PREMOVE = "premove"
         private const val KEY_GAME_SETUP = "game_setup"
         private const val KEY_FREE_CLOCK = "free_board_clock"
+        private const val KEY_APPEARANCE = "appearance"
     }
 }

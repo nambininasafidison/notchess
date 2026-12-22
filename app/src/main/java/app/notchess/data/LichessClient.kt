@@ -121,6 +121,13 @@ class LichessClient(private val http: HttpClient, private val accounts: Accounts
     /** Offers or accepts a draw ([accept] true), or declines the opponent's offer. */
     suspend fun draw(gameId: String, accept: Boolean) = action(LichessApi.drawUrl(gameId, accept))
 
+    /** Asks for or accepts a takeback ([accept] true), or declines or withdraws one. */
+    suspend fun takeback(gameId: String, accept: Boolean) = action(LichessApi.takebackUrl(gameId, accept))
+
+    /** Ends the game the opponent left: a win ([victory]) or a draw. */
+    suspend fun claim(gameId: String, victory: Boolean) =
+        action(if (victory) LichessApi.claimVictoryUrl(gameId) else LichessApi.claimDrawUrl(gameId))
+
     private suspend fun action(url: String) {
         val headers = authorization()
         check(request { http.post(url, emptyMap(), headers) }, forgetOnExpiry = true)

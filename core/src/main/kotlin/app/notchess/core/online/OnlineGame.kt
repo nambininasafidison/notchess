@@ -62,8 +62,15 @@ data class OnlineGame(
     /** Before both players have moved, the game can still be aborted (it then counts for nothing). */
     val canAbort: Boolean get() = !isOver && state.moves.size < 2
 
-    val drawOfferedByOpponent: Boolean get() = !isOver && if (me == Side.WHITE) state.blackOffersDraw else state.whiteOffersDraw
-    val drawOfferedByMe: Boolean get() = !isOver && if (me == Side.WHITE) state.whiteOffersDraw else state.blackOffersDraw
+    /**
+     * A takeback asked for, as Lichess sends it (it sends a new state whenever a request is
+     * made, answered or withdrawn, so the state is always up to date).
+     */
+    val takebackAskedByOpponent: Boolean get() = !isOver && state.asksTakeback(me.opposite)
+    val takebackAskedByMe: Boolean get() = !isOver && state.asksTakeback(me)
+
+    /** A takeback can be asked once both players have moved, and while none is pending. */
+    val canAskTakeback: Boolean get() = !isOver && state.moves.size >= 2 && !state.whiteAsksTakeback && !state.blackAsksTakeback
 
     /** The player's score once the game is over (1, 0.5 or 0); null while it goes on or if it was aborted. */
     val myScore: Double?

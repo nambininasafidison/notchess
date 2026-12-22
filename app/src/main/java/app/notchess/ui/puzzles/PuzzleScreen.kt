@@ -1,14 +1,5 @@
 package app.notchess.ui.puzzles
 
-import app.notchess.ui.board.PieceVectors
-import app.notchess.core.Language
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.draw.rotate
-import androidx.compose.runtime.produceState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,28 +17,36 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.notchess.core.Language
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.puzzle.PuzzleThemes
@@ -59,8 +58,10 @@ import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
+import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
+import app.notchess.ui.components.Appear
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
@@ -134,30 +135,30 @@ fun TacticsHome(
                     Unavailable()
                     return@Column
                 }
-                RatedCard(viewModel, onStart = { start(null) })
-                ModeRow(
+                Appear(0) { RatedCard(viewModel, onStart = { start(null) }) }
+                Appear(1) { ModeRow(
                     AppIcons.Themes,
                     Arcade.CobaltLight,
                     tr("By theme", "Par thème"),
                     tr("Forks, pins, mates in 2… pick what to work on.", "Fourchettes, clouages, mats en 2… choisis quoi travailler."),
                     onClick = { themesOpen = true },
-                )
-                ModeRow(
+                ) }
+                Appear(2) { ModeRow(
                     AppIcons.Heart,
                     Arcade.CoralLight,
                     tr("Survival", "Survie"),
                     tr("Harder and harder. One mistake and it's over.", "De plus en plus dur. Une erreur et c'est fini."),
                     best = puzzles.bestSurvival,
                     onClick = { start(PuzzleRun.SURVIVAL) },
-                )
-                ModeRow(
+                ) }
+                Appear(3) { ModeRow(
                     AppIcons.Timer,
                     Arcade.Yellow,
                     tr("Against the clock", "Contre la montre"),
                     tr("3 minutes to solve as many as you can.", "3 minutes pour en résoudre un maximum."),
                     best = puzzles.bestRush,
                     onClick = { start(PuzzleRun.RUSH) },
-                )
+                ) }
             }
         }
     }
