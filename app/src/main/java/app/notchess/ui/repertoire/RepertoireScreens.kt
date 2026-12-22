@@ -58,6 +58,7 @@ import app.notchess.core.review.GameRecord
 import app.notchess.data.RepertoireRepository
 import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.ScoreMedal
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
@@ -594,16 +595,7 @@ private fun TrainingEnd(trainer: RepertoireTrainer, onClose: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
             ) {
-                val all = trainer.found == trainer.asked
-                Box(
-                    Modifier
-                        .size(112.dp)
-                        .clip(CircleShape)
-                        .background(if (all) Arcade.Green else Arcade.Surface2),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("${trainer.found}/${trainer.asked}", style = ArcadeType.Display, color = if (all) Color.White else Arcade.Text)
-                }
+                ScoreMedal("${trainer.found}/${trainer.asked}", perfect = trainer.found == trainer.asked)
                 Text(tr("moves found", "coups trouvés"), style = ArcadeType.BodySmall, color = Arcade.Muted, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(4.dp))
                 ArcadeButton(tr("Done", "Terminé"), onClose, icon = AppIcons.Check, modifier = Modifier.fillMaxWidth())

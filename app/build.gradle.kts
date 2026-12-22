@@ -14,20 +14,39 @@ android {
         applicationId = "io.github.nambininasafidison.notchess"
         minSdk = 26
         targetSdk = 35
-        // Each CI build gets a higher version code, as the Play Store requires.
+        // Each CI build gets a higher version code: Android and the Play Store refuse to go back.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 1
-        versionName = "2.2.0"
+        versionName = "2.3.0"
+        // An old version, for the emulator to update (see tools/ci-update.sh); never published.
+        System.getenv("NOTCHESS_TEST_VERSION")?.takeIf { it.isNotBlank() }?.let {
+            versionCode = 1
+            versionName = it
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Upload key for the Play Store, given by CI from the repository's secrets
-    // (see docs/PLAY_STORE.md). Without it, release builds use the debug key.
-    val uploadKeystore = System.getenv("NOTCHESS_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    // Where the app comes from: GitHub's releases, which it updates itself from, or the
+    // Play Store, which updates it (and forbids the app to do so).
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            isDefault = true
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+        }
+        create("play") {
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+        }
+    }
+
+    // The app's private key, given by CI from the repository's secrets (see
+    // docs/SIGNATURE.md). Without it, release builds use the debug key and CI does
+    // not publish them.
+    val uploadKeystore = System.getenv("NOTCHESS_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { file(it) }?.takeIf { it.exists() }
 
     signingConfigs {
-        // Debug key kept in the repository: each APK built by CI installs
-        // over the previous one without uninstalling the app.
+        // Debug key kept in the repository, so public: for tests only. It signed the
+        // releases up to 2.2.0; tools/sign-apk.sh proves the passage to the private key.
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
@@ -63,6 +82,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

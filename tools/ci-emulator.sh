@@ -18,14 +18,14 @@ adb shell settings put system screen_off_timeout 2147483647 || true
 adb logcat -c || true
 ready_screen
 # Keep the app installed after the tests: its screenshots are in its external folder.
-./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
 status=$?
 if [ $status -ne 0 ]; then
   # One more try: the emulator sometimes refuses the first touches after boot.
   echo "Instrumented tests failed, retrying once"
   sleep 20
   ready_screen
-  ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+  ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
   status=$?
 fi
 

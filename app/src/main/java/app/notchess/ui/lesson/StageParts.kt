@@ -1,10 +1,5 @@
 package app.notchess.ui.lesson
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +35,8 @@ import app.notchess.core.Side
 import app.notchess.core.Squares
 import app.notchess.core.course.Curriculum
 import app.notchess.core.course.Stage
+import app.notchess.ui.art.ArtPiece
+import app.notchess.ui.art.WorldMedal
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ProgressBar
@@ -47,7 +44,6 @@ import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.appear
 import app.notchess.ui.components.confetti
-import app.notchess.ui.components.popIn
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.journey.kindLabel
@@ -124,6 +120,9 @@ internal fun journeyNext(stage: Stage?): UpNext? {
     return UpNext("${kindLabel(stage.kind, language)} ${world.stages.indexOf(stage) + 1}", stage.title(language))
 }
 
+/** The world whose medal a champion's chapter gives. */
+private const val HISTORY_WORLD = 1
+
 /** The end of a stage: cleared, a word on how it went, and what comes next. */
 @Composable
 internal fun StageCleared(
@@ -152,27 +151,10 @@ internal fun StageCleared(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         ) {
-            // The medal pops in; its rays turn slowly.
-            val turn by rememberInfiniteTransition(label = "rays").animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(12_000, easing = LinearEasing)),
-                label = "turn",
-            )
-            Box(Modifier.size(132.dp).popIn(), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.matchParentSize()) {
-                    val c = center
-                    for (i in 0 until 12) {
-                        val angle = i * PI / 6 + turn * 2 * PI
-                        val a = Offset(c.x + (size.width * 0.40f * cos(angle)).toFloat(), c.y + (size.width * 0.40f * sin(angle)).toFloat())
-                        val b = Offset(c.x + (size.width * 0.48f * cos(angle)).toFloat(), c.y + (size.width * 0.48f * sin(angle)).toFloat())
-                        drawLine(if (i % 2 == 0) Arcade.Yellow else Arcade.Coral, a, b, strokeWidth = 5.dp.toPx())
-                    }
-                    drawCircle(Arcade.CoralShadow, radius = size.width * 0.32f, center = c + Offset(0f, 6.dp.toPx()))
-                    drawCircle(Arcade.Coral, radius = size.width * 0.32f, center = c)
-                }
-                Icon(AppIcons.Check, contentDescription = null, tint = Arcade.OnCoral, modifier = Modifier.size(48.dp))
-            }
+            // The player's piece on the world's island; a champion's chapter has the king's.
+            val world = Curriculum.worlds.firstOrNull { stage in it.stages }?.number
+            val medal = Modifier.size(width = 230.dp, height = 190.dp)
+            if (world != null) WorldMedal(world, medal) else WorldMedal(HISTORY_WORLD, medal, ArtPiece.KING)
             Text(headline, style = ArcadeType.Headline, color = Arcade.Text, textAlign = TextAlign.Center, modifier = Modifier.appear(1))
             Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltLight, textAlign = TextAlign.Center, modifier = Modifier.appear(2))
             if (stats.isNotEmpty()) {

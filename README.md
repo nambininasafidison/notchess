@@ -11,8 +11,9 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 ## Ce que fait l'app
 
 - **Parcours arcade** : 20 mondes, 228 étapes, des règles jusqu'au niveau du
-  moteur, sur une carte illustrée où chaque monde a sa couleur, en clair ou
-  en sombre, avec des animations à chaque réussite.
+  moteur, sur une carte illustrée, en clair ou en sombre : chaque monde a sa
+  couleur, son paysage animé et ses îles flottantes, et ta pièce avance d'étape
+  en étape à chaque réussite.
   Chaque étape se joue sur l'échiquier, sans longs textes :
   - **leçons** : le coach montre (flèches, cases), puis tu trouves le coup,
     tu ramasses des cibles, ou tu joues la position jusqu'au mat, à la
@@ -113,17 +114,28 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 
 ## Installer l'app
 
-Chaque push sur `main` construit l'APK et le publie dans la release
-[**latest**](../../releases/tag/latest). Sur le téléphone : télécharger
-`notchess.apk`, l'ouvrir, autoriser l'installation. Les versions suivantes
-s'installent par-dessus (même clé de signature).
+Sur le téléphone : télécharger `notchess.apk` depuis la
+[**dernière version**](../../releases/latest), l'ouvrir, autoriser l'installation.
 
-Chaque nouvelle version garde aussi sa propre release, avec ses notes
-(par exemple [**v2.0.1**](../../releases/tag/v2.0.1), notes dans
-`release-notes/`).
+Ensuite, l'app s'occupe du reste. Une fois par jour, elle regarde si une nouvelle
+version est sortie et la propose, sans jamais interrompre une partie. Elle ne
+télécharge que ce qui a changé (quelques Mo le plus souvent), vérifie l'empreinte du
+fichier, puis Android demande de confirmer. La progression est conservée.
 
-Chaque branche a aussi son APK dans l'onglet **Actions** (artefact
-`notchess-apk`).
+Depuis une version antérieure à la 2.3.0, l'installation se fait une dernière fois à
+la main, par-dessus l'app existante.
+
+### Publier une version
+
+1. Changer `versionName` dans `app/build.gradle.kts`.
+2. Écrire `release-notes/<version>.md`, avec les nouveautés que l'app affiche dans les
+   deux commentaires `<!-- app:en` et `<!-- app:fr` (4 lignes au plus chacun).
+3. Fusionner dans `main` : la CI construit, teste sur émulateur (dont la mise à jour
+   depuis l'app publiée), signe avec la [clé privée](docs/SIGNATURE.md) et publie.
+
+Chaque push sur `main` remplace aussi la préversion
+[**latest**](../../releases/tag/latest), et chaque branche a son APK de test dans
+l'onglet **Actions** (artefact `notchess-apk`).
 
 ## Développer
 
@@ -134,8 +146,8 @@ tools/build-stockfish.sh         # Stockfish 19 pour Android + son réseau NNUE 
 tools/build-stockfish.sh --host  # Stockfish pour cet ordinateur, pour les tests de :core
 tools/build-puzzles.sh           # pack de puzzles depuis la base Lichess (zstd et python3 requis)
 ./gradlew :core:test             # tests du moteur d'échecs, du coach et des puzzles
-./gradlew :app:assembleDebug     # APK dans app/build/outputs/apk/debug/
-./gradlew :app:connectedDebugAndroidTest  # sur un émulateur : vrai Stockfish, partie au doigt
+./gradlew :app:assembleGithubDebug   # APK dans app/build/outputs/apk/github/debug/
+./gradlew :app:connectedGithubDebugAndroidTest  # sur un émulateur : vrai Stockfish, partie au doigt
 ```
 
 Le script télécharge les sources officielles de Stockfish à un commit fixé et
@@ -150,7 +162,7 @@ partie et résout des puzzles sur un émulateur Android 14 et joint les captures
 | --- | --- |
 | `core/` | Kotlin pur, sans Android : règles, coach, parcours. Testé en local. |
 | `app/` | L'app Android (Compose). |
-| `tools/` | Compilation de Stockfish, calibration de l'Elo (`calibrate_elo.py`) et du classement de la partie (`calibrate_game_rating.py`), pièces SVG et script qui génère `PieceVectors.kt`. |
+| `tools/` | Compilation de Stockfish, signature et publication des versions, calibration de l'Elo (`calibrate_elo.py`) et du classement de la partie (`calibrate_game_rating.py`), pièces SVG et script qui génère `PieceVectors.kt`. |
 
 Pour régénérer les pièces : `python3 tools/pieces2kt.py tools/pieces app/src/main/java/app/notchess/ui/board/PieceVectors.kt`.
 
@@ -170,10 +182,11 @@ Terminé :
    des parties.
 8. **Refaire mes erreurs**, explorateur (Stockfish, maîtres, mes parties) et
    répertoire d'ouvertures avec entraînement.
+9. **Mises à jour depuis l'app**, APK optimisé et signé avec une clé privée.
 
 À venir :
 
-9. **Play Store** : fiche, captures et procédure de publication dans
+10. **Play Store** : fiche, captures et procédure de publication dans
    [docs/PLAY_STORE.md](docs/PLAY_STORE.md).
 
 ## Licence

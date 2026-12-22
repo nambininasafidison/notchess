@@ -37,3 +37,13 @@ tasks.test {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
+
+// The patch between two APKs, for the app's updates (see .github/workflows/android.yml):
+// ./gradlew :core:apkPatch -Pold=old.apk -Pnew=new.apk -Ppatch=out.patch
+tasks.register<JavaExec>("apkPatch") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("app.notchess.core.update.ApkPatchToolKt")
+    maxHeapSize = "1g"
+    val files = listOf("old", "new", "patch").map { providers.gradleProperty(it) }
+    argumentProviders.add(CommandLineArgumentProvider { files.map { rootProject.file(it.get()).absolutePath } })
+}

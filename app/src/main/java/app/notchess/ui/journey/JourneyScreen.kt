@@ -1,6 +1,9 @@
 package app.notchess.ui.journey
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -15,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +44,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,14 +55,21 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -78,6 +92,17 @@ import app.notchess.core.course.World
 import app.notchess.core.course.boss
 import app.notchess.ui.PlatformLightSystemBars
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.art.ArtBuilder
+import app.notchess.ui.art.ArtPiece
+import app.notchess.ui.art.ArtTones
+import app.notchess.ui.art.GoldTones
+import app.notchess.ui.art.drawArt
+import app.notchess.ui.art.mapSky
+import app.notchess.ui.art.piece
+import app.notchess.ui.art.rememberArtTime
+import app.notchess.ui.art.sparkle
+import app.notchess.ui.art.vignette
+import app.notchess.ui.art.wave
 import app.notchess.ui.components.AnimatedNumber
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
@@ -88,6 +113,7 @@ import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.appear
 import app.notchess.ui.components.formatNumber
+import app.notchess.ui.components.popIn
 import app.notchess.ui.components.popOn
 import app.notchess.ui.components.semanticsLabel
 import app.notchess.ui.i18n.LocalLanguage
@@ -97,8 +123,11 @@ import app.notchess.ui.theme.ArcadeType
 import app.notchess.ui.theme.JourneyPalette
 import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.random.Random
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The main screen: today's plan, the next stage, and the arcade journey, world after
@@ -113,10 +142,37 @@ fun JourneyScreen(
     onTask: (TaskKind) -> Unit = {},
     onOpenHistory: () -> Unit = {},
     palette: JourneyPalette = JourneyPalette.LIGHT,
+    walk: JourneyWalk = remember { JourneyWalk() },
 ) {
     CompositionLocalProvider(LocalJourneyPalette provides palette) {
-        Journey(profile, plan, onStartStage, onTask, onOpenHistory)
+        Journey(profile, plan, onStartStage, onTask, onOpenHistory, walk)
     }
+}
+
+/**
+ * How far the player's piece has walked, kept while the app runs: back from a stage just
+ * cleared, the journey shows it going on to the next one.
+ */
+@Stable
+class JourneyWalk {
+    internal var at: String? = null
+
+    /** The stage of [current]'s world just cleared, when the piece has yet to walk from it. */
+    internal fun from(current: Stage?, progress: CourseProgress): Stage? {
+        val left = at ?: return null
+        val stages = Curriculum.allStages
+        val index = stages.indexOfFirst { it.id == left }
+        val stage = stages.getOrNull(index) ?: return null
+        if (current == null || stage.id !in progress.completed || stages.getOrNull(index + 1)?.id != current.id) return null
+        return stage.takeIf { Curriculum.worldOf(it) == Curriculum.worldOf(current) }
+    }
+}
+
+/** One walk: [from] a stage, along the path as [steps] goes to 1, then a [burst] of sparkles; no walk without [from]. */
+@Stable
+private class WalkStep(val from: Stage?) {
+    val steps = Animatable(if (from == null) 1f else 0f)
+    val burst = Animatable(1f)
 }
 
 /** The journey's page colours, for its parts. */
@@ -130,6 +186,7 @@ private fun Journey(
     onStartStage: (Stage) -> Unit,
     onTask: (TaskKind) -> Unit,
     onOpenHistory: () -> Unit,
+    walk: JourneyWalk,
 ) {
     val day = LocalJourneyPalette.current
     val progress = profile.progress
@@ -137,28 +194,57 @@ private fun Journey(
     var openStage by remember { mutableStateOf<Stage?>(null) }
     val density = LocalDensity.current
 
-    // Opens the map on the current stage, a little below the world's title: from the
-    // start (no scroll while the screen slides in), then on every change of stage.
-    val anchor = remember(current?.id) {
-        val stage = current ?: return@remember 0 to 0
-        val world = Curriculum.worldOf(stage)
-        val index = Curriculum.worlds.indexOf(world)
-        val nodeY = MapTop + NodeSpacing * world.stages.indexOf(stage)
-        val offset = with(density) { (nodeY - 200.dp).roundToPx() }
-        if (offset > 0) 2 * index + 1 to offset else 2 * index to 0
-    }
-    val listState = rememberLazyListState(anchor.first, anchor.second)
-    var anchoredOn by remember { mutableStateOf(current?.id) }
-    LaunchedEffect(current?.id) {
-        if (anchoredOn == current?.id) return@LaunchedEffect
-        anchoredOn = current?.id
-        listState.scrollToItem(anchor.first, anchor.second)
-    }
-
     if (day.isLight) PlatformLightSystemBars()
     BoxWithConstraints(Modifier.fillMaxSize().background(day.page)) {
-        // On a short screen, the cards leave more room to the map.
+        // On a short screen, the cards and the landscapes leave more room to the map.
         val compact = maxHeight < 620.dp
+        val panorama = (maxHeight * 0.21f).coerceIn(100.dp, 200.dp)
+
+        // Opens the map on the current stage, a little below the world's title: from the
+        // start (no scroll while the screen slides in), then on every change of stage.
+        fun anchorOf(stage: Stage?): Pair<Int, Int> {
+            if (stage == null) return 0 to 0
+            val world = Curriculum.worldOf(stage)
+            val index = Curriculum.worlds.indexOf(world)
+            val nodeY = panorama + MapTop + NodeSpacing * world.stages.indexOf(stage)
+            // The first stage shows with the whole landscape above it.
+            if (stage == world.stages.first()) return 2 * index to 0
+            return 2 * index + 1 to with(density) { (nodeY - 200.dp).roundToPx() }
+        }
+        val step = remember(current?.id) { WalkStep(walk.from(current, progress)) }
+        val anchor = remember { anchorOf(step.from ?: current) }
+        val listState = rememberLazyListState(anchor.first, anchor.second)
+        var anchoredOn by remember { mutableStateOf((step.from ?: current)?.id) }
+        LaunchedEffect(current?.id) {
+            if (anchoredOn != (step.from ?: current)?.id) {
+                val (item, offset) = anchorOf(step.from ?: current)
+                listState.scrollToItem(item, offset)
+            }
+            anchoredOn = current?.id
+            if (step.from != null) {
+                // The map follows the piece to the next stage.
+                delay(WALK_DELAY_MS)
+                launch {
+                    val (item, offset) = anchorOf(current)
+                    val map = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == item } ?: return@launch
+                    listState.animateScrollBy((map.offset + offset).toFloat(), tween(WALK_MS + FOLLOW_LAG_MS, easing = FastOutSlowInEasing))
+                }
+                step.steps.animateTo(1f, tween(WALK_MS, easing = LinearEasing))
+                walk.at = current?.id
+                step.burst.snapTo(0f)
+                step.burst.animateTo(1f, tween(BURST_MS, easing = FastOutSlowInEasing))
+            }
+            walk.at = current?.id
+        }
+
+        val openWorlds = Curriculum.worlds.count { progress.isOpen(it) }
+        val scroll = remember(listState, day, openWorlds) {
+            JourneyScroll(listState, skies({ number -> progress.isOpen(Curriculum.worlds[number - 1]) }, day))
+        }
+        val time = rememberArtTime()
+
+        // The top of the page is the sky of the world on show.
+        Spacer(Modifier.fillMaxSize().drawBehind { drawRect(scroll.sky()) })
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Header(profile, onOpenHistory)
             if (plan != null && plan.tasks.isNotEmpty()) TodayCard(plan, onTask)
@@ -167,16 +253,16 @@ private fun Journey(
             }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.weight(1f).fillMaxWidth().background(day.page),
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                for (world in Curriculum.worlds) {
+                for ((index, world) in Curriculum.worlds.withIndex()) {
                     val dimmed = !progress.isOpen(world)
                     stickyHeader(key = "title-${world.number}") {
-                        WorldHeader(world, progress, dimmed, onChallenge = { openStage = world.boss })
+                        WorldHeader(world, progress, dimmed, sky = { scroll.bannerSky(index) }, onChallenge = { openStage = world.boss })
                     }
                     item(key = "map-${world.number}") {
-                        StageMap(world, progress, profile.rating.nextOpponent, onStage = { openStage = it })
+                        StageMap(world, index, panorama, progress, profile.rating.nextOpponent, scroll, time, step, onStage = { openStage = it })
                     }
                 }
                 item {
@@ -228,14 +314,14 @@ private fun Header(profile: PlayerProfile, onOpenHistory: () -> Unit) {
                     }
                 },
                 style = ArcadeType.Caption,
-                color = day.muted,
+                color = day.inkSoft,
             )
         }
         if (profile.reviewsDue > 0) {
             val due = formatNumber(profile.reviewsDue)
             Chip(
                 tr("$due to review", "$due à réviser"),
-                color = day.surface,
+                color = day.raised,
                 contentColor = day.ink,
                 dot = Arcade.Coral,
             )
@@ -244,7 +330,7 @@ private fun Header(profile: PlayerProfile, onOpenHistory: () -> Unit) {
             AppIcons.Crown,
             tr("History: the world champions", "Histoire : les champions du monde"),
             onOpenHistory,
-            color = day.surface,
+            color = day.raised,
             contentColor = day.inkSoft,
         )
     }
@@ -336,7 +422,7 @@ private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
             .padding(start = 16.dp, end = 16.dp, top = 12.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(day.surface)
+            .background(day.raised)
             .testTag("today")
             .semantics { stateDescription = plan.tasks.joinToString(" ") { "${it.kind}:${it.done}/${it.target}" } }
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -382,7 +468,7 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
         modifier
             .height(34.dp)
             .clip(shape)
-            .background(if (task.isDone) day.surface else day.raised)
+            .background(if (task.isDone) day.raised else day.todo)
             .clickable(onClick = onClick)
             .semanticsLabel(description)
             .padding(horizontal = 6.dp),
@@ -399,20 +485,11 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** Stars on the dark page, per world. */
-private const val STARS = 22
-
-/** Floating tiles on the map, per stage. */
-private const val TILES_PER_STAGE = 2
-
-/** One loop of the scenes' float and twinkle. */
-private const val SCENE_LOOP_MS = 6_000
-
-/** An illustration beside the path: its [piece], standing on ([x], [y]), [height] tall. */
-private data class SceneSpot(val piece: ScenePiece, val x: Dp, val y: Dp, val height: Dp)
+/** An island beside the path: its [piece], the middle of its ground at ([x], [y]), [width] wide. */
+private data class SceneSpot(val piece: ArtPiece, val x: Dp, val y: Dp, val width: Dp)
 
 /**
- * Where a world's illustrations stand: beside every few stages, on the side the path
+ * Where a world's islands float: beside every few stages, on the side the path
  * leaves free, away from the labels of the stages that have one ([labelled]).
  */
 private fun sceneSpots(
@@ -440,9 +517,8 @@ private fun sceneSpots(
             val free = if (onLeft) edge - 12.dp else width - 12.dp - edge
             if (free >= 84.dp) {
                 val x = if (onLeft) (12.dp + edge) / 2 else (edge + width - 12.dp) / 2
-                val height = minOf(76.dp, free * 0.62f)
-                val piece = ScenePiece.entries[(world.number + spots.size * 2) % ScenePiece.entries.size]
-                spots += SceneSpot(piece, x, centerY(i) + 26.dp, height)
+                val piece = ArtPiece.entries[(world.number + spots.size * 2) % ArtPiece.entries.size]
+                spots += SceneSpot(piece, x, centerY(i) + 22.dp, minOf(136.dp, free * 1.04f))
                 i += 3
                 continue
             }
@@ -456,11 +532,14 @@ private val NodeSpacing = 92.dp
 
 /** Half the widest node but the boss's. */
 private val NodeHalf = 38.dp
-private val MapTop = 46.dp
+
+/** From the foot of the landscape to the first stage, and under the last one. */
+private val MapTop = 44.dp
+private val MapBottom = 104.dp
 
 /** A world's banner, in its colours (grey while the world is closed), kept at the top while its stages scroll. */
 @Composable
-private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean, onChallenge: () -> Unit) {
+private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean, sky: () -> Color, onChallenge: () -> Unit) {
     val day = LocalJourneyPalette.current
     val done = progress.completedIn(world)
     val colors = WorldColors.of(world.number)
@@ -469,9 +548,9 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean,
     Column(
         Modifier
             .fillMaxWidth()
-            // The page under the banner, fading out below it over the stages.
-            .background(day.page)
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp),
+            // The world's sky behind the banner, its clouds hanging over the map.
+            .drawBehind { drawCloudEdge(sky()) }
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ArcadeSurface(
@@ -499,7 +578,7 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean,
                     color = if (dimmed) day.lockedInk else Color.White,
                     track = when {
                         !dimmed -> Color.White.copy(alpha = 0.3f)
-                        day.isLight -> day.raised.copy(alpha = 0.6f)
+                        day.isLight -> day.raised.copy(alpha = 0.7f)
                         else -> day.page
                     },
                 )
@@ -509,7 +588,7 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean,
             Row(
                 Modifier
                     .clip(RoundedCornerShape(15.dp))
-                    .background(day.tint(colors))
+                    .background(day.raised)
                     .clickable(onClick = onChallenge)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -527,12 +606,22 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean,
     }
 }
 
-/** A world's stages, linked by a winding path. */
+/** A world: its landscape, then its stages linked by a winding path, down to the next world's sky. */
 @Composable
-private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, onStage: (Stage) -> Unit) {
+private fun StageMap(
+    world: World,
+    worldIndex: Int,
+    panorama: Dp,
+    progress: CourseProgress,
+    nextOpponent: Int,
+    scroll: JourneyScroll,
+    time: State<Float>,
+    step: WalkStep,
+    onStage: (Stage) -> Unit,
+) {
     val day = LocalJourneyPalette.current
     val stages = world.stages
-    val height = MapTop + NodeSpacing * (stages.size - 1) + 70.dp
+    val height = panorama + MapTop + NodeSpacing * (stages.size - 1) + MapBottom
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
@@ -541,77 +630,110 @@ private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, 
         val width = maxWidth
         val amplitude = (width * 0.24f).coerceAtMost(110.dp)
         fun centerX(i: Int): Dp = width / 2 + amplitude * sin(i * 0.9 + world.number * 1.3).toFloat()
-        fun centerY(i: Int): Dp = MapTop + NodeSpacing * i
+        fun centerY(i: Int): Dp = panorama + MapTop + NodeSpacing * i
 
         val states = stages.map { progress.stateOf(it) }
         val pick = progress.currentStage
         val colors = WorldColors.of(world.number)
         val open = progress.isOpen(world)
-        val scenes = remember(world.number, width, pick?.id) {
+        val sceneColors = remember(world.number, open, day) { sceneColors(world.number, open, day) }
+        val density = LocalDensity.current
+        val dp = density.density
+        val spots = remember(world.number, width, pick?.id) {
             sceneSpots(world, width, amplitude, ::centerX, ::centerY) { stage ->
                 stage.kind == StageKind.REVIEW || stage.kind == StageKind.GAME || stage.kind == StageKind.BOSS || stage == pick
             }
         }
-        val sceneColors = remember(world.number, day) { SceneColors(colors, day) }
-        // One clock for the scenes and the stars: read while drawing only.
-        val time by rememberInfiniteTransition(label = "scenery").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(SCENE_LOOP_MS, easing = LinearEasing), RepeatMode.Restart),
-            label = "time",
-        )
-
-        Canvas(Modifier.fillMaxSize()) {
-            // On the dark page, a few stars.
-            if (!day.isLight) {
-                val stars = Random(world.number)
-                repeat(STARS) {
-                    val twinkle = (sin(2 * PI * (time * 3 + stars.nextFloat())).toFloat() + 1f) / 2f
-                    drawCircle(
-                        Color.White.copy(alpha = 0.04f + twinkle * (0.06f + stars.nextFloat() * 0.12f)),
-                        radius = (1f + stars.nextFloat() * 1.4f) * density,
-                        center = Offset(stars.nextFloat() * size.width, stars.nextFloat() * size.height),
-                    )
-                }
-            }
-            // Tiles float everywhere but on the path and its nodes.
-            val nodeRadius = 48.dp.toPx()
-            drawFloatingTiles(TILES_PER_STAGE * stages.size, world.number * 31, sceneColors, time) { at ->
-                stages.indices.any { i -> (Offset(centerX(i).toPx(), centerY(i).toPx()) - at).getDistance() < nodeRadius } ||
-                    scenes.any { (Offset(it.x.toPx(), it.y.toPx() - it.height.toPx() * 0.4f) - at).getDistance() < it.height.toPx() * 0.95f }
-            }
-            scenes.forEachIndexed { n, scene ->
-                drawScene(scene.piece, scene.x.toPx(), scene.y.toPx(), scene.height.toPx(), sceneColors, time, phase = n * 0.37f)
-            }
-            val stroke = 10.dp.toPx()
-            for (i in 0 until stages.size - 1) {
-                val a = Offset(centerX(i).toPx(), centerY(i).toPx())
-                val b = Offset(centerX(i + 1).toPx(), centerY(i + 1).toPx())
-                val midY = (a.y + b.y) / 2
-                val path = Path().apply {
-                    moveTo(a.x, a.y)
-                    cubicTo(a.x, midY, b.x, midY, b.x, b.y)
-                }
-                val walked = states[i] == StageState.DONE && states[i + 1] != StageState.LOCKED
-                if (walked) {
-                    drawPath(path, colors.face.copy(alpha = 0.3f), style = Stroke(width = stroke, cap = StrokeCap.Round))
-                } else {
-                    drawPath(
-                        path,
-                        day.path,
-                        style = Stroke(
-                            width = stroke,
-                            cap = StrokeCap.Round,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 16.dp.toPx())),
-                        ),
-                    )
-                }
+        val islands = remember(spots, sceneColors, dp) {
+            spots.map { vignette(world.number, it.piece, sceneColors, it.width.value / ISLAND_UNITS * dp, day) }
+        }
+        val nextSky = scroll.nextSky(worldIndex)
+        val floating = remember(world.number, width, sceneColors, nextSky, spots, dp) {
+            val body = height - panorama
+            mapSky(world.number, sceneColors, dp, width.value, body.value, day, nextSky) { at ->
+                stages.indices.any { i ->
+                    val x = at.x - centerX(i).value
+                    val y = at.y - (centerY(i) - panorama).value
+                    // Its node, and its label or bubble beside it.
+                    val labelled = stages[i] == pick || stages[i].kind == StageKind.REVIEW || stages[i].kind == StageKind.GAME || stages[i].kind == StageKind.BOSS
+                    val beside = (x > 0) == (centerX(i) < width / 2)
+                    x * x + y * y < 54f * 54f || labelled && beside && y > -50f && y < 74f
+                } ||
+                    spots.any { (Offset(it.x.value, (it.y - panorama).value - 24f) - at).getDistance() < it.width.value * 0.66f }
             }
         }
 
+        // The player's piece: on its stage, or walking to it from the one just cleared.
+        val pickIndex = stages.indexOf(pick)
+        val cameFrom = step.from?.let(stages::indexOf) ?: -1
+        val steps = step.steps
+        val arrived by remember(step) { derivedStateOf { step.steps.value >= 1f } }
+        val left by remember(step) { derivedStateOf { step.steps.value > 0f } }
+
+        Landscape(
+            number = world.number,
+            colors = sceneColors,
+            palette = day,
+            time = time,
+            width = with(density) { width.toPx() },
+            height = with(density) { panorama.toPx() },
+            scrolled = { scroll.under(worldIndex) },
+            modifier = Modifier.fillMaxWidth().height(panorama),
+        )
+        Spacer(
+            Modifier.fillMaxSize().clipToBounds().drawWithCache {
+                val stroke = 12.dp.toPx()
+                val segments = (0 until stages.size - 1).map { i ->
+                    val a = Offset(centerX(i).toPx(), centerY(i).toPx())
+                    val b = Offset(centerX(i + 1).toPx(), centerY(i + 1).toPx())
+                    val midY = (a.y + b.y) / 2
+                    Path().apply {
+                        moveTo(a.x, a.y)
+                        cubicTo(a.x, midY, b.x, midY, b.x, b.y)
+                    }
+                }
+                val solid = Stroke(width = stroke, cap = StrokeCap.Round)
+                val dotted = Stroke(
+                    width = stroke * 0.8f,
+                    cap = StrokeCap.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 17.dp.toPx())),
+                )
+                val walkedTone = if (day.isLight) lerp(day.page, colors.face, 0.34f) else lerp(day.page, colors.face, 0.5f)
+                val measure = PathMeasure()
+                val top = panorama.toPx()
+                onDrawBehind {
+                    translate(top = top) { drawArt(floating, time.value) }
+                    segments.forEachIndexed { i, segment ->
+                        val walked = states[i] == StageState.DONE && states[i + 1] != StageState.LOCKED
+                        when {
+                            i == cameFrom && steps.value < 1f -> {
+                                drawPath(segment, day.path, style = dotted)
+                                measure.setPath(segment, false)
+                                val done = Path()
+                                measure.getSegment(0f, measure.length * steps.value, done, true)
+                                drawPath(done, walkedTone, style = solid)
+                            }
+                            walked -> drawPath(segment, walkedTone, style = solid)
+                            else -> drawPath(segment, day.path, style = dotted)
+                        }
+                    }
+                    spots.forEachIndexed { n, spot ->
+                        val x = spot.x.toPx()
+                        val y = spot.y.toPx()
+                        val reach = spot.width.toPx()
+                        if (scroll.shows(worldIndex, y - reach, y + reach * 0.5f)) {
+                            // Each island floats at its own moment.
+                            translate(x, y) { drawArt(islands[n], (time.value + n * 0.37f) % 1f) }
+                        }
+                    }
+                }
+            },
+        )
+
         stages.forEachIndexed { i, stage ->
             val state = states[i]
-            val picked = state == StageState.CURRENT && stage == pick
+            val current = state == StageState.CURRENT && stage == pick
+            val picked = current && arrived
             val size = nodeSize(stage, picked)
             val cx = centerX(i)
             val cy = centerY(i)
@@ -619,6 +741,8 @@ private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, 
                 stage = stage,
                 state = state,
                 picked = picked,
+                current = current,
+                hidesIcon = picked || i == cameFrom && !left,
                 index = i,
                 colors = colors,
                 modifier = Modifier.offset(x = cx - size / 2, y = cy - size / 2),
@@ -626,18 +750,23 @@ private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, 
             )
             val onRight = cx < width / 2
             when {
-                picked -> CurrentBubble(
-                    stage = stage,
-                    index = i,
-                    colors = colors,
-                    modifier = Modifier
-                        .offset(
-                            x = if (onRight) cx + size / 2 + 16.dp else 16.dp,
-                            y = cy - 30.dp,
-                        )
-                        .width(if (onRight) width - cx - size / 2 - 32.dp else cx - size / 2 - 32.dp),
-                    pointerOnLeft = onRight,
-                )
+                current -> if (picked) {
+                    val room = (if (onRight) width - cx else cx) - size / 2 - 26.dp
+                    CurrentBubble(
+                        stage = stage,
+                        index = i,
+                        colors = colors,
+                        narrow = room < 180.dp,
+                        modifier = Modifier
+                            .offset(
+                                x = if (onRight) cx + size / 2 + 14.dp else 12.dp,
+                                y = cy - 30.dp,
+                            )
+                            .width(room)
+                            .popIn(),
+                        pointerOnLeft = onRight,
+                    )
+                }
                 stage.kind == StageKind.REVIEW || stage.kind == StageKind.BOSS || stage.kind == StageKind.GAME -> SideLabel(
                     title = kindLabel(stage.kind, LocalLanguage.current),
                     subtitle = if (stage.kind == StageKind.REVIEW) {
@@ -656,8 +785,92 @@ private fun StageMap(world: World, progress: CourseProgress, nextOpponent: Int, 
                 )
             }
         }
+
+        if (pickIndex >= 0) {
+            Walker(
+                piece = walker(world.number),
+                steps = steps,
+                burst = step.burst,
+                time = time,
+                from = cameFrom.takeIf { it >= 0 }?.let { centerX(it) to centerY(it) },
+                to = centerX(pickIndex) to centerY(pickIndex),
+                shade = colors.shadow,
+            )
+        }
     }
 }
+
+/**
+ * The player's piece, in gold, standing on [to]; hopping along the path [from] the stage
+ * before while [steps] goes to 1, then met by a [burst] of sparkles.
+ */
+@Composable
+private fun Walker(
+    piece: ArtPiece,
+    steps: Animatable<Float, AnimationVector1D>,
+    burst: Animatable<Float, AnimationVector1D>,
+    time: State<Float>,
+    from: Pair<Dp, Dp>?,
+    to: Pair<Dp, Dp>,
+    shade: Color,
+) {
+    val palette = LocalJourneyPalette.current
+    Spacer(
+        Modifier.fillMaxSize().drawWithCache {
+            val figure = ArtBuilder(WALKER_HEIGHT.toPx() / 100f, 0f, 0f, ArtTones.of(WorldColors.of(1), palette)).apply { piece(piece, GoldTones) }.build()
+            val spark = ArtBuilder(1.dp.toPx(), 0f, 0f, ArtTones.of(WorldColors.of(1), palette)).apply { sparkle(GoldTones.base, 0f, 0f, 9f) }.build()
+            val b = Offset(to.first.toPx(), to.second.toPx())
+            val a = from?.let { Offset(it.first.toPx(), it.second.toPx()) } ?: b
+            val foot = 19.dp.toPx()
+            onDrawBehind {
+                val t = steps.value
+                // The same curve as the path between the two stages.
+                val u = 1f - t
+                val x = a.x * (u * u * u + 3 * u * u * t) + b.x * (3 * u * t * t + t * t * t)
+                val midY = (a.y + b.y) / 2
+                val y = a.y * u * u * u + midY * 3 * u * t * (u + t) + b.y * t * t * t
+                val hop = abs(sin(PI * WALK_HOPS * t)).toFloat()
+                val breath = if (t >= 1f) wave(time.value, 9) else 0f
+                val shadow = 17.dp.toPx() * (1f - 0.35f * hop)
+                drawOval(shade, topLeft = Offset(x - shadow, y + foot - shadow * 0.26f), size = Size(shadow * 2, shadow * 0.52f))
+                val lift = 20.dp.toPx() * hop
+                withTransform({
+                    translate(x, y + foot - lift)
+                    scale(1f - 0.012f * breath, 1f + 0.022f * breath + 0.05f * hop, Offset.Zero)
+                }) { drawArt(figure, 0f) }
+                val p = burst.value
+                if (p < 1f) {
+                    for (i in 0 until BURST_SPARKS) {
+                        val angle = 2 * PI * i / BURST_SPARKS - PI / 2
+                        val far = (30f + 44f * p) * density
+                        withTransform({
+                            translate(b.x + (cos(angle) * far).toFloat(), b.y + (sin(angle) * far).toFloat())
+                            val size = (1f - p) * if (i % 2 == 0) 1f else 0.6f
+                            scale(size, size, Offset.Zero)
+                        }) { drawArt(spark, 0f) }
+                    }
+                }
+            }
+        },
+    )
+}
+
+private val WALKER_HEIGHT = 60.dp
+
+/** Width of an island, in the units it is drawn in. */
+private const val ISLAND_UNITS = 116f
+
+/** Letters past which a stage's title is long for a narrow bubble. */
+private const val LONG_TITLE = 22
+
+private const val WALK_DELAY_MS = 500L
+private const val WALK_MS = 1_100
+
+/** The map arrives a little after the piece, which stays in sight under the title. */
+private const val FOLLOW_LAG_MS = 500
+private const val WALK_HOPS = 3
+private const val BURST_MS = 650
+private const val BURST_SPARKS = 10
 
 private fun nodeSize(stage: Stage, picked: Boolean): Dp = when {
     stage.kind == StageKind.BOSS -> 80.dp
@@ -695,6 +908,8 @@ private fun StageNode(
     stage: Stage,
     state: StageState,
     picked: Boolean,
+    current: Boolean,
+    hidesIcon: Boolean,
     index: Int,
     colors: WorldColors,
     modifier: Modifier,
@@ -730,7 +945,7 @@ private fun StageNode(
     val title = stage.title(language)
     val label = when (state) {
         StageState.DONE -> tr("$kind: $title, done", "$kind : $title, terminée")
-        StageState.CURRENT -> if (picked) {
+        StageState.CURRENT -> if (current) {
             tr("$kind: $title, up next", "$kind : $title, à faire maintenant")
         } else {
             tr("$kind: $title, open", "$kind : $title, ouverte")
@@ -738,7 +953,7 @@ private fun StageNode(
         StageState.LOCKED -> tr("$kind: $title, locked", "$kind : $title, verrouillée")
     }
     val depth = if (picked || isBoss) 7.dp else 6.dp
-    Box(modifier.size(width = size, height = size + depth).popOn(state)) {
+    Box(modifier.size(width = size, height = size + depth).popOn(state to picked)) {
         if (pulse >= 0f) {
             Canvas(Modifier.size(size)) {
                 val grow = 18.dp.toPx() * pulse
@@ -757,21 +972,45 @@ private fun StageNode(
             depth = depth,
             contentDescription = label,
         ) {
-            Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-                val icon = if (state == StageState.DONE && !isBoss) AppIcons.Check else kindIcon(stage.kind)
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = ink,
-                    modifier = Modifier.size(if (picked || isBoss) 32.dp else 26.dp),
-                )
+            Box(
+                Modifier.size(size).drawBehind {
+                    if (state == StageState.LOCKED) return@drawBehind
+                    // A gleam along the upper left edge.
+                    val inset = 7.dp.toPx()
+                    val gleam = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+                    val tone = Color.White.copy(alpha = if (face == colors.face) 0.34f else 0.5f)
+                    if (isBoss) {
+                        drawArc(tone, 190f, 50f, false, Offset(inset, inset), Size(38.dp.toPx(), 38.dp.toPx()), style = gleam)
+                    } else {
+                        drawArc(tone, 196f, 58f, false, Offset(inset, inset), Size(this.size.width - inset * 2, this.size.height - inset * 2), style = gleam)
+                    }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                // The player's piece stands there instead.
+                if (!hidesIcon) {
+                    Icon(
+                        if (state == StageState.DONE && !isBoss) AppIcons.Check else kindIcon(stage.kind),
+                        contentDescription = null,
+                        tint = ink,
+                        modifier = Modifier.size(if (isBoss) 32.dp else 26.dp),
+                    )
+                }
             }
         }
     }
 }
 
+/** The name of the stage up next, beside it; its length too, unless the bubble is [narrow]. */
 @Composable
-private fun CurrentBubble(stage: Stage, index: Int, colors: WorldColors, modifier: Modifier, pointerOnLeft: Boolean) {
+private fun CurrentBubble(
+    stage: Stage,
+    index: Int,
+    colors: WorldColors,
+    narrow: Boolean,
+    modifier: Modifier,
+    pointerOnLeft: Boolean,
+) {
     val day = LocalJourneyPalette.current
     // Floats gently by its stage.
     val bob by rememberInfiniteTransition(label = "bubble").animateFloat(
@@ -797,7 +1036,7 @@ private fun CurrentBubble(stage: Stage, index: Int, colors: WorldColors, modifie
                 }
                 .clip(RoundedCornerShape(16.dp))
                 .background(day.tint(colors))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 11.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val detail = when (stage.kind) {
@@ -806,8 +1045,11 @@ private fun CurrentBubble(stage: Stage, index: Int, colors: WorldColors, modifie
                 StageKind.MASTERY -> tr("${stage.steps} positions", "${stage.steps} positions")
                 else -> tr("${stage.steps} steps", "${stage.steps} étapes")
             }
-            Text("${kindLabel(stage.kind, LocalLanguage.current)} ${index + 1} · $detail", style = ArcadeType.Label, color = day.deep(colors))
-            Text(stage.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = day.ink)
+            val place = "${kindLabel(stage.kind, LocalLanguage.current)} ${index + 1}"
+            Text(if (narrow) place else "$place · $detail", style = ArcadeType.Label, color = day.deep(colors))
+            val title = stage.title(LocalLanguage.current)
+            // A long title keeps to a few lines in the text font, narrower.
+            Text(title, style = if (narrow && title.length > LONG_TITLE) ArcadeType.Strong else ArcadeType.TitleSmall, color = day.ink)
         }
     }
 }
