@@ -860,6 +860,9 @@ private val WALKER_HEIGHT = 60.dp
 /** Width of an island, in the units it is drawn in. */
 private const val ISLAND_UNITS = 116f
 
+/** Letters past which a stage's title is long for a narrow bubble. */
+private const val LONG_TITLE = 22
+
 private const val WALK_DELAY_MS = 500L
 private const val WALK_MS = 1_100
 
@@ -1044,7 +1047,9 @@ private fun CurrentBubble(
             }
             val place = "${kindLabel(stage.kind, LocalLanguage.current)} ${index + 1}"
             Text(if (narrow) place else "$place · $detail", style = ArcadeType.Label, color = day.deep(colors))
-            Text(stage.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = day.ink)
+            val title = stage.title(LocalLanguage.current)
+            // A long title keeps to a few lines in the text font, narrower.
+            Text(title, style = if (narrow && title.length > LONG_TITLE) ArcadeType.Strong else ArcadeType.TitleSmall, color = day.ink)
         }
     }
 }
