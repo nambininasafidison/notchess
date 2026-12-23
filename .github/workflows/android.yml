@@ -147,6 +147,7 @@ jobs:
           NOTCHESS_KEYSTORE_PASSWORD: throwaway-test-key
           NOTCHESS_KEY_PASSWORD: throwaway-test-key
           NOTCHESS_KEY_ALIAS: test
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist/update-test
           export NOTCHESS_TEST_KEYSTORE="$RUNNER_TEMP/test.jks"
@@ -157,7 +158,9 @@ jobs:
           # The same app and an older version of it, with the public key alone.
           tools/sign-public.sh dist/notchess.apk dist/update-test/public.apk
           if tools/check-signature.sh dist/update-test/public.apk; then echo "The public key went unnoticed"; exit 1; fi
-          NOTCHESS_KEYSTORE= NOTCHESS_TEST_VERSION=2.1.0 ./gradlew :app:assembleGithubRelease
+          # Old enough for the published version, recent enough for its update file.
+          older=$(gh release view --json assets --jq '.assets[].name' | sed -n 's/^notchess-from-\(.*\)\.patch$/\1/p' | sort -V | tail -1 || true)
+          NOTCHESS_KEYSTORE= NOTCHESS_TEST_VERSION="${older:-2.1.0}" ./gradlew :app:assembleGithubRelease
           cp app/build/outputs/apk/github/release/app-github-release.apk dist/update-test/older.apk
           rm -f "$NOTCHESS_TEST_KEYSTORE"
 
@@ -284,6 +287,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Some of GitHub's machines have a resolver of their own, which sends api.github.com to
+      # the machine itself: the emulated phone asks the network's name server instead.
+      - name: The phone's name server
+        run: |
+          servers=$(resolvectl dns | grep -oE '([0-9]+\.){3}[0-9]+' | grep -v '^127\.' | sort -u | head -2 | paste -sd, || true)
+          echo "PHONE_DNS=${servers:-8.8.8.8}" | tee -a "$GITHUB_ENV"
+
       - name: Update the app (Android API ${{ matrix.api-level }})
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -295,7 +305,7 @@ jobs:
           ram-size: 4096M
           disk-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -dns-server ${{ env.PHONE_DNS }}
           script: tools/ci-update.sh
 
       - name: Attach the screenshots and the log

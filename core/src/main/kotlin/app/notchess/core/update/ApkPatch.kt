@@ -10,9 +10,10 @@ import java.io.OutputStream
 import java.io.RandomAccessFile
 
 /**
- * What changed between two versions of the app. Most of an APK is Stockfish's network,
- * the same from one version to the next: the patch only says to take such files from the
- * version already on the phone, and carries the other bytes as they are.
+ * What changed in a new version of the app. Most of an APK is Stockfish's network, the
+ * same from one version to the next: the patch only says to take such files from the
+ * version already on the phone, and carries the other bytes as they are. It fits every
+ * version that has these files: one patch serves all the recent ones.
  *
  * The result is the published file, byte for byte; who applies a patch checks its SHA-256.
  *
@@ -29,33 +30,33 @@ object ApkPatch {
     private const val MIN_COPY = 1024L
     private const val BUFFER = 64 * 1024
 
-    /** Writes to [out] the patch that turns [old] into [new]. */
-    fun create(old: File, new: File, out: OutputStream) {
-        RandomAccessFile(old, "r").use { a ->
-            RandomAccessFile(new, "r").use { b ->
-                val before = Archive(a).entries.associateBy { it.name }
-                val kept = Archive(b).entries
-                    .filter { entry ->
-                        val twin = before[entry.name]
-                        entry.packedSize >= MIN_COPY && twin != null && twin.packedSize == entry.packedSize && twin.crc == entry.crc &&
-                            sameBytes(a, twin.dataOffset, b, entry.dataOffset, entry.packedSize)
-                    }
-                    .sortedBy { it.dataOffset }
-                val output = DataOutputStream(out)
-                output.writeInt(MAGIC)
-                output.writeLong(b.length())
-                var position = 0L
-                for (entry in kept) {
-                    writeData(b, position, entry.dataOffset, output)
-                    output.writeByte(COPY)
-                    output.writeUTF(entry.name)
-                    output.writeLong(entry.packedSize)
-                    output.writeLong(entry.crc)
-                    position = entry.dataOffset + entry.packedSize
+    /** Writes to [out] the patch that turns any of the [olds] into [new]. */
+    fun create(olds: List<File>, new: File, out: OutputStream) {
+        RandomAccessFile(new, "r").use { file ->
+            var kept = Archive(file).entries.filter { it.packedSize >= MIN_COPY }.sortedBy { it.dataOffset }
+            if (olds.isEmpty()) kept = emptyList()
+            for (old in olds) RandomAccessFile(old, "r").use { source ->
+                val before = Archive(source).entries.associateBy { it.name }
+                kept = kept.filter { entry ->
+                    val twin = before[entry.name]
+                    twin != null && twin.packedSize == entry.packedSize && twin.crc == entry.crc &&
+                        sameBytes(source, twin.dataOffset, file, entry.dataOffset, entry.packedSize)
                 }
-                writeData(b, position, b.length(), output)
-                output.flush()
             }
+            val output = DataOutputStream(out)
+            output.writeInt(MAGIC)
+            output.writeLong(file.length())
+            var position = 0L
+            for (entry in kept) {
+                writeData(file, position, entry.dataOffset, output)
+                output.writeByte(COPY)
+                output.writeUTF(entry.name)
+                output.writeLong(entry.packedSize)
+                output.writeLong(entry.crc)
+                position = entry.dataOffset + entry.packedSize
+            }
+            writeData(file, position, file.length(), output)
+            output.flush()
         }
     }
 

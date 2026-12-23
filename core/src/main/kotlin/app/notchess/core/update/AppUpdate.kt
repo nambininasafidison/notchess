@@ -41,13 +41,16 @@ data class AppRelease(
     val version: AppVersion,
     /** The whole app. */
     val apk: ReleaseFile,
-    /** Only what changed since an earlier version ([ApkPatch]). */
+    /** Only what changed ([ApkPatch]), by the oldest version each patch fits. */
     val patches: Map<AppVersion, ReleaseFile> = emptyMap(),
     /** What is new, a few short lines per language; empty when the notes give none. */
     val highlights: Map<Language, List<String>> = emptyMap(),
 ) {
-    /** The patch from [installed]; none when the file it gives could not be checked. */
-    fun patchFrom(installed: AppVersion?): ReleaseFile? = if (apk.sha256 == null) null else patches[installed]
+    /** The patch that fits [installed]; none when the file it gives could not be checked. */
+    fun patchFrom(installed: AppVersion?): ReleaseFile? {
+        if (apk.sha256 == null || installed == null) return null
+        return patches.filterKeys { it <= installed }.maxByOrNull { it.key }?.value
+    }
 }
 
 /** The app's releases, as GitHub publishes them. */
@@ -60,7 +63,7 @@ object ReleaseFeed {
 
     private const val APK_NAME = "notchess.apk"
 
-    /** The version a patch starts from is in its name. */
+    /** The oldest version a patch fits is in its name; it fits the later ones too. */
     private val PATCH_NAME = Regex("notchess-from-(.+)\\.patch")
     private const val MAX_HIGHLIGHTS = 4
     private val SHA256 = Regex("sha256:([0-9a-f]{64})")

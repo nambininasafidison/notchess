@@ -121,8 +121,16 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
 
 ## Installer l'app
 
-Sur le téléphone : télécharger `notchess.apk` depuis la
-[**dernière version**](../../releases/latest), l'ouvrir, autoriser l'installation.
+Chaque version a deux fichiers :
+
+| Fichier | Pour qui |
+|---|---|
+| `notchess.apk` | **La première installation** : l'app complète. |
+| `notchess-from-<version>.patch` | **Ceux qui ont déjà l'app** : seulement ce qui a changé. L'app le télécharge elle-même, il n'y a rien à ouvrir. |
+
+La première fois, sur le téléphone : télécharger
+[`notchess.apk`](../../releases/latest/download/notchess.apk), l'ouvrir, autoriser
+l'installation.
 
 Ensuite, l'app s'occupe du reste. Une fois par jour, même fermée, elle regarde si une
 nouvelle version est sortie, prévient par une notification (une seule par version) et
@@ -139,7 +147,9 @@ la main, par-dessus l'app existante.
 2. Écrire `release-notes/<version>.md`, avec les nouveautés que l'app affiche dans les
    deux commentaires `<!-- app:en` et `<!-- app:fr` (4 lignes au plus chacun).
 3. Fusionner dans `main` : la CI construit, teste sur émulateur (dont la mise à jour
-   depuis l'app publiée), signe avec la [clé privée](docs/SIGNATURE.md) et publie.
+   depuis l'app publiée), signe avec la [clé privée](docs/SIGNATURE.md) et publie les
+   deux fichiers. Celui de la mise à jour part de la version écrite dans son nom ou de
+   toute version plus récente, tant que Stockfish et son réseau n'ont pas changé.
 
 Chaque push sur `main` remplace aussi la préversion
 [**latest**](../../releases/tag/latest), et chaque branche a son APK de test dans

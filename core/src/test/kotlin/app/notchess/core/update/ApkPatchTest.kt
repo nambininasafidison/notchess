@@ -35,7 +35,7 @@ class ApkPatchTest {
         return file
     }
 
-    private fun patch(old: File, new: File) = ByteArrayOutputStream().also { ApkPatch.create(old, new, it) }.toByteArray()
+    private fun patch(old: File, new: File) = ByteArrayOutputStream().also { ApkPatch.create(listOf(old), new, it) }.toByteArray()
 
     private fun apply(old: File, patch: ByteArray) = ByteArrayOutputStream().also { ApkPatch.apply(old, patch.inputStream(), it) }.toByteArray()
 
@@ -50,6 +50,18 @@ class ApkPatchTest {
         val patch = patch(old, new)
         assertContentEquals(new.readBytes(), apply(old, patch))
         assertTrue(patch.size < 30_000, "${patch.size} bytes")
+    }
+
+    @Test
+    fun onePatchServesSeveralVersions() {
+        val font = Random(3).nextBytes(9_000)
+        val first = apk(mapOf("nnue" to network, "classes.dex" to Random(2).nextBytes(20_000)))
+        val second = apk(mapOf("font" to font, "classes.dex" to Random(5).nextBytes(21_000), "nnue" to network))
+        val new = apk(mapOf("classes.dex" to Random(6).nextBytes(22_000), "font" to font, "nnue" to network))
+        val patch = ByteArrayOutputStream().also { ApkPatch.create(listOf(second, first), new, it) }.toByteArray()
+        for (old in listOf(first, second)) assertContentEquals(new.readBytes(), apply(old, patch))
+        // What only one of them has is carried; what they share is not.
+        assertTrue(patch.size in 31_000..40_000, "${patch.size} bytes")
     }
 
     @Test
