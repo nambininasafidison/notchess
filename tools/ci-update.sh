@@ -46,11 +46,16 @@ screen() {
 # Waits until the emulator finds GitHub's address, two minutes at most: its network can come
 # up late, or not at all until it is turned off and on again.
 wait_for_network() {
-  local try
+  local try found
   for try in $(seq 24); do
     # The address is what counts: emulators often lose the answer to the ping itself.
-    if { adb shell ping -c 1 -W 2 api.github.com 2>&1 || true; } | contains "PING "; then return 0; fi
-    if [ "$try" = 10 ]; then
+    found=$(adb shell ping -c 1 -W 2 api.github.com 2>&1 | head -1 | tr -d '\r' || true)
+    case "$found" in
+      # Not GitHub: the phone itself. Its network has to come up again to ask once more.
+      *"(127."* | *"(0.0.0.0)"*) echo "A wrong address for GitHub: $found" ;;
+      *"PING "*) return 0 ;;
+    esac
+    if [ "$try" = 6 ] || [ "$try" = 15 ]; then
       echo "No network yet: turned off and on again."
       adb shell svc wifi disable || true; adb shell svc data disable || true
       sleep 3
@@ -90,6 +95,19 @@ in_front() {
   adb shell cat /sdcard/ui2.xml 2>/dev/null | tr -d '\r' | grep -oE '(text|content-desc)="[^"]+"' | head -30 || true
   echo "The app: process $(adb shell pidof "$PKG" | tr -d '\r')"
   adb logcat -d | tr -d '\r' | grep -E "ANR in|FATAL|isn.t responding|Displayed |am_|ActivityTaskManager|AndroidRuntime|Skipped .* frames|$(adb shell pidof "$PKG" | tr -d '\r' | awk '{print $1}') " | tail -50 | cut -c1-260 || true
+}
+
+# What goes through the network while the app looks for a new version once more.
+listen() {
+  echo "The app looks once more:"
+  sudo timeout 12 tcpdump -n -i any -l "port 53 or port 443" >"$OUT/network.txt" 2>"$OUT/tcpdump.txt" &
+  sleep 3
+  adb shell cmd jobscheduler run -f "$PKG" 1 || true
+  sleep 10
+  grep -iE "github|\.443" "$OUT/network.txt" | cut -c1-200 | head -60 || true
+  tail -3 "$OUT/tcpdump.txt" || true
+  echo "The same request from this machine:"
+  curl -sS -m 20 -o /dev/null -D - https://api.github.com/repos/nambininasafidison/notchess/releases/latest 2>&1 | tr -d '\r' | grep -iE "^HTTP|ratelimit-(remaining|reset|limit)|content-length" || true
 }
 
 # What GitHub answers to the phone, then to the app's own user, whose network Android can hold back.
@@ -139,6 +157,7 @@ start() {
   sleep 3
   [ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] || fail "the app stopped"
   if adb logcat -d | grep -A 20 "FATAL EXCEPTION"; then fail "the app crashed"; fi
+  if adb logcat -d | grep -A 20 "ANR in $PKG"; then fail "the app does not respond"; fi
 }
 
 # A player past the welcome screen, with a mark to find again after the update.
@@ -165,6 +184,8 @@ adb shell settings put system screen_off_timeout 2147483647 || true
 adb shell svc power stayon true || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 adb shell wm dismiss-keyguard || true
+# On a slow machine, Android's launcher stops answering and its window covers the app's.
+adb shell settings put global hide_error_dialogs 1
 
 names
 step "The app published before the private key, then this build"
@@ -221,6 +242,7 @@ if [ -z "$announced" ]; then
   echo "Requests left at GitHub: $(requests_left)"
   adb shell ping -c 1 -W 2 api.github.com 2>&1 | head -3 || true
   names
+  listen
   github_for_the_phone
   echo "What the app knows:"
   adb shell cat "$PREFS" | grep -E 'name="update_(checked_at|announced|automatic|notifies)"' || echo "  no look at GitHub went through"
