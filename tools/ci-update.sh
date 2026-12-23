@@ -97,6 +97,15 @@ in_front() {
   adb logcat -d | tr -d '\r' | grep -E "ANR in|FATAL|isn.t responding|Displayed |am_|ActivityTaskManager|AndroidRuntime|Skipped .* frames|$(adb shell pidof "$PKG" | tr -d '\r' | awk '{print $1}') " | tail -50 | cut -c1-260 || true
 }
 
+# How the job stands for Android: what it waits for, and when it ran.
+job() {
+  adb shell dumpsys jobscheduler "$PKG" | tr -d '\r' >"$OUT/job.txt" || true
+  sed -n '/JOB #u/,/^ *$/p' "$OUT/job.txt" | head -60
+  grep -nE "Pending queue|Active jobs|(START|STOP).*$PKG|Slot #.*$PKG" "$OUT/job.txt" | tail -12 || true
+  adb shell cmd jobscheduler get-job-state "$PKG" 1 2>&1 | tail -3 || true
+  adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "stopped=|userId" | head -3 || true
+}
+
 # What goes through the network while the app looks for a new version once more.
 listen() {
   echo "The app looks once more:"
@@ -131,9 +140,18 @@ github_for_the_phone() {
 
 # Waits until something with exactly this text (any case) is on screen, $2 seconds at most.
 wait_for() {
-  local end=$((SECONDS + $2))
+  local end=$((SECONDS + $2)) shown stuck
   while [ $SECONDS -lt $end ]; do
-    if [ "$(screen | grep -ciE "(text|content-desc)=\"$1\"" || true)" -gt 0 ]; then return 0; fi
+    shown=$(screen)
+    if [ "$(grep -ciE "(text|content-desc)=\"$1\"" <<<"$shown" || true)" -gt 0 ]; then return 0; fi
+    # On a slow machine, another app (the launcher, most often) stops answering and Android
+    # covers the screen with its window. Notchess itself has no such excuse.
+    stuck=$(grep -oE 'text="[^"]*(t responding|keeps stopping|has stopped)"' <<<"$shown" | head -1 || true)
+    if [[ "$stuck" == *Notchess* ]]; then fail "the app is stuck: $stuck"; fi
+    if [ -n "$stuck" ]; then
+      echo "Another app's window is closed: $stuck"
+      tap "Wait" || tap "Close app" || true
+    fi
     sleep 1
   done
   return 1
@@ -184,8 +202,6 @@ adb shell settings put system screen_off_timeout 2147483647 || true
 adb shell svc power stayon true || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 adb shell wm dismiss-keyguard || true
-# On a slow machine, Android's launcher stops answering and its window covers the app's.
-adb shell settings put global hide_error_dialogs 1
 
 names
 step "The app published before the private key, then this build"
@@ -228,7 +244,16 @@ adb shell input keyevent KEYCODE_HOME
 # What Android tells an app it has just updated: the daily look is set up without opening it.
 adb shell am broadcast -f 32 -a android.intent.action.MY_PACKAGE_REPLACED -n "$PKG/app.notchess.platform.NoticeReceiver" >/dev/null
 announced=""
-for _ in $(seq 30); do
+for try in $(seq 30); do
+  if [ "$try" = 8 ] || [ "$try" = 18 ]; then
+    echo "Nothing yet. The job:"; job
+    if [ "$try" = 18 ]; then
+      echo "The app is closed and told once more that it has been updated."
+      adb shell am kill "$PKG" || true
+      adb shell am broadcast -f 32 -a android.intent.action.MY_PACKAGE_REPLACED -n "$PKG/app.notchess.platform.NoticeReceiver" >/dev/null
+      sleep 5
+    fi
+  fi
   # Android's answer is an error as long as the job is not there.
   adb shell cmd jobscheduler run -f "$PKG" 1 || true
   sleep 3
