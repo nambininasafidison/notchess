@@ -66,6 +66,32 @@ requests_left() {
   curl -fsS https://api.github.com/rate_limit | tr -d ' \n' | sed -n 's/.*"core":{[^}]*"remaining":\([0-9]*\).*/\1/p' || true
 }
 
+# Where this machine, then the phone, find GitHub.
+names() {
+  echo "This machine finds GitHub at:"
+  getent ahosts api.github.com | awk '{print $1}' | sort -u | tr '\n' ' '; echo
+  grep -n github /etc/hosts || echo "  nothing about GitHub in its hosts file"
+  grep -v '^#' /etc/resolv.conf || true
+  resolvectl query api.github.com 2>&1 | head -8 || true
+  resolvectl status 2>&1 | grep -iE "dns server|dns domain|link|global" | head -12 || true
+  sudo ss -lntup 2>/dev/null | grep -E "127\.0\.0\.|:53 |:443 " | head -12 || true
+  echo "The phone finds it at:"
+  for _ in 1 2 3; do adb shell ping -c 1 -W 1 api.github.com 2>&1 | head -1 || true; done
+  adb shell ping -c 1 -W 1 github.com 2>&1 | head -1 || true
+  adb shell dumpsys connectivity | tr -d '\r' | grep -oE "DnsAddresses: \[[^]]*\]" | sort -u || true
+}
+
+# What is in front when the app does not show what it should.
+in_front() {
+  echo "In front:"
+  adb shell dumpsys window | tr -d '\r' | grep -E "mCurrentFocus|mFocusedApp" | sort -u || true
+  echo "The screen, as read:"
+  adb shell uiautomator dump /sdcard/ui2.xml 2>&1 | tail -3 || true
+  adb shell cat /sdcard/ui2.xml 2>/dev/null | tr -d '\r' | grep -oE '(text|content-desc)="[^"]+"' | head -30 || true
+  echo "The app: process $(adb shell pidof "$PKG" | tr -d '\r')"
+  adb logcat -d | tr -d '\r' | grep -E "ANR in|FATAL|isn.t responding|Displayed |am_|ActivityTaskManager|AndroidRuntime|Skipped .* frames|$(adb shell pidof "$PKG" | tr -d '\r' | awk '{print $1}') " | tail -50 | cut -c1-260 || true
+}
+
 # What GitHub answers to the phone, then to the app's own user, whose network Android can hold back.
 github_for_the_phone() {
   local url="https://api.github.com/repos/nambininasafidison/notchess/releases/latest" uid ask
@@ -109,7 +135,7 @@ start() {
   adb logcat -c || true
   adb shell am force-stop "$PKG"
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-  wait_for "$1" 60 || { screen >"$OUT/screen.xml"; fail "the app does not show \"$1\""; }
+  wait_for "$1" 60 || { screen >"$OUT/screen.xml"; in_front; fail "the app does not show \"$1\""; }
   sleep 3
   [ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] || fail "the app stopped"
   if adb logcat -d | grep -A 20 "FATAL EXCEPTION"; then fail "the app crashed"; fi
@@ -140,6 +166,7 @@ adb shell svc power stayon true || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 adb shell wm dismiss-keyguard || true
 
+names
 step "The app published before the private key, then this build"
 install "$APKS/2.2.0.apk" || fail "2.2.0 does not install"
 write_player
@@ -193,6 +220,7 @@ fi
 if [ -z "$announced" ]; then
   echo "Requests left at GitHub: $(requests_left)"
   adb shell ping -c 1 -W 2 api.github.com 2>&1 | head -3 || true
+  names
   github_for_the_phone
   echo "What the app knows:"
   adb shell cat "$PREFS" | grep -E 'name="update_(checked_at|announced|automatic|notifies)"' || echo "  no look at GitHub went through"
