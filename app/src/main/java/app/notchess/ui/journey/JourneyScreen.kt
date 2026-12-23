@@ -93,6 +93,8 @@ import app.notchess.ui.art.ArtBuilder
 import app.notchess.ui.art.ArtPiece
 import app.notchess.ui.art.ArtTones
 import app.notchess.ui.art.GoldTones
+import app.notchess.ui.art.TabIcon
+import app.notchess.ui.art.TabPicture
 import app.notchess.ui.art.drawArt
 import app.notchess.ui.art.mapSky
 import app.notchess.ui.art.piece
@@ -428,10 +430,10 @@ private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
 private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
     val day = Arcade.palette
     val icon = when (task.kind) {
-        TaskKind.STAGE -> AppIcons.Map
-        TaskKind.REVIEWS -> AppIcons.Review
-        TaskKind.PUZZLES -> AppIcons.Target
-        TaskKind.GAME -> AppIcons.Board
+        TaskKind.STAGE -> TabIcon.JOURNEY
+        TaskKind.REVIEWS -> TabIcon.REVIEWS
+        TaskKind.PUZZLES -> TabIcon.TACTICS
+        TaskKind.GAME -> TabIcon.PLAY
     }
     val count = "${formatNumber(minOf(task.done, task.target))}/${formatNumber(task.target)}"
     val description = when (task.kind) {
@@ -452,12 +454,11 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {
-        Icon(
-            if (task.isDone) AppIcons.Check else icon,
-            contentDescription = null,
-            tint = if (task.isDone) day.green else day.accent,
-            modifier = Modifier.size(15.dp),
-        )
+        if (task.isDone) {
+            Icon(AppIcons.Check, contentDescription = null, tint = day.green, modifier = Modifier.size(15.dp))
+        } else {
+            TabPicture(icon, Modifier.size(22.dp))
+        }
         Text(count, style = ArcadeType.Label, color = if (task.isDone) day.green else day.ink, maxLines = 1)
     }
 }

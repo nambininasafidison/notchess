@@ -2,6 +2,8 @@ package app.notchess.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,7 +11,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +26,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -54,10 +57,10 @@ import app.notchess.ui.analysis.AnalysisRequest
 import app.notchess.ui.analysis.AnalysisScreen
 import app.notchess.ui.art.Backdrop
 import app.notchess.ui.art.Scene
+import app.notchess.ui.art.TabIcon
+import app.notchess.ui.art.TabPicture
 import app.notchess.ui.board.LocalBoardCoordinates
 import app.notchess.ui.coach.CoachScreen
-import app.notchess.ui.components.AppIcons
-import app.notchess.ui.components.popOn
 import app.notchess.ui.game.GameScreen
 import app.notchess.ui.game.StageGame
 import app.notchess.ui.history.HistoryScreen
@@ -88,17 +91,18 @@ import app.notchess.ui.settings.NotificationsSection
 import app.notchess.ui.settings.NotificationsSheet
 import app.notchess.ui.settings.SettingsScreen
 import app.notchess.ui.theme.Arcade
+import app.notchess.ui.theme.WorldColors
 import app.notchess.ui.update.UpdateBanner
 import app.notchess.ui.update.UpdateSheet
 import app.notchess.ui.update.UpdatesSection
 import kotlinx.coroutines.delay
 
-enum class Tab(val label: LocalizedText, val icon: ImageVector) {
-    JOURNEY(LocalizedText("Journey", "Parcours"), AppIcons.Map),
-    PLAY(LocalizedText("Play", "Jouer"), AppIcons.Board),
-    TACTICS(LocalizedText("Tactics", "Tactiques"), AppIcons.Target),
-    REVIEWS(LocalizedText("Reviews", "Révisions"), AppIcons.Review),
-    COACH(LocalizedText("Coach", "Coach"), AppIcons.Trend),
+internal enum class Tab(val label: LocalizedText, val icon: TabIcon) {
+    JOURNEY(LocalizedText("Journey", "Parcours"), TabIcon.JOURNEY),
+    PLAY(LocalizedText("Play", "Jouer"), TabIcon.PLAY),
+    TACTICS(LocalizedText("Tactics", "Tactiques"), TabIcon.TACTICS),
+    REVIEWS(LocalizedText("Reviews", "Révisions"), TabIcon.REVIEWS),
+    COACH(LocalizedText("Coach", "Coach"), TabIcon.COACH),
 }
 
 /** The key of the report's saved state ([Overlay.REPORT]). */
@@ -511,8 +515,9 @@ private fun AppContent(services: AppServices) {
 }
 
 /**
- * The tabs along the bottom: icons alone, grouped in the middle, right on the screen; the
- * current one on a soft rounded pill. Each tab still says its name to screen readers.
+ * The tabs along the bottom: a small picture each, grouped in the middle, right on the
+ * screen; the current one larger, on a soft pill of its colour, and it moves when chosen.
+ * Each tab still says its name to screen readers.
  */
 @Composable
 private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
@@ -521,27 +526,32 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
             .fillMaxWidth()
             .navigationBarsPadding()
             .height(64.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (tab in Tab.entries) {
             val active = tab == selected
             val label = tab.label.localized()
-            val pill by animateColorAsState(if (active) Arcade.Surface2 else Arcade.Surface2.copy(alpha = 0f), label = "tab")
+            val tint = Arcade.palette.tint(WorldColors.of(tab.icon.world))
+            val pill by animateColorAsState(if (active) tint else tint.copy(alpha = 0f), label = "tab")
+            val scale by animateFloatAsState(if (active) 1f else 0.84f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "size")
+            val touches = remember { MutableInteractionSource() }
             Box(
                 Modifier
-                    .size(width = 60.dp, height = 42.dp)
-                    .clip(CircleShape)
-                    .background(pill)
-                    .selectable(selected = active, role = Role.Tab) { onSelect(tab) }
+                    .size(width = 62.dp, height = 48.dp)
+                    .selectable(selected = active, interactionSource = touches, indication = null, role = Role.Tab) { onSelect(tab) }
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
+                // The touch shows on the pill, behind the picture, whose colours stay clean.
+                Box(Modifier.matchParentSize().clip(CircleShape).background(pill).indication(touches, LocalIndication.current))
+                TabPicture(
                     tab.icon,
-                    contentDescription = null,
-                    tint = if (active) Arcade.Text else Arcade.Muted,
-                    modifier = Modifier.size(24.dp).popOn(if (active) tab else null),
+                    Modifier.size(36.dp).graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                    active = active,
                 )
             }
         }
