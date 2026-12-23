@@ -64,6 +64,7 @@ enum class ActionIcon(internal val world: Int, internal val draw: ArtBuilder.(Ac
     CROWN(4, { crown(it.gold) }),
     LOCK(1, { padlock(it.gold) }),
     CALENDAR(2, { calendar(it.gold) }),
+    STREAK(5, { fire(it.gold) }),
 
     // The app.
     SETTINGS(4, { gear(50f, 50f, 46f, 8, 1, tones.base, it.gold.base) }),
@@ -143,6 +144,12 @@ fun ActionPicture(
 }
 
 private const val ACTION_MS = 800
+
+/** The picture of this icon at rest, [side] pixels wide, for a picture made outside of the screens. */
+internal fun ActionIcon.art(side: Float, night: Boolean): Art {
+    val tones = ArtTones.of(WorldColors.of(world), PagePalette.LIGHT).let { if (night) it.brighter() else it }
+    return ArtBuilder(side / 100f, 100f, 100f, tones).also { draw(it, ActionLook(GoldTones, lit = false)) }.build()
+}
 
 /** The same tones, for a dark page. */
 private fun ArtTones.brighter() = ArtTones(

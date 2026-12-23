@@ -14,7 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.notchess.core.coach.DayActivity
+import app.notchess.core.coach.Streak
 import app.notchess.core.course.Curriculum
 import app.notchess.core.review.GameRecord
 import app.notchess.ui.PlayerProfile
@@ -38,6 +41,9 @@ import app.notchess.ui.online.ImportGamesCard
 import app.notchess.ui.report.RecentGames
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** "Coach" tab: where the player stands, and what comes next. */
 @Composable
@@ -45,6 +51,8 @@ fun CoachScreen(
     profile: PlayerProfile,
     onOpenJourney: () -> Unit,
     onOpenSettings: () -> Unit,
+    /** The days the player trained. */
+    days: List<DayActivity> = emptyList(),
     /** The last finished games, newest first. */
     recentGames: List<GameRecord> = emptyList(),
     /** Opens a game's report. */
@@ -88,9 +96,11 @@ fun CoachScreen(
             Stat(ActionIcon.REVIEW, tr("To review", "À réviser"), formatNumber(profile.reviewsDue), Arcade.CoralInk, Modifier.weight(1f))
         }
 
-        Appear(3) { RecentGames(recentGames, onOpenGame, onShowAllGames) }
+        StreakPanel(days, Modifier.appear(3))
 
-        Panel(Modifier.appear(4)) {
+        Appear(4) { RecentGames(recentGames, onOpenGame, onShowAllGames) }
+
+        Panel(Modifier.appear(5)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(ActionIcon.JOURNEY, tr("Journey", "Parcours"))
                 Text(tr("$done / $total stages", "$done / $total étapes"), style = ArcadeType.Caption, color = Arcade.Muted)
@@ -103,7 +113,7 @@ fun CoachScreen(
             ArcadeButton(tr("See the journey", "Voir le parcours"), onOpenJourney, icon = ActionIcon.JOURNEY, modifier = Modifier.fillMaxWidth())
         }
 
-        if (onImportGames != null) Appear(5) { ImportGamesCard(onImportGames) }
+        if (onImportGames != null) Appear(6) { ImportGamesCard(onImportGames) }
     } }
 }
 
@@ -113,5 +123,35 @@ private fun Stat(icon: ActionIcon, label: String, value: String, color: Color, m
         ActionPicture(icon, Modifier.size(34.dp), moves = true)
         Text(value, style = ArcadeType.Title, color = color)
         Text(label, style = ArcadeType.Caption, color = Arcade.Muted)
+    }
+}
+
+/** The days in a row, and the last seven: a flame for each day trained. */
+@Composable
+private fun StreakPanel(days: List<DayActivity>, modifier: Modifier) {
+    val today = LocalDate.now()
+    val streak = Streak.length(days, today.toEpochDay())
+    val week = Streak.week(days, today.toEpochDay())
+    val language = LocalLanguage.current
+    Panel(modifier.testTag("streak")) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel(ActionIcon.STREAK, tr("Streak", "Série"))
+            val count = formatNumber(streak)
+            val length = tr(if (streak == 1) "1 day" else "$count days", if (streak <= 1) "$count jour" else "$count jours")
+            Text(length, style = ArcadeType.Title, color = if (streak > 0) Arcade.OrangeInk else Arcade.Muted)
+        }
+        Row(Modifier.fillMaxWidth()) {
+            for ((day, trained) in week) {
+                val isToday = day == today.toEpochDay()
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ActionPicture(ActionIcon.STREAK, Modifier.size(28.dp), enabled = trained, moves = trained)
+                    Text(
+                        LocalDate.ofEpochDay(day).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.forLanguageTag(language.code)).uppercase(),
+                        style = ArcadeType.Caption,
+                        color = if (isToday) Arcade.Text else Arcade.Muted,
+                    )
+                }
+            }
+        }
     }
 }

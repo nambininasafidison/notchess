@@ -52,6 +52,7 @@ import app.notchess.core.course.Curriculum
 import app.notchess.core.course.History
 import app.notchess.core.course.Stage
 import app.notchess.core.course.StageKind
+import app.notchess.core.notice.NoticeTarget
 import app.notchess.data.AppServices
 import app.notchess.ui.analysis.AnalysisRequest
 import app.notchess.ui.analysis.AnalysisScreen
@@ -154,6 +155,12 @@ enum class Overlay {
     /** A History chapter, on the board. */
     CHAPTER,
 }
+
+/** The screens a notification does not take the player out of. */
+private val InProgress = setOf(
+    Overlay.FREE_BOARD, Overlay.GAME, Overlay.STAGE, Overlay.STAGE_GAME, Overlay.IMPORT, Overlay.ONLINE,
+    Overlay.PUZZLES, Overlay.REVIEW_DRILL, Overlay.REPERTOIRE_TRAINING, Overlay.CHAPTER,
+)
 
 /** The world whose colours the page behind a screen takes: its scene's, or its stage's. */
 private fun backdropOf(overlay: Overlay, tab: Tab, stageId: String?): Int = when (overlay) {
@@ -291,6 +298,22 @@ private fun AppContent(services: AppServices) {
         delay(PROPOSAL_DELAY_MS)
         proposingNotifications = true
     }
+    // A tapped notification opens its screen, but never takes the player out of what they are doing.
+    val notices = services.notices
+    LaunchedEffect(notices.request) {
+        val target = notices.request ?: return@LaunchedEffect
+        if (overlay !in InProgress) {
+            overlay = if (target == NoticeTarget.HISTORY) Overlay.HISTORY else Overlay.NONE
+            tab = when (target) {
+                NoticeTarget.JOURNEY, NoticeTarget.HISTORY -> Tab.JOURNEY
+                NoticeTarget.PLAY -> Tab.PLAY
+                NoticeTarget.TACTICS -> Tab.TACTICS
+                NoticeTarget.REVIEWS -> Tab.REVIEWS
+                NoticeTarget.COACH -> Tab.COACH
+            }
+        }
+        notices.opened()
+    }
     PlatformBackHandler(enabled = proposingNotifications) { settings.markNotificationsProposed() }
 
     Box(Modifier.fillMaxSize()) {
@@ -361,7 +384,7 @@ private fun AppContent(services: AppServices) {
                     settings,
                     onBack = { overlay = Overlay.NONE },
                     onOpenAbout = { overlay = Overlay.ABOUT },
-                    notifications = { NotificationsSection(settings, services.reminders, services.notifications, updates) },
+                    notifications = { NotificationsSection(services.notices, services.notifications, updates) },
                     accounts = {
                         AccountsSection(services.accounts, services.lichessLogin) {
                             importFromSettings = true
@@ -493,6 +516,7 @@ private fun AppContent(services: AppServices) {
                                 profile,
                                 onOpenJourney = { tab = Tab.JOURNEY },
                                 onOpenSettings = { overlay = Overlay.SETTINGS },
+                                days = remember(services.history.games, services.activity.day) { services.notices.days() },
                                 recentGames = services.history.games,
                                 onOpenGame = openReport,
                                 onShowAllGames = { overlay = Overlay.GAMES },
@@ -510,7 +534,7 @@ private fun AppContent(services: AppServices) {
         }
         // Over the tabs only: a game or a lesson is never interrupted.
         UpdateSheet(updates, shown = overlay == Overlay.NONE && updates.prompt)
-        NotificationsSheet(proposingNotifications && canPropose, settings, services.reminders, services.notifications, updates)
+        NotificationsSheet(proposingNotifications && canPropose, settings, services.notices, services.notifications, updates)
     }
 }
 

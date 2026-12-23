@@ -29,14 +29,6 @@ class SettingsRepository(private val store: KeyValueStore) {
     var soundsEnabled by mutableStateOf(store.get(KEY_SOUNDS) != "off")
         private set
 
-    /** Daily training reminder. */
-    var reminderEnabled by mutableStateOf(store.get(KEY_REMINDER) == "on")
-        private set
-
-    /** Hour of the daily reminder (0 to 23, local time). */
-    var reminderHour by mutableStateOf(store.get(KEY_REMINDER_HOUR)?.toIntOrNull()?.coerceIn(0, 23) ?: DEFAULT_REMINDER_HOUR)
-        private set
-
     /** Letters and numbers along the board's edges. */
     var showCoordinates by mutableStateOf(store.get(KEY_COORDINATES) != "off")
         private set
@@ -81,13 +73,6 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.put(KEY_SOUNDS, if (enabled) "on" else "off")
     }
 
-    fun setReminder(enabled: Boolean, hour: Int = reminderHour) {
-        reminderEnabled = enabled
-        reminderHour = hour.coerceIn(0, 23)
-        store.put(KEY_REMINDER, if (enabled) "on" else "off")
-        store.put(KEY_REMINDER_HOUR, reminderHour.toString())
-    }
-
     fun setCoordinates(visible: Boolean) {
         showCoordinates = visible
         store.put(KEY_COORDINATES, if (visible) "on" else "off")
@@ -118,11 +103,8 @@ class SettingsRepository(private val store: KeyValueStore) {
     }
 
     companion object {
-        const val DEFAULT_REMINDER_HOUR = 18
         private const val KEY_LANGUAGE = "language"
         private const val KEY_SOUNDS = "sounds"
-        private const val KEY_REMINDER = "reminder"
-        private const val KEY_REMINDER_HOUR = "reminder_hour"
         private const val KEY_COORDINATES = "coordinates"
         private const val KEY_ONBOARDED = "onboarded"
         private const val KEY_NOTIFICATIONS_PROPOSED = "notifications_proposed"

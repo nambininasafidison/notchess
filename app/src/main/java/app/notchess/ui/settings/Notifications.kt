@@ -21,8 +21,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.notchess.core.notice.NoticeKind
+import app.notchess.core.notice.NoticePolicy
+import app.notchess.data.NoticeRepository
 import app.notchess.data.NotificationAccess
-import app.notchess.data.Reminders
 import app.notchess.data.SettingsRepository
 import app.notchess.data.UpdateRepository
 import app.notchess.ui.PlatformResumeEffect
@@ -40,9 +42,9 @@ import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
-/** The settings' notifications: the daily reminder, and new versions in a build that updates itself. */
+/** The settings' notifications: each kind by itself, their hour, and new versions in a build that updates itself. */
 @Composable
-fun NotificationsSection(settings: SettingsRepository, reminders: Reminders, access: NotificationAccess, updates: UpdateRepository) {
+fun NotificationsSection(notices: NoticeRepository, access: NotificationAccess, updates: UpdateRepository) {
     var allowed by remember { mutableStateOf(access.isAllowed) }
     // The player wanted one, and the phone said no.
     var refused by remember { mutableStateOf(false) }
@@ -58,22 +60,19 @@ fun NotificationsSection(settings: SettingsRepository, reminders: Reminders, acc
 
     Panel {
         SectionLabel(ActionIcon.BELL, tr("Notifications", "Notifications"))
-        val reminding = settings.reminderEnabled && allowed
-        ToggleRow(
-            title = tr("Daily reminder", "Rappel quotidien"),
-            detail = tr("One notification a day, never more.", "Une notification par jour, jamais plus."),
-            checked = reminding,
-            onChange = { enabled -> if (enabled) withAccess { settings.remind(true, reminders) } else settings.remind(false, reminders) },
-            icon = ActionIcon.CALENDAR,
-        )
-        if (reminding) {
-            HourPicker(
-                hour = settings.reminderHour,
-                onChange = { hour ->
-                    settings.setReminder(true, hour)
-                    reminders.schedule(true, hour)
-                },
+        for (kind in NoticeKind.entries) {
+            val words = noticeWords(kind)
+            ToggleRow(
+                title = words.title,
+                detail = words.detail,
+                checked = kind in notices.enabled && allowed,
+                onChange = { on -> if (on) withAccess { notices.change(kind, true) } else notices.change(kind, false) },
+                icon = words.icon,
             )
+            // Just under the reminder, which it is first of all for.
+            if (kind == NoticeKind.DAILY && allowed && notices.enabled.any { it in NoticePolicy.AT_MAIN_HOUR }) {
+                HourPicker(notices.hour, notices::changeHour)
+            }
         }
         if (updates.isEnabled) {
             ToggleRow(
@@ -96,8 +95,45 @@ fun NotificationsSection(settings: SettingsRepository, reminders: Reminders, acc
                 icon = ActionIcon.BELL,
                 modifier = Modifier.fillMaxWidth(),
             )
+        } else if (allowed && notices.enabled.isNotEmpty()) {
+            Text(
+                tr("Never more than two reminders a day.", "Jamais plus de deux rappels par jour."),
+                style = ArcadeType.Caption,
+                color = Arcade.Muted,
+            )
         }
     }
+}
+
+private class NoticeSettingWords(val icon: ActionIcon, val title: String, val detail: String)
+
+@Composable
+private fun noticeWords(kind: NoticeKind): NoticeSettingWords = when (kind) {
+    NoticeKind.DAILY -> NoticeSettingWords(
+        ActionIcon.CALENDAR,
+        tr("Daily reminder", "Rappel quotidien"),
+        tr("What is left of your day's plan.", "Ce qu'il te reste du plan du jour."),
+    )
+    NoticeKind.STREAK -> NoticeSettingWords(
+        ActionIcon.STREAK,
+        tr("Streak", "Série de jours"),
+        tr("In the evening, when it is about to end.", "Le soir, quand elle va s'arrêter."),
+    )
+    NoticeKind.REVIEWS -> NoticeSettingWords(
+        ActionIcon.REVIEW,
+        tr("Reviews", "Révisions"),
+        tr("When positions are due.", "Quand des positions sont à revoir."),
+    )
+    NoticeKind.GOALS -> NoticeSettingWords(
+        ActionIcon.VICTORY,
+        tr("Goals and encouragement", "Défis et encouragements"),
+        tr("A goal within reach, every other day at most.", "Un objectif à ta portée, un jour sur deux au plus."),
+    )
+    NoticeKind.WEEK -> NoticeSettingWords(
+        ActionIcon.REPORT,
+        tr("Your week", "Ta semaine"),
+        tr("On Sundays, what you did.", "Le dimanche, ce que tu as accompli."),
+    )
 }
 
 /** Proposes the notifications once, to a player who has started: what they are, before the phone asks. */
@@ -105,17 +141,18 @@ fun NotificationsSection(settings: SettingsRepository, reminders: Reminders, acc
 fun NotificationsSheet(
     visible: Boolean,
     settings: SettingsRepository,
-    reminders: Reminders,
+    notices: NoticeRepository,
     access: NotificationAccess,
     updates: UpdateRepository,
 ) {
     val versions = updates.isEnabled && updates.automatic
     ArtSheet(visible, tag = "notifications-sheet", onDismiss = settings::markNotificationsProposed, picture = { chime() }) {
         SheetTitle(tr("Notifications", "Notifications"), tr("Keep your rhythm", "Garde le rythme"))
-        val hour = settings.reminderHour.toString().padStart(2, '0') + ":00"
+        val hour = notices.hour.toString().padStart(2, '0') + ":00"
         SheetPoints(
             listOfNotNull(
-                tr("A reminder to train, every day at $hour", "Un rappel chaque jour à $hour"),
+                tr("A reminder of your day's plan at $hour", "Un rappel de ton plan du jour à $hour"),
+                tr("Your streak, your reviews and goals within reach", "Ta série, tes révisions et des défis à ta portée"),
                 if (versions) tr("New versions, as soon as they are out", "Les nouvelles versions, dès leur sortie") else null,
             ),
         )
@@ -127,7 +164,7 @@ fun NotificationsSheet(
                 settings.markNotificationsProposed()
                 access.request { granted ->
                     if (granted) {
-                        settings.remind(true, reminders)
+                        notices.turnOn()
                         if (versions) updates.changeNotifies(true)
                     }
                 }
@@ -136,11 +173,6 @@ fun NotificationsSheet(
             onDismiss = settings::markNotificationsProposed,
         )
     }
-}
-
-private fun SettingsRepository.remind(enabled: Boolean, reminders: Reminders) {
-    setReminder(enabled)
-    reminders.schedule(enabled, reminderHour)
 }
 
 @Composable

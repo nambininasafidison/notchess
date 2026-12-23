@@ -395,3 +395,27 @@ internal fun ArtBuilder.labelledSquare(gold: PieceTones) {
         group(45f + 30f * i, 92f, motion = { t -> dy = u(5f) * sin(PI * part(t, 0.2f + 0.1f * i, 0.6f + 0.1f * i)).toFloat() }) { box(gold.shade, 45f + 30f * i, 99f, 13f, 13f, 4f); box(gold.base, 45f + 30f * i, 97f, 13f, 13f, 4f) }
     }
 }
+
+/** A flame with a golden heart, that leaps up. */
+internal fun ArtBuilder.fire(gold: PieceTones) = group(50f, 94f, motion = { t ->
+    val p = part(t, 0f, 0.8f)
+    scaleY = 1f + 0.14f * sin(3 * PI * p).toFloat() * (1f - p)
+    turn = 7f * sin(4 * PI * p).toFloat() * (1f - p)
+}) {
+    fun tongue(color: Color, k: Float, dx: Float = 0f) = shape(color) {
+        val x = 50f + dx
+        fun py(up: Float) = 94f - up * k
+        move(x, py(0f))
+        curve(x - 26f * k, py(0f), x - 38f * k, py(18f), x - 34f * k, py(38f))
+        curve(x - 31f * k, py(50f), x - 21f * k, py(56f), x - 18f * k, py(66f))
+        curve(x - 8f * k, py(60f), x - 7f * k, py(52f), x - 8f * k, py(46f))
+        curve(x + 3f * k, py(56f), x + 9f * k, py(72f), x + 2f * k, py(90f))
+        curve(x + 24f * k, py(76f), x + 38f * k, py(54f), x + 35f * k, py(32f))
+        curve(x + 33f * k, py(12f), x + 20f * k, py(0f), x, py(0f))
+        close()
+    }
+    tongue(tones.shade, 1f, 2.4f)
+    tongue(tones.ember, 1f)
+    tongue(gold.base, 0.62f, 1f)
+    tongue(gold.gleam, 0.32f, 1.6f)
+}

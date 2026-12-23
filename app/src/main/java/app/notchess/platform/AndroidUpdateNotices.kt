@@ -8,11 +8,16 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import app.notchess.R
 import app.notchess.core.Language
 import app.notchess.core.update.AppRelease
 import app.notchess.data.UpdateNotices
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.iconBadge
+import app.notchess.ui.theme.WorldColors
 import kotlinx.coroutines.Job
 
 /**
@@ -50,6 +55,8 @@ class AndroidUpdateNotices(private val context: Context, private val language: (
         val news = release.highlights[chosen].orEmpty().ifEmpty { listOf(chosen.pick("Tap to update.", "Appuie pour mettre à jour.")) }
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(WorldColors.of(1).face.toArgb())
+            .setLargeIcon(iconBadge(ActionIcon.ROCKET, world = 1, BADGE_PX, AndroidNotices.palette(context)).asAndroidBitmap())
             .setContentTitle(chosen.pick("Notchess ${release.version} is available", "Notchess ${release.version} est disponible"))
             .setContentText(news.first())
             .setStyle(NotificationCompat.BigTextStyle().bigText(news.joinToString("\n")))
@@ -71,6 +78,7 @@ class AndroidUpdateNotices(private val context: Context, private val language: (
 
         private const val CHANNEL = "updates"
         private const val NOTIFICATION_ID = 2
+        private const val BADGE_PX = 192
         private const val JOB_ID = 1
 
         /** Android moves it around; [app.notchess.core.update.UpdatePolicy] still looks once a day only. */

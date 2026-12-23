@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import app.notchess.core.online.LichessApi
 import app.notchess.data.Appearance
+import app.notchess.platform.AndroidNotices
 import app.notchess.platform.AndroidNotifications
 import app.notchess.platform.AndroidServices
 import app.notchess.platform.AndroidUpdateNotices
@@ -63,6 +64,15 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    override fun onStart() {
+        super.onStart()
+        // The player is here: nothing left to remind them of, and the next times start from now.
+        AndroidServices.get(applicationContext).notices.run {
+            clear()
+            refresh()
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -73,6 +83,7 @@ class MainActivity : ComponentActivity() {
         // Reopened from the recent apps: this was already dealt with.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         if (intent.action == AndroidUpdateNotices.ACTION_OPEN_UPDATE) AndroidServices.get(applicationContext).updates.open()
+        AndroidNotices.target(intent.action)?.let { AndroidServices.get(applicationContext).notices.open(it) }
         handleLoginRedirect(intent)
     }
 
