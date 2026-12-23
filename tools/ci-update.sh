@@ -51,11 +51,11 @@ wait_for_network() {
     # The address is what counts: emulators often lose the answer to the ping itself.
     found=$(adb shell ping -c 1 -W 2 api.github.com 2>&1 | head -1 | tr -d '\r' || true)
     case "$found" in
-      # Not GitHub: the phone itself. Its network has to come up again to ask once more.
-      *"(127."* | *"(0.0.0.0)"*) echo "A wrong address for GitHub: $found" ;;
+      # The phone itself, not GitHub (see "The phone's name server" in the workflow).
+      *"(127."*) echo "A wrong address for GitHub: $found" ;;
       *"PING "*) return 0 ;;
     esac
-    if [ "$try" = 6 ] || [ "$try" = 15 ]; then
+    if [ "$try" = 10 ]; then
       echo "No network yet: turned off and on again."
       adb shell svc wifi disable || true; adb shell svc data disable || true
       sleep 3
@@ -69,73 +69,6 @@ wait_for_network() {
 # GitHub's anonymous requests left for this address, which the emulator and other runners share.
 requests_left() {
   curl -fsS https://api.github.com/rate_limit | tr -d ' \n' | sed -n 's/.*"core":{[^}]*"remaining":\([0-9]*\).*/\1/p' || true
-}
-
-# Where this machine, then the phone, find GitHub.
-names() {
-  echo "This machine finds GitHub at:"
-  getent ahosts api.github.com | awk '{print $1}' | sort -u | tr '\n' ' '; echo
-  grep -n github /etc/hosts || echo "  nothing about GitHub in its hosts file"
-  grep -v '^#' /etc/resolv.conf || true
-  resolvectl query api.github.com 2>&1 | head -8 || true
-  resolvectl status 2>&1 | grep -iE "dns server|dns domain|link|global" | head -12 || true
-  sudo ss -lntup 2>/dev/null | grep -E "127\.0\.0\.|:53 |:443 " | head -12 || true
-  echo "The phone finds it at:"
-  for _ in 1 2 3; do adb shell ping -c 1 -W 1 api.github.com 2>&1 | head -1 || true; done
-  adb shell ping -c 1 -W 1 github.com 2>&1 | head -1 || true
-  adb shell dumpsys connectivity | tr -d '\r' | grep -oE "DnsAddresses: \[[^]]*\]" | sort -u || true
-}
-
-# What is in front when the app does not show what it should.
-in_front() {
-  echo "In front:"
-  adb shell dumpsys window | tr -d '\r' | grep -E "mCurrentFocus|mFocusedApp" | sort -u || true
-  echo "The screen, as read:"
-  adb shell uiautomator dump /sdcard/ui2.xml 2>&1 | tail -3 || true
-  adb shell cat /sdcard/ui2.xml 2>/dev/null | tr -d '\r' | grep -oE '(text|content-desc)="[^"]+"' | head -30 || true
-  echo "The app: process $(adb shell pidof "$PKG" | tr -d '\r')"
-  adb logcat -d | tr -d '\r' | grep -E "ANR in|FATAL|isn.t responding|Displayed |am_|ActivityTaskManager|AndroidRuntime|Skipped .* frames|$(adb shell pidof "$PKG" | tr -d '\r' | awk '{print $1}') " | tail -50 | cut -c1-260 || true
-}
-
-# How the job stands for Android: what it waits for, and when it ran.
-job() {
-  adb shell dumpsys jobscheduler "$PKG" | tr -d '\r' >"$OUT/job.txt" || true
-  sed -n '/JOB #u/,/^ *$/p' "$OUT/job.txt" | head -60
-  grep -nE "Pending queue|Active jobs|(START|STOP).*$PKG|Slot #.*$PKG" "$OUT/job.txt" | tail -12 || true
-  adb shell cmd jobscheduler get-job-state "$PKG" 1 2>&1 | tail -3 || true
-  adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "stopped=|userId" | head -3 || true
-}
-
-# What goes through the network while the app looks for a new version once more.
-listen() {
-  echo "The app looks once more:"
-  sudo timeout 12 tcpdump -n -i any -l "port 53 or port 443" >"$OUT/network.txt" 2>"$OUT/tcpdump.txt" &
-  sleep 3
-  adb shell cmd jobscheduler run -f "$PKG" 1 || true
-  sleep 10
-  grep -iE "github|\.443" "$OUT/network.txt" | cut -c1-200 | head -60 || true
-  tail -3 "$OUT/tcpdump.txt" || true
-  echo "The same request from this machine:"
-  curl -sS -m 20 -o /dev/null -D - https://api.github.com/repos/nambininasafidison/notchess/releases/latest 2>&1 | tr -d '\r' | grep -iE "^HTTP|ratelimit-(remaining|reset|limit)|content-length" || true
-}
-
-# What GitHub answers to the phone, then to the app's own user, whose network Android can hold back.
-github_for_the_phone() {
-  local url="https://api.github.com/repos/nambininasafidison/notchess/releases/latest" uid ask
-  uid=$(adb shell stat -c %u "/data/data/$PKG" | tr -d '\r')
-  ask="curl -sS -m 20 -o /dev/null -D - -A Notchess-CI $url 2>&1"
-  echo "GitHub, asked by the phone:"
-  adb shell "$ask" | tr -d '\r' | grep -iE "^HTTP|ratelimit-(remaining|reset)|curl|not found" || true
-  echo "GitHub, asked as the app (user $uid):"
-  adb shell "su $uid sh -c '$ask'" | tr -d '\r' | grep -iE "^HTTP|ratelimit-(remaining|reset)|curl|not found|su:" || true
-  echo "The network rules for the app:"
-  adb shell dumpsys netpolicy | tr -d '\r' | grep -E "UID=$uid|uid=$uid|Restrict|Device idle|Restrict background" | head -12 || true
-  echo "The app's process:"
-  adb shell dumpsys activity processes "$PKG" | tr -d '\r' | grep -iE "frozen|curProcState|procState|lastActivity|standby" | head -12 || true
-  echo "The app's jobs, as Android ran them:"
-  adb shell dumpsys jobscheduler | tr -d '\r' | grep -E "(START|STOP).*$PKG" | tail -20 || true
-  echo "Its log:"
-  adb logcat -d | tr -d '\r' | grep -E " $(adb shell pidof "$PKG" | tr -d '\r' | awk '{print $1}') " | tail -60 || true
 }
 
 # Waits until something with exactly this text (any case) is on screen, $2 seconds at most.
@@ -171,7 +104,7 @@ start() {
   adb logcat -c || true
   adb shell am force-stop "$PKG"
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-  wait_for "$1" 60 || { screen >"$OUT/screen.xml"; in_front; fail "the app does not show \"$1\""; }
+  wait_for "$1" 60 || { screen >"$OUT/screen.xml"; fail "the app does not show \"$1\""; }
   sleep 3
   [ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] || fail "the app stopped"
   if adb logcat -d | grep -A 20 "FATAL EXCEPTION"; then fail "the app crashed"; fi
@@ -203,7 +136,6 @@ adb shell svc power stayon true || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 adb shell wm dismiss-keyguard || true
 
-names
 step "The app published before the private key, then this build"
 install "$APKS/2.2.0.apk" || fail "2.2.0 does not install"
 write_player
@@ -240,20 +172,14 @@ if [ -z "$latest" ]; then
 fi
 wait_for_network || fail "the emulator has no network"
 [ "$SDK" -lt 33 ] || adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+# Installed again a moment ago, the app may pass for one that is never used: Android then
+# says that its job runs, and does not start it.
+adb shell am set-standby-bucket "$PKG" active 2>/dev/null || true
 adb shell input keyevent KEYCODE_HOME
 # What Android tells an app it has just updated: the daily look is set up without opening it.
 adb shell am broadcast -f 32 -a android.intent.action.MY_PACKAGE_REPLACED -n "$PKG/app.notchess.platform.NoticeReceiver" >/dev/null
 announced=""
-for try in $(seq 30); do
-  if [ "$try" = 8 ] || [ "$try" = 18 ]; then
-    echo "Nothing yet. The job:"; job
-    if [ "$try" = 18 ]; then
-      echo "The app is closed and told once more that it has been updated."
-      adb shell am kill "$PKG" || true
-      adb shell am broadcast -f 32 -a android.intent.action.MY_PACKAGE_REPLACED -n "$PKG/app.notchess.platform.NoticeReceiver" >/dev/null
-      sleep 5
-    fi
-  fi
+for _ in $(seq 30); do
   # Android's answer is an error as long as the job is not there.
   adb shell cmd jobscheduler run -f "$PKG" 1 || true
   sleep 3
@@ -266,15 +192,14 @@ fi
 if [ -z "$announced" ]; then
   echo "Requests left at GitHub: $(requests_left)"
   adb shell ping -c 1 -W 2 api.github.com 2>&1 | head -3 || true
-  names
-  listen
-  github_for_the_phone
   echo "What the app knows:"
   adb shell cat "$PREFS" | grep -E 'name="update_(checked_at|announced|automatic|notifies)"' || echo "  no look at GitHub went through"
   echo "Its notifications:"
   adb shell dumpsys notification --noredact | grep -A 12 "NotificationRecord.*$PKG" || echo "  none"
   echo "Its job:"
-  adb shell dumpsys jobscheduler "$PKG" | tail -60 || true
+  adb shell dumpsys jobscheduler "$PKG" | tr -d '\r' >"$OUT/job.txt" || true
+  sed -n '/JOB #u/,/^ *$/p' "$OUT/job.txt" | head -60
+  grep -E "(START|STOP).*$PKG" "$OUT/job.txt" | tail -12 || echo "  Android never started it"
   fail "the new version is not announced"
 fi
 adb shell cmd statusbar expand-notifications
