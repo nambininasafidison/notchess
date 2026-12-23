@@ -68,11 +68,11 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -92,7 +92,9 @@ import app.notchess.ui.PlayerProfile
 import app.notchess.ui.art.ArtBuilder
 import app.notchess.ui.art.ArtPiece
 import app.notchess.ui.art.ArtTones
+import app.notchess.ui.art.DonePicture
 import app.notchess.ui.art.GoldTones
+import app.notchess.ui.art.StagePicture
 import app.notchess.ui.art.TabIcon
 import app.notchess.ui.art.TabPicture
 import app.notchess.ui.art.drawArt
@@ -395,7 +397,12 @@ private fun coachReason(stage: Stage, world: World): String = when {
 @Composable
 private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
     val day = Arcade.palette
-    Row(
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun widthOf(text: String) = with(density) { measurer.measure(text, ArcadeType.Label, maxLines = 1).size.width.toDp() } + 1.dp
+    val title = tr("Today", "Aujourd'hui")
+    val pills = plan.tasks.map { widthOf(it.count) + TASK_PICTURE + 17.dp }
+    BoxWithConstraints(
         Modifier
             .appear(1)
             .padding(start = 16.dp, end = 16.dp, top = 12.dp)
@@ -405,25 +412,39 @@ private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
             .testTag("today")
             .semantics { stateDescription = plan.tasks.joinToString(" ") { "${it.kind}:${it.done}/${it.target}" } }
             .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(AppIcons.Calendar, contentDescription = null, tint = day.accent, modifier = Modifier.size(18.dp))
-        if (plan.isComplete) {
-            Text(tr("Today: all done!", "Aujourd'hui : tout est fait !"), style = ArcadeType.Label, color = day.green, modifier = Modifier.weight(1f))
-            Icon(AppIcons.Check, contentDescription = null, tint = day.green, modifier = Modifier.size(18.dp))
-        } else {
-            // The title gives way to the tasks when there are four of them.
-            if (plan.tasks.size <= 3) {
-                Text(tr("Today", "Aujourd'hui"), style = ArcadeType.Label, color = day.ink, maxLines = 1)
-                Spacer(Modifier.width(2.dp))
-            }
-            for (task in plan.tasks) {
-                TaskPill(task, Modifier.weight(1f), onClick = { onTask(task.kind) })
+        // The counts are always whole: the title gives way to them, then the calendar.
+        val gap = 6.dp
+        val tasks = pills.fold(0.dp) { sum, width -> sum + width + gap } - gap
+        val hasCalendar = plan.isComplete || tasks + 18.dp + gap <= maxWidth
+        val hasTitle = tasks + 18.dp + widthOf(title) + 2.dp + gap * 3 <= maxWidth
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            if (hasCalendar) Icon(AppIcons.Calendar, contentDescription = null, tint = day.accent, modifier = Modifier.size(18.dp))
+            if (plan.isComplete) {
+                Text(tr("Today: all done!", "Aujourd'hui : tout est fait !"), style = ArcadeType.Label, color = day.green, modifier = Modifier.weight(1f))
+                Icon(AppIcons.Check, contentDescription = null, tint = day.green, modifier = Modifier.size(18.dp))
+            } else {
+                if (hasTitle) {
+                    Text(title, style = ArcadeType.Label, color = day.ink, maxLines = 1)
+                    Spacer(Modifier.width(2.dp))
+                }
+                for ((i, task) in plan.tasks.withIndex()) {
+                    TaskPill(task, Modifier.weight(pills[i].value), onClick = { onTask(task.kind) })
+                }
             }
         }
     }
 }
+
+private val TASK_PICTURE = 22.dp
+
+/** How far a task is, as on its pill: "4/10". */
+private val DailyTask.count: String
+    @Composable get() = "${formatNumber(minOf(done, target))}/${formatNumber(target)}"
 
 /** One task of the day: the icon of the tab where it is done, and how far it is. */
 @Composable
@@ -435,7 +456,7 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
         TaskKind.PUZZLES -> TabIcon.TACTICS
         TaskKind.GAME -> TabIcon.PLAY
     }
-    val count = "${formatNumber(minOf(task.done, task.target))}/${formatNumber(task.target)}"
+    val count = task.count
     val description = when (task.kind) {
         TaskKind.STAGE -> tr("Journey stages: $count", "Étapes du parcours : $count")
         TaskKind.REVIEWS -> tr("Mistakes to review: $count", "Erreurs à revoir : $count")
@@ -457,7 +478,7 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
         if (task.isDone) {
             Icon(AppIcons.Check, contentDescription = null, tint = day.green, modifier = Modifier.size(15.dp))
         } else {
-            TabPicture(icon, Modifier.size(22.dp))
+            TabPicture(icon, Modifier.size(TASK_PICTURE))
         }
         Text(count, style = ArcadeType.Label, color = if (task.isDone) day.green else day.ink, maxLines = 1)
     }
@@ -856,15 +877,6 @@ private fun nodeSize(stage: Stage, picked: Boolean): Dp = when {
     else -> 60.dp
 }
 
-private fun kindIcon(kind: StageKind): ImageVector = when (kind) {
-    StageKind.LESSON -> AppIcons.Book
-    StageKind.PRACTICE -> AppIcons.Target
-    StageKind.MASTERY -> AppIcons.Star
-    StageKind.REVIEW -> AppIcons.Review
-    StageKind.GAME -> AppIcons.Engine
-    StageKind.BOSS -> AppIcons.Crown
-}
-
 fun kindLabel(kind: StageKind, language: Language): String = when (kind) {
     StageKind.LESSON -> language.pick("Lesson", "Leçon")
     StageKind.PRACTICE -> language.pick("Practice", "Exercices")
@@ -898,14 +910,10 @@ private fun StageNode(
     val isBoss = stage.kind == StageKind.BOSS
     val shape = if (isBoss) RoundedCornerShape(26.dp) else CircleShape
     // Done and next in the world's colour, open in its soft tint, locked in grey.
-    val (face, shadow, ink) = when (state) {
-        StageState.DONE -> Triple(colors.face, colors.shadow, Color.White)
-        StageState.CURRENT -> if (picked) {
-            Triple(colors.face, colors.shadow, Color.White)
-        } else {
-            Triple(day.tint(colors), day.tintShadow(colors), day.deep(colors))
-        }
-        StageState.LOCKED -> Triple(day.locked, day.lockedShadow, if (isBoss) day.muted else day.lockedInk)
+    val (face, shadow) = when (state) {
+        StageState.DONE -> colors.face to colors.shadow
+        StageState.CURRENT -> if (picked) colors.face to colors.shadow else day.tint(colors) to day.tintShadow(colors)
+        StageState.LOCKED -> day.locked to day.lockedShadow
     }
     val pulse = if (picked) {
         val transition = rememberInfiniteTransition(label = "pulse")
@@ -967,12 +975,11 @@ private fun StageNode(
             ) {
                 // The player's piece stands there instead.
                 if (!hidesIcon) {
-                    Icon(
-                        if (state == StageState.DONE && !isBoss) AppIcons.Check else kindIcon(stage.kind),
-                        contentDescription = null,
-                        tint = ink,
-                        modifier = Modifier.size(if (isBoss) 32.dp else 26.dp),
-                    )
+                    if (state == StageState.DONE && !isBoss) {
+                        DonePicture(colors, Modifier.size(32.dp))
+                    } else {
+                        StagePicture(stage.kind, colors, Modifier.size(if (isBoss) 52.dp else 38.dp), closed = state == StageState.LOCKED)
+                    }
                 }
             }
         }
@@ -1094,27 +1101,12 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Box(
                         Modifier
-                            .size(52.dp)
-                            .clip(if (s.kind == StageKind.BOSS) RoundedCornerShape(18.dp) else CircleShape)
-                            .background(
-                                when (state) {
-                                    StageState.CURRENT -> colors.face
-                                    StageState.DONE -> day.tint(colors)
-                                    StageState.LOCKED -> day.locked
-                                },
-                            ),
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (state == StageState.LOCKED) day.locked else day.tint(colors)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            kindIcon(s.kind),
-                            contentDescription = null,
-                            tint = when (state) {
-                                StageState.CURRENT -> Color.White
-                                StageState.DONE -> day.deep(colors)
-                                StageState.LOCKED -> day.muted
-                            },
-                            modifier = Modifier.size(26.dp),
-                        )
+                        StagePicture(s.kind, colors, Modifier.size(44.dp), closed = state == StageState.LOCKED, moves = true)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(

@@ -196,82 +196,121 @@ internal fun ArtBuilder.piece(piece: ArtPiece, tones: PieceTones = PieceTones(th
     }
 }
 
-/** The knight: a carved head looking left, on the same foot as the others. */
+/** The knight: a carved horse's head looking left, on the same foot as the others. */
 private fun ArtBuilder.knight(tones: PieceTones) {
-    // The mane, behind.
+    // The mane, one heavy sweep laid along the neck, with a single carved line.
     shape(tones.shade) {
-        move(-2f, -92f)
-        curve(4f, -96f, 9f, -93f, 10f, -89f)
-        curve(15f, -91f, 19f, -86f, 18f, -81f)
-        curve(24f, -81f, 27f, -74f, 24.5f, -69f)
-        curve(30f, -67f, 31f, -58f, 27.5f, -53f)
-        curve(32f, -49f, 31f, -39f, 27f, -35f)
-        curve(29f, -29f, 27f, -23f, 24f, -20f)
-        line(4f, -20f)
+        move(-1f, -90f)
+        curve(4f, -96f, 12f, -95f, 18f, -89f)
+        curve(29f, -79f, 34.5f, -62f, 33.5f, -44f)
+        curve(33f, -34f, 31f, -26f, 34f, -20f)
+        line(10f, -20f)
         close()
     }
-    // The head and neck.
     shape(tones.base) {
-        move(-20f, -20f)
-        curve(-20f, -33f, -7f, -38f, -6f, -49f)
-        curve(-11f, -45f, -15f, -44f, -19f, -42.5f)
-        curve(-24f, -40.5f, -29.5f, -43f, -31f, -48f)
-        curve(-32.4f, -52.5f, -31f, -56f, -28.5f, -59.5f)
-        curve(-24f, -66f, -21.5f, -72f, -18f, -78.5f)
-        curve(-15.5f, -83f, -12f, -86f, -8.5f, -87.5f)
-        line(-7.5f, -98f)
-        curve(-2f, -96f, 1.5f, -92f, 3f, -87f)
-        curve(15f, -80f, 21f, -65f, 20f, -48f)
-        curve(19.4f, -36f, 20f, -28f, 20f, -20f)
+        move(-1f, -90f)
+        curve(4f, -96f, 12f, -95f, 18f, -89f)
+        curve(29f, -79f, 34.5f, -62f, 33.5f, -44f)
+        curve(33.2f, -39f, 32.6f, -35f, 32.4f, -31f)
+        curve(30f, -52f, 24f, -76f, -1f, -90f)
         close()
     }
-    // The neck's shaded side, up to the ear.
-    shape(tones.shade) {
-        move(3f, -87f)
-        curve(17f, -80f, 23f, -65f, 22f, -48f)
-        curve(21.4f, -36f, 22f, -28f, 22f, -20f)
-        line(6f, -20f)
-        curve(8f, -34f, 13f, -44f, 11f, -58f)
-        curve(9.6f, -68f, 5f, -77f, -1f, -82f)
-        close()
-    }
-    // Light along the nose and on the cheek, down the chest.
-    shape(tones.light) {
-        move(-28f, -57f)
-        curve(-23.5f, -64f, -21f, -71f, -17.5f, -77f)
-        curve(-15f, -81f, -12f, -84f, -9f, -85.5f)
-        curve(-11f, -80f, -15f, -75f, -17f, -69f)
-        curve(-19f, -63f, -21.5f, -58f, -25f, -54.5f)
-        close()
-    }
-    shape(tones.light) {
-        move(-16.5f, -20f)
-        curve(-16f, -31f, -4.5f, -36f, -3f, -48f)
-        curve(-1f, -38f, -9f, -31f, -9.5f, -20f)
-        close()
-    }
-    // The jaw.
-    shape(tones.shade) {
-        move(-6f, -49f)
-        curve(-1f, -53f, 1f, -59f, -1f, -65f)
-        curve(3.5f, -59f, 2.5f, -50f, -3f, -45.5f)
-        curve(-4.4f, -44.4f, -5.6f, -46.4f, -6f, -49f)
-        close()
-    }
-    // The ear, the eye, the nostril and the mouth.
-    shape(tones.dark) { poly(-6f, -94f, -1.4f, -89.6f, -5.6f, -87.6f) }
     shape(tones.dark) {
-        move(-14.6f, -71f)
-        curve(-12.6f, -74.4f, -8.6f, -74.4f, -7f, -71.4f)
-        curve(-9f, -68.6f, -12.4f, -68.4f, -14.6f, -71f)
+        move(12f, -84f)
+        curve(24f, -72f, 28.6f, -52f, 26.6f, -33f)
+        curve(25.6f, -52f, 21f, -70f, 12f, -84f)
         close()
     }
-    oval(tones.gleam, -11.6f, -72.2f, 1f)
-    oval(tones.dark, -27.2f, -52f, 1.7f, 1.3f)
+    // The head and the arched neck.
+    shape(tones.base) {
+        move(-22f, -20f)
+        curve(-22f, -32f, -8f, -37f, -5f, -48f)
+        curve(-9f, -46f, -12f, -43.6f, -15f, -40.8f)
+        curve(-18f, -37.6f, -23f, -36.6f, -25.8f, -39f)
+        curve(-27.4f, -40.4f, -27.6f, -42f, -26.8f, -43.4f)
+        curve(-30.6f, -43.4f, -33.4f, -46.6f, -33.4f, -50.6f)
+        curve(-33.4f, -54.6f, -31f, -57.6f, -28.5f, -61f)
+        curve(-24f, -67f, -20.5f, -73f, -17f, -79f)
+        curve(-14.6f, -83.4f, -11.5f, -86.6f, -8f, -88f)
+        line(-6.5f, -101f)
+        curve(-1f, -98.6f, 2.6f, -94f, 3.6f, -88.5f)
+        curve(17f, -82f, 24f, -65f, 24f, -47f)
+        curve(24f, -35f, 22.5f, -28f, 22f, -20f)
+        close()
+    }
+    // The neck's shaded side.
+    shape(tones.shade) {
+        move(3.6f, -88.5f)
+        curve(17f, -82f, 24f, -65f, 24f, -47f)
+        curve(24f, -35f, 22.5f, -28f, 22f, -20f)
+        line(7f, -20f)
+        curve(8.5f, -32f, 15f, -43f, 13.5f, -57f)
+        curve(12f, -69f, 6f, -79f, -1.5f, -84.5f)
+        close()
+    }
+    // Light down the chest and along the nose.
+    shape(tones.light) {
+        move(-22f, -20f)
+        curve(-22f, -32f, -8f, -37f, -5f, -48f)
+        curve(-2f, -38f, -13f, -32f, -14.5f, -20f)
+        close()
+    }
+    shape(tones.light) {
+        move(-33.4f, -51.5f)
+        curve(-33f, -55f, -31f, -57.6f, -28.5f, -61f)
+        curve(-24f, -67f, -20.5f, -73f, -17f, -79f)
+        curve(-14.8f, -83f, -12f, -86f, -9f, -87.4f)
+        curve(-11.5f, -82f, -15.5f, -77f, -18f, -71.5f)
+        curve(-20.8f, -65.4f, -24f, -60.6f, -27.4f, -57f)
+        curve(-30f, -54.6f, -32f, -53.4f, -33.4f, -51.5f)
+        close()
+    }
+    // The round cheek, and the bone under the eye.
+    shape(tones.shade) {
+        move(4f, -69f)
+        curve(9.4f, -58.5f, 5.4f, -47.6f, -5f, -47.6f)
+        curve(-9f, -46f, -12f, -43.6f, -15f, -40.8f)
+        curve(-13.6f, -45f, -10.4f, -48.4f, -6f, -50.6f)
+        curve(1.4f, -54f, 4.6f, -60f, 4f, -69f)
+        close()
+    }
+    shape(tones.shade) {
+        move(-12.5f, -66.5f)
+        curve(-15f, -61f, -18.6f, -56.4f, -22.6f, -53.4f)
+        curve(-20f, -59f, -16.6f, -63.4f, -12.5f, -66.5f)
+        close()
+    }
+    // The ear.
     shape(tones.dark) {
-        move(-29.8f, -46.4f)
-        curve(-26f, -45.6f, -22f, -46.6f, -19f, -49f)
-        curve(-21f, -45f, -26f, -43.6f, -29f, -44.8f)
+        move(-5f, -96.4f)
+        curve(-2f, -94f, -0.4f, -91f, 0f, -88.4f)
+        line(-5.4f, -87f)
+        close()
+    }
+    // The brow, the eye, the nostril and the mouth.
+    shape(tones.shade) {
+        move(-17.4f, -75.4f)
+        curve(-14f, -80f, -8.6f, -79.6f, -5.4f, -75f)
+        curve(-9f, -77f, -13.4f, -77f, -17.4f, -75.4f)
+        close()
+    }
+    shape(tones.dark) {
+        move(-15.8f, -73f)
+        curve(-14f, -76.4f, -9.4f, -76.4f, -7f, -73f)
+        curve(-9.2f, -70f, -13.2f, -69.8f, -15.8f, -73f)
+        close()
+    }
+    oval(tones.gleam, -12.4f, -74f, 1f)
+    shape(tones.dark) {
+        move(-31f, -51.8f)
+        curve(-30.6f, -54.6f, -28f, -55.8f, -26.4f, -53.8f)
+        curve(-27f, -51.8f, -29.4f, -50.6f, -31f, -51.8f)
+        close()
+    }
+    shape(tones.dark) {
+        move(-27.4f, -43.8f)
+        curve(-23.6f, -43.6f, -20f, -45f, -17.4f, -48f)
+        curve(-18.6f, -44f, -22.6f, -42f, -26.9f, -42.4f)
         close()
     }
     turned(tones) {

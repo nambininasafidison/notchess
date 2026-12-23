@@ -17,7 +17,6 @@ import app.notchess.ui.theme.PagePalette
 import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.sin
 
 /*
@@ -64,16 +63,6 @@ internal fun TabPicture(icon: TabIcon, modifier: Modifier = Modifier, active: Bo
 
 private const val MOVE_MS = 760
 
-// --- Moves, from time 0 to their rest at 1 -------------------------------------------------
-
-/** The part of the move between [from] and [to], from 0 to 1. */
-private fun part(time: Float, from: Float, to: Float): Float = ((time - from) / (to - from)).coerceIn(0f, 1f)
-
-private fun slow(p: Float): Float = 1f - (1f - p).pow(3)
-
-/** Up to 1 with a little overshoot. */
-private fun spring(p: Float): Float = 1f + 2.2f * (p - 1f).pow(3) + 1.2f * (p - 1f).pow(2)
-
 // --- The icons ---------------------------------------------------------------------------
 
 /** A world of the journey: an island in the sky, its path up to a tower to take. */
@@ -102,27 +91,27 @@ private fun ArtBuilder.world() {
         }
         // The flag goes up its mast once the tower is taken.
         box(tones.dark, 57f, 14f, 2.6f, 14f, 1f)
-        group(motion = { t -> dy = u(12f) * (1f - spring(part(t, 0.35f, 0.85f))) }) { poly(tones.ember, 58f, 0f, 83f, 7f, 58f, 14f) }
+        group(motion = { t -> dy = u(12f) * (1f - springing(part(t, 0.35f, 0.85f))) }) { poly(tones.ember, 58f, 0f, 83f, 7f, 58f, 14f) }
         oval(tones.dark, 58f, 62f, 20f, 5f)
         at(57f, 63f, 0.55f) { piece(ArtPiece.ROOK, GoldTones) }
     }
 }
 
 /** Two swords crossed: a game is a duel. */
-private fun ArtBuilder.swords() {
+internal fun ArtBuilder.swords(gold: PieceTones = GoldTones) {
     // They draw apart, then clash.
     fun apart(t: Float): Float = 24f * sin(PI * part(t, 0f, 0.5f)).toFloat() - 5f * sin(PI * part(t, 0.5f, 0.75f)).toFloat()
     for (side in listOf(1f, -1f)) {
-        group(50f, 49f, motion = { t -> turn = side * (45f + apart(t)) }) { sword(50f, 49f, lit = -side) }
+        group(50f, 49f, motion = { t -> turn = side * (45f + apart(t)) }) { sword(50f, 49f, lit = -side, gold) }
     }
     group(50f, 49f, motion = { t ->
         val p = part(t, 0.46f, 0.86f)
         alpha = if (p <= 0f || p >= 1f) 0f else 1f - p * p
-        scaleX = 0.5f + 0.9f * slow(p)
+        scaleX = 0.5f + 0.9f * slowing(p)
         scaleY = scaleX
         turn = 30f * p
     }) {
-        shape(GoldTones.gleam) {
+        shape(gold.gleam) {
             for (i in 0 until 16) {
                 val r = if (i % 2 == 0) 25f else 9f
                 val x = 50f + r * cos(i * PI / 8).toFloat()
@@ -135,7 +124,7 @@ private fun ArtBuilder.swords() {
 }
 
 /** A sword pointing up, crossed by another at ([x], [y]); its [lit] side is the left (-1) or the right (1) one. */
-private fun ArtBuilder.sword(x: Float, y: Float, lit: Float) {
+private fun ArtBuilder.sword(x: Float, y: Float, lit: Float, gold: PieceTones) {
     val tip = y - 61f
     val guard = y + 27f
     // The blade: its edge, its two faces and the groove between them.
@@ -144,12 +133,12 @@ private fun ArtBuilder.sword(x: Float, y: Float, lit: Float) {
     poly(tones.gleam, x, tip + 1f, x, guard, x + 7.6f * lit, guard, x + 7.6f * lit, tip + 12.6f)
     box(tones.light, x, guard, 3.6f, 62f, 1.8f)
     // The grip and its bands, the pommel, the guard and its jewel.
-    box(GoldTones.dark, x, guard + 21f, 9f, 20f, 2f)
-    for (i in 0..1) box(GoldTones.shade, x, guard + 11.5f + 5.5f * i, 9f, 2.4f, 1f)
-    oval(GoldTones.shade, x, guard + 23f, 8f)
-    oval(GoldTones.base, x + 1.2f * lit, guard + 22.2f, 6f)
-    box(GoldTones.shade, x, guard + 6f, 40f, 12f, 6f)
-    box(GoldTones.base, x + 0.8f * lit, guard + 4.2f, 37f, 8.6f, 4.3f)
+    box(gold.dark, x, guard + 21f, 9f, 20f, 2f)
+    for (i in 0..1) box(gold.shade, x, guard + 11.5f + 5.5f * i, 9f, 2.4f, 1f)
+    oval(gold.shade, x, guard + 23f, 8f)
+    oval(gold.base, x + 1.2f * lit, guard + 22.2f, 6f)
+    box(gold.shade, x, guard + 6f, 40f, 12f, 6f)
+    box(gold.base, x + 0.8f * lit, guard + 4.2f, 37f, 8.6f, 4.3f)
     oval(tones.ember, x, guard, 4.2f)
 }
 
@@ -158,8 +147,8 @@ private fun ArtBuilder.puzzle() {
     jigsaw(tones.base, tones.shade, 3f, 45f, 51f, top = 1, right = -1, bottom = 0, left = 0)
     box(tones.light, 15.5f, 62f, 10f, 10f, 3.6f)
     group(74f, 30f, motion = { t ->
-        val away = 1f - spring(part(t, 0.25f, 0.8f))
-        val back = slow(part(t, 0f, 0.25f)) * if (t < 0.25f) 1f else 0f
+        val away = 1f - springing(part(t, 0.25f, 0.8f))
+        val back = slowing(part(t, 0f, 0.25f)) * if (t < 0.25f) 1f else 0f
         val k = if (t < 0.25f) back else away
         dx = u(8f) * k
         dy = -u(8f) * k
@@ -201,16 +190,16 @@ private fun ArtBuilder.jigsaw(face: Color, edge: Color, x: Float, y: Float, s: F
 }
 
 /** A position that comes back: a pawn in an arrow going round. */
-private fun ArtBuilder.comingBack() {
-    group(50f, 52f, motion = { t -> turn = -360f * slow(part(t, 0f, 0.9f)) }) {
+internal fun ArtBuilder.comingBack(gold: PieceTones = GoldTones) {
+    group(50f, 52f, motion = { t -> turn = -360f * slowing(part(t, 0f, 0.9f)) }) {
         // The arrow's edge stays below it all the way round.
         returning(tones.shade)
     }
     group(motion = { _ -> dy = -u(3.4f); dx = -u(1.2f) }) {
-        group(50f, 52f, motion = { t -> turn = -360f * slow(part(t, 0f, 0.9f)) }) { returning(tones.base) }
+        group(50f, 52f, motion = { t -> turn = -360f * slowing(part(t, 0f, 0.9f)) }) { returning(tones.base) }
     }
     group(50f, 75f, motion = { t -> dy = -u(8f) * sin(PI * part(t, 0.45f, 0.9f)).toFloat() }) {
-        at(49.4f, 75f, 0.52f) { piece(ArtPiece.PAWN, GoldTones) }
+        at(49.4f, 75f, 0.52f) { piece(ArtPiece.PAWN, gold) }
     }
 }
 
@@ -237,7 +226,7 @@ private fun ArtBuilder.returning(color: Color) = shape(color) {
 /** Steps going up, and the king at the top. */
 private fun ArtBuilder.progress() {
     val steps = listOf(16f to 19f, 46f to 31f, 78f to 43f)
-    fun grown(t: Float, i: Int) = spring(part(t, i * 0.12f, i * 0.12f + 0.42f)).coerceAtLeast(0.02f)
+    fun grown(t: Float, i: Int) = springing(part(t, i * 0.12f, i * 0.12f + 0.42f)).coerceAtLeast(0.02f)
     for ((i, step) in steps.withIndex()) {
         val (x, high) = step
         group(x, 97f, motion = { t -> scaleY = grown(t, i) }) {

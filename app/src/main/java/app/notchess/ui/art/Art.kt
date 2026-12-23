@@ -61,7 +61,8 @@ internal class ArtTones(
         private val Ember = Color(0xFFFF8A3D)
         private val NightInk = Color(0xFF05060F)
 
-        fun of(world: WorldColors, palette: PagePalette): ArtTones = if (palette.isLight) {
+        /** [quiet] veils the warm notes too, for what is still closed. */
+        fun of(world: WorldColors, palette: PagePalette, quiet: Boolean = false): ArtTones = if (palette.isLight) {
             val sky = sky(world, palette)
             ArtTones(
                 isNight = false,
@@ -79,8 +80,8 @@ internal class ArtTones(
                 base = lerp(world.face, Color.White, 0.2f),
                 shade = lerp(world.face, world.shadow, 0.35f),
                 dark = lerp(world.shadow, Color.Black, 0.25f),
-                warm = Warm,
-                ember = Ember,
+                warm = if (quiet) lerp(Warm, palette.lockedInk, 0.7f) else Warm,
+                ember = if (quiet) lerp(Ember, palette.lockedInk, 0.7f) else Ember,
             )
         } else {
             val sky = sky(world, palette)
@@ -100,8 +101,8 @@ internal class ArtTones(
                 base = lerp(palette.page, world.face, 0.86f),
                 shade = lerp(palette.page, world.shadow, 0.82f),
                 dark = lerp(lerp(palette.page, world.shadow, 0.4f), NightInk, 0.35f),
-                warm = Warm,
-                ember = Ember,
+                warm = if (quiet) lerp(Warm, palette.lockedInk, 0.7f) else Warm,
+                ember = if (quiet) lerp(Ember, palette.lockedInk, 0.7f) else Ember,
             )
         }
 

@@ -1,6 +1,5 @@
 package app.notchess.ui.puzzles
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +35,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,7 +44,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.notchess.core.Language
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.puzzle.PuzzleThemes
@@ -57,13 +54,13 @@ import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.art.ArtBuilder
 import app.notchess.ui.art.Scene
+import app.notchess.ui.art.ThemeDiagram
 import app.notchess.ui.art.heartEmblem
 import app.notchess.ui.art.stopwatchEmblem
 import app.notchess.ui.art.themesEmblem
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
-import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.board.SquareTint
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Appear
@@ -177,7 +174,7 @@ fun TacticsHome(
 
 /**
  * The themes to train one at a time, as a page of the tab (not a window over it), as on
- * Lichess: a search, then the families, each folding open, with every theme's icon, what
+ * Lichess: a search, then the families, each folding open, with every theme's diagram, what
  * it is about and how many puzzles the pack has. Rated puzzles and the runs take every theme.
  */
 @Composable
@@ -248,7 +245,7 @@ private fun FamilyHeader(name: String, expanded: Boolean, onToggle: () -> Unit) 
     }
 }
 
-/** One theme: its icon, its name, what it is about, how many puzzles. */
+/** One theme: its diagram, its name, what it is about, how many puzzles. */
 @Composable
 private fun ThemeRow(theme: String, count: Int?, onClick: () -> Unit) {
     val language = LocalLanguage.current
@@ -257,43 +254,17 @@ private fun ThemeRow(theme: String, count: Int?, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-            when (val icon = themeIcon(theme)) {
-                is ThemeIcon.Piece -> Image(icon.vector, contentDescription = null, modifier = Modifier.size(28.dp))
-                is ThemeIcon.Line -> Icon(icon.vector, contentDescription = null, tint = Arcade.CobaltInk, modifier = Modifier.size(24.dp))
-            }
-        }
+        ThemeDiagram(theme)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = ArcadeType.Strong, color = Arcade.Text)
             PuzzleThemes.description(theme, language)?.let { Text(it, style = ArcadeType.Caption, color = Arcade.Muted) }
         }
         if (count != null) Text(formatNumber(count), style = ArcadeType.Label, color = Arcade.TextSoft, maxLines = 1)
     }
-}
-
-private sealed interface ThemeIcon {
-    class Piece(val vector: ImageVector) : ThemeIcon
-    class Line(val vector: ImageVector) : ThemeIcon
-}
-
-private fun themeIcon(theme: String): ThemeIcon = when (theme) {
-    "opening" -> ThemeIcon.Line(AppIcons.Book)
-    "middlegame" -> ThemeIcon.Line(AppIcons.Board)
-    "endgame" -> ThemeIcon.Line(AppIcons.Flag)
-    "rookEndgame" -> ThemeIcon.Piece(PieceVectors.WhiteRook)
-    "bishopEndgame" -> ThemeIcon.Piece(PieceVectors.WhiteBishop)
-    "pawnEndgame", "promotion", "underPromotion", "enPassant", "advancedPawn" -> ThemeIcon.Piece(PieceVectors.WhitePawn)
-    "knightEndgame", "fork", "smotheredMate" -> ThemeIcon.Piece(PieceVectors.WhiteKnight)
-    "queenEndgame", "queenRookEndgame" -> ThemeIcon.Piece(PieceVectors.WhiteQueen)
-    "castling", "exposedKing" -> ThemeIcon.Piece(PieceVectors.WhiteKing)
-    in PuzzleThemes.families.first { it.name.get(Language.ENGLISH) == "Checkmates" }.themes -> ThemeIcon.Line(AppIcons.Crown)
-    "sacrifice", "attraction", "deflection" -> ThemeIcon.Line(AppIcons.Target)
-    "quietMove", "defensiveMove", "zugzwang", "intermezzo", "clearance", "interference", "xRayAttack" -> ThemeIcon.Line(AppIcons.Bulb)
-    else -> ThemeIcon.Line(AppIcons.Target)
 }
 
 /** Lower case, without accents: "Échec" matches "echec". */

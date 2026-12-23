@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,9 +28,12 @@ import app.notchess.core.Language
 import app.notchess.core.course.History
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.art.Scene
+import app.notchess.ui.art.championEmblem
+import app.notchess.ui.art.championWorld
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeSurface
 import app.notchess.ui.components.Chip
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.ScenePage
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
@@ -37,8 +41,9 @@ import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
 /**
- * The History section: the world champions in order, each with their years, what they
- * brought to chess and the game of their chapter. A chapter opens on the board.
+ * The History section: the world champions in order, each with an emblem of how they
+ * played, their years, what they brought to chess and the game of their chapter. A chapter
+ * opens on the board.
  */
 @Composable
 fun HistoryScreen(profile: PlayerProfile, onBack: () -> Unit, onOpen: (History.Champion) -> Unit) {
@@ -93,23 +98,20 @@ private fun ChampionCard(champion: History.Champion, done: Boolean, isNext: Bool
                 .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            done -> Arcade.Coral
-                            isNext -> Arcade.CobaltShadow
-                            else -> Arcade.Surface2
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box {
+                Emblem(championWorld(champion.number), size = 72.dp) { championEmblem(champion.number) }
                 if (done) {
-                    Icon(AppIcons.Check, contentDescription = null, tint = Arcade.OnCoral, modifier = Modifier.size(20.dp))
-                } else {
-                    Text(champion.number.toString(), style = ArcadeType.Number, color = if (isNext) Arcade.OnCobalt else Arcade.Text)
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(6.dp, 6.dp)
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(Arcade.Coral),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(AppIcons.Check, contentDescription = null, tint = Arcade.OnCoral, modifier = Modifier.size(15.dp))
+                    }
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

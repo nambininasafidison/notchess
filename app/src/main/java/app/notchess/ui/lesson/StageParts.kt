@@ -32,14 +32,17 @@ import androidx.compose.ui.unit.dp
 import app.notchess.core.Side
 import app.notchess.core.Squares
 import app.notchess.core.course.Curriculum
+import app.notchess.core.course.History
 import app.notchess.core.course.Stage
 import app.notchess.ui.art.ArtPicture
-import app.notchess.ui.art.ArtPiece
 import app.notchess.ui.art.ArtTones
 import app.notchess.ui.art.WorldMedal
+import app.notchess.ui.art.championEmblem
+import app.notchess.ui.art.championWorld
 import app.notchess.ui.art.setback
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
@@ -124,7 +127,6 @@ internal fun journeyNext(stage: Stage?): UpNext? {
 }
 
 /** The world whose medal a champion's chapter gives. */
-private const val HISTORY_WORLD = 1
 
 /** The end of a stage: cleared, a word on how it went, and what comes next. */
 @Composable
@@ -153,10 +155,14 @@ internal fun StageCleared(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         ) {
-            // The player's piece on the world's island; a champion's chapter has the king's.
-            val world = Curriculum.worlds.firstOrNull { stage in it.stages }?.number
-            val medal = Modifier.size(width = 230.dp, height = 190.dp)
-            if (world != null) WorldMedal(world, medal) else WorldMedal(HISTORY_WORLD, medal, ArtPiece.KING)
+            // The player's piece on the world's island; a champion's chapter has their emblem.
+            val champion = History.champion(stage.id)
+            if (champion != null) {
+                Emblem(championWorld(champion.number), size = 168.dp) { championEmblem(champion.number) }
+            } else {
+                val world = Curriculum.worlds.firstOrNull { stage in it.stages }?.number ?: 1
+                WorldMedal(world, Modifier.size(width = 230.dp, height = 190.dp))
+            }
             Text(headline, style = ArcadeType.Headline, color = Arcade.Text, textAlign = TextAlign.Center, modifier = Modifier.appear(1))
             Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltInk, textAlign = TextAlign.Center, modifier = Modifier.appear(2))
             if (stats.isNotEmpty()) {
