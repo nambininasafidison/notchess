@@ -147,6 +147,7 @@ jobs:
           NOTCHESS_KEYSTORE_PASSWORD: throwaway-test-key
           NOTCHESS_KEY_PASSWORD: throwaway-test-key
           NOTCHESS_KEY_ALIAS: test
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist/update-test
           export NOTCHESS_TEST_KEYSTORE="$RUNNER_TEMP/test.jks"
@@ -157,7 +158,9 @@ jobs:
           # The same app and an older version of it, with the public key alone.
           tools/sign-public.sh dist/notchess.apk dist/update-test/public.apk
           if tools/check-signature.sh dist/update-test/public.apk; then echo "The public key went unnoticed"; exit 1; fi
-          NOTCHESS_KEYSTORE= NOTCHESS_TEST_VERSION=2.1.0 ./gradlew :app:assembleGithubRelease
+          # Old enough for the published version, recent enough for its update file.
+          older=$(gh release view --json assets --jq '.assets[].name' | sed -n 's/^notchess-from-\(.*\)\.patch$/\1/p' | sort -V | tail -1 || true)
+          NOTCHESS_KEYSTORE= NOTCHESS_TEST_VERSION="${older:-2.1.0}" ./gradlew :app:assembleGithubRelease
           cp app/build/outputs/apk/github/release/app-github-release.apk dist/update-test/older.apk
           rm -f "$NOTCHESS_TEST_KEYSTORE"
 

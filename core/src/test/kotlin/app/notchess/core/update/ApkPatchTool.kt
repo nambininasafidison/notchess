@@ -5,18 +5,22 @@ import java.io.File
 import kotlin.system.exitProcess
 
 /**
- * Run by CI (`./gradlew :core:apkPatch`) for each recent release: writes the patch from an
- * old APK to a new one, after checking that it gives the new one back.
+ * Run by CI (`./gradlew :core:apkPatch`) for each release: writes the patch from any of the
+ * old APKs (separated by ":") to a new one, after checking that each gives the new one back.
  */
 fun main(args: Array<String>) {
-    val (old, new, patch) = args.map(::File)
-    patch.outputStream().buffered().use { ApkPatch.create(old, new, it) }
-    val rebuilt = ByteArrayOutputStream(new.length().toInt())
-    patch.inputStream().buffered().use { ApkPatch.apply(old, it, rebuilt) }
-    if (!rebuilt.toByteArray().contentEquals(new.readBytes())) {
-        System.err.println("The patch does not give ${new.name} back")
-        patch.delete()
-        exitProcess(1)
+    val olds = args[0].split(File.pathSeparator).map(::File)
+    val (new, patch) = args.drop(1).map(::File)
+    patch.outputStream().buffered().use { ApkPatch.create(olds, new, it) }
+    val expected = new.readBytes()
+    for (old in olds) {
+        val rebuilt = ByteArrayOutputStream(expected.size)
+        patch.inputStream().buffered().use { ApkPatch.apply(old, it, rebuilt) }
+        if (!rebuilt.toByteArray().contentEquals(expected)) {
+            System.err.println("From ${old.name}, the patch does not give ${new.name} back")
+            patch.delete()
+            exitProcess(1)
+        }
     }
-    println("${patch.name}: ${patch.length() / 1000} kB instead of ${new.length() / 1000} kB")
+    println("${patch.name}: ${patch.length() / 1000} kB instead of ${new.length() / 1000} kB, from ${olds.joinToString { it.name }}")
 }

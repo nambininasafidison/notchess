@@ -38,12 +38,13 @@ tasks.test {
     }
 }
 
-// The patch between two APKs, for the app's updates (see .github/workflows/android.yml):
-// ./gradlew :core:apkPatch -Pold=old.apk -Pnew=new.apk -Ppatch=out.patch
+// The patch to a new APK from any of the old ones, for the app's updates (see
+// tools/publish-release.sh), with absolute paths:
+// ./gradlew :core:apkPatch -Pold=/older.apk:/old.apk -Pnew=/new.apk -Ppatch=/out.patch
 tasks.register<JavaExec>("apkPatch") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("app.notchess.core.update.ApkPatchToolKt")
     maxHeapSize = "1g"
     val files = listOf("old", "new", "patch").map { providers.gradleProperty(it) }
-    argumentProviders.add(CommandLineArgumentProvider { files.map { rootProject.file(it.get()).absolutePath } })
+    argumentProviders.add(CommandLineArgumentProvider { files.map { it.get() } })
 }

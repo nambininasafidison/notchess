@@ -48,11 +48,16 @@ class AppUpdateTest {
     }
 
     @Test
-    fun aPatchGoesWithTheVersionItStartsFrom() {
+    fun aPatchFitsItsVersionAndTheLaterOnes() {
         val release = assertNotNull(ReleaseFeed.parse(answer()))
         assertEquals(4_000_000L, release.patchFrom(AppVersion(2, 2, 0))?.size)
+        assertEquals(4_000_000L, release.patchFrom(AppVersion(2, 2, 9))?.size)
         assertNull(release.patchFrom(AppVersion(2, 1, 0)))
         assertNull(release.patchFrom(null))
+        // With several, the closest one.
+        val both = release.copy(patches = release.patches + (AppVersion(2, 2, 5) to ReleaseFile("x", 1_000L, null)))
+        assertEquals(4_000_000L, both.patchFrom(AppVersion(2, 2, 4))?.size)
+        assertEquals(1_000L, both.patchFrom(AppVersion(2, 2, 6))?.size)
     }
 
     @Test

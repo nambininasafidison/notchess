@@ -225,6 +225,7 @@ echo "Announced once closed, and opened by a tap."
 step "The app updates itself from GitHub"
 start "Update"
 adb exec-out screencap -p >"$OUT/sheet.png"
+echo "From $before: $(screen | grep -oE '[0-9.,]+ [kMG]?B to download' | head -1 || true)"
 tap "Update" || fail "no button to update"
 # Android's own screen, once the file is downloaded and checked. Meanwhile, as a player would:
 # a button that did not feel the touch is touched again, and a download cut short goes on.
