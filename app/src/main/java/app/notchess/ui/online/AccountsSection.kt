@@ -26,14 +26,14 @@ import app.notchess.ui.theme.ArcadeType
 fun AccountsSection(accounts: AccountsRepository, login: LichessLogin, onOpenImport: () -> Unit) {
     val linked = accounts.lichessUsername.takeIf { accounts.isLichessLinked }
     Panel(Modifier.testTag("accounts").semantics { stateDescription = if (linked != null) "LINKED:$linked" else "NOT_LINKED" }) {
-        Text(tr("Accounts", "Comptes"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+        Text(tr("Accounts", "Comptes"), style = ArcadeType.Label, color = Arcade.CobaltInk)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Lichess", style = ArcadeType.Strong, color = Arcade.Text)
                 Text(
                     if (linked != null) tr("Linked: $linked", "Relié : $linked") else tr("To play online and import your games.", "Pour jouer en ligne et importer tes parties."),
                     style = ArcadeType.Caption,
-                    color = if (linked != null) Arcade.GreenLight else Arcade.Muted,
+                    color = if (linked != null) Arcade.GreenInk else Arcade.Muted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

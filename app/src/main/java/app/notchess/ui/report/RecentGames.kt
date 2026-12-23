@@ -39,7 +39,7 @@ fun RecentGames(games: List<GameRecord>, onOpen: (Long) -> Unit, onShowAll: () -
     val now = remember(games) { System.currentTimeMillis() }
     Panel(Modifier.testTag("recent-games")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Recent games", "Dernières parties"), style = ArcadeType.Label, color = Arcade.CobaltLight, modifier = Modifier.weight(1f))
+            Text(tr("Recent games", "Dernières parties"), style = ArcadeType.Label, color = Arcade.CobaltInk, modifier = Modifier.weight(1f))
             Text(formatNumber(games.size), style = ArcadeType.Caption, color = Arcade.Muted)
         }
         for (game in games.take(SHOWN)) GameRow(game, now, onOpen)

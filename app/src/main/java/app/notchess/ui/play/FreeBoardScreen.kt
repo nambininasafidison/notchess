@@ -1,6 +1,5 @@
 package app.notchess.ui.play
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,20 +32,20 @@ import app.notchess.data.AppServices
 import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
-import app.notchess.ui.components.BoardAction
-import app.notchess.ui.components.BoardOverlay
-import app.notchess.ui.components.PLAYER_STRIP_HEIGHT
-import app.notchess.ui.components.PlayerStrip
-import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
 import app.notchess.ui.components.BoardArea
 import app.notchess.ui.components.BoardOption
+import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.BrowseActions
 import app.notchess.ui.components.OptionsAction
 import app.notchess.ui.components.OptionsSheet
+import app.notchess.ui.components.PLAYER_STRIP_HEIGHT
 import app.notchess.ui.components.Panel
+import app.notchess.ui.components.PlayerStrip
+import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.moveAt
 import app.notchess.ui.components.positionAfter
@@ -88,7 +87,6 @@ fun FreeBoardScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .background(Arcade.Background)
                 .statusBarsPadding()
                 .testTag("free-board"),
         ) {

@@ -18,10 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,8 +33,11 @@ import app.notchess.core.Side
 import app.notchess.core.Squares
 import app.notchess.core.course.Curriculum
 import app.notchess.core.course.Stage
+import app.notchess.ui.art.ArtPicture
 import app.notchess.ui.art.ArtPiece
+import app.notchess.ui.art.ArtTones
 import app.notchess.ui.art.WorldMedal
+import app.notchess.ui.art.setback
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ProgressBar
@@ -47,8 +48,10 @@ import app.notchess.ui.components.confetti
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.journey.kindLabel
+import app.notchess.ui.journey.walker
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -135,7 +138,6 @@ internal fun StageCleared(
     Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("stage-cleared")
@@ -156,7 +158,7 @@ internal fun StageCleared(
             val medal = Modifier.size(width = 230.dp, height = 190.dp)
             if (world != null) WorldMedal(world, medal) else WorldMedal(HISTORY_WORLD, medal, ArtPiece.KING)
             Text(headline, style = ArcadeType.Headline, color = Arcade.Text, textAlign = TextAlign.Center, modifier = Modifier.appear(1))
-            Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltLight, textAlign = TextAlign.Center, modifier = Modifier.appear(2))
+            Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltInk, textAlign = TextAlign.Center, modifier = Modifier.appear(2))
             if (stats.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (stat in stats) {
@@ -202,7 +204,6 @@ internal fun TestFailed(stage: Stage, clean: Int, passMark: Int, played: Int, on
     Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("test-failed")
@@ -217,17 +218,16 @@ internal fun TestFailed(stage: Stage, clean: Int, passMark: Int, played: Int, on
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         ) {
+            val world = Curriculum.worldOf(stage).number
             Box(
                 Modifier
-                    .size(96.dp)
-                    .clip(CircleShape)
-                    .background(Arcade.Surface2),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(AppIcons.Restart, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(40.dp))
-            }
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(ArtTones.sky(WorldColors.of(world), Arcade.palette)),
+            ) { ArtPicture(WorldColors.of(world), Arcade.palette, Modifier.fillMaxSize()) { setback(walker(world)) } }
             Text(tr("Not this time", "Pas cette fois"), style = ArcadeType.Headline, color = Arcade.Text, textAlign = TextAlign.Center)
-            Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltLight, textAlign = TextAlign.Center)
+            Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltInk, textAlign = TextAlign.Center)
             Text(
                 tr("$clean first try out of $played", "$clean du premier coup sur $played"),
                 style = ArcadeType.Label,

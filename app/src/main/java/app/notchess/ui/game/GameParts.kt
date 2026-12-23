@@ -29,6 +29,8 @@ import app.notchess.core.review.GameReport
 import app.notchess.data.EloChange
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.EndingHeader
+import app.notchess.ui.components.GameEnding
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.appear
@@ -41,20 +43,22 @@ import app.notchess.ui.report.AnalysisFailed
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
-/** Colors of a move quality: badge, badge ink, text on a dark background. */
+/** Colours of a move quality: badge, badge ink, and words about it on the page. */
 data class QualityStyle(val color: Color, val ink: Color, val text: Color) {
     companion object {
         fun of(quality: MoveQuality): QualityStyle = when (quality) {
-            MoveQuality.BRILLIANT -> QualityStyle(Arcade.Cyan, Color.White, Color(0xFF6FE0F5))
-            MoveQuality.GREAT -> QualityStyle(Arcade.Blue, Color.White, Color(0xFF8DB6FF))
-            MoveQuality.BEST, MoveQuality.EXCELLENT -> QualityStyle(Arcade.Green, Color.White, Arcade.GreenLight)
-            MoveQuality.GOOD -> QualityStyle(Color(0xFF7FA98A), Color.White, Color(0xFFA6C9AF))
-            MoveQuality.BOOK -> QualityStyle(Color(0xFFA9845E), Color.White, Color(0xFFD2B08A))
-            MoveQuality.INACCURACY -> QualityStyle(Arcade.Yellow, Arcade.OnYellow, Arcade.Yellow)
-            MoveQuality.MISTAKE -> QualityStyle(Arcade.Orange, Arcade.Ink, Arcade.Orange)
-            MoveQuality.MISS -> QualityStyle(Color(0xFFE8577E), Color.White, Color(0xFFFF8BAA))
-            MoveQuality.BLUNDER -> QualityStyle(Arcade.Red, Color.White, Arcade.RedLight)
+            MoveQuality.BRILLIANT -> QualityStyle(Arcade.Cyan, Color.White, onPage(0xFF07708A, 0xFF6FE0F5))
+            MoveQuality.GREAT -> QualityStyle(Arcade.Blue, Color.White, onPage(0xFF1F5FCC, 0xFF8DB6FF))
+            MoveQuality.BEST, MoveQuality.EXCELLENT -> QualityStyle(Arcade.Green, Color.White, Arcade.GreenInk)
+            MoveQuality.GOOD -> QualityStyle(Color(0xFF7FA98A), Color.White, onPage(0xFF44714F, 0xFFA6C9AF))
+            MoveQuality.BOOK -> QualityStyle(Color(0xFFA9845E), Color.White, onPage(0xFF805B34, 0xFFD2B08A))
+            MoveQuality.INACCURACY -> QualityStyle(Arcade.Yellow, Arcade.OnYellow, Arcade.YellowInk)
+            MoveQuality.MISTAKE -> QualityStyle(Arcade.Orange, Arcade.Ink, Arcade.OrangeInk)
+            MoveQuality.MISS -> QualityStyle(Color(0xFFE8577E), Color.White, onPage(0xFFBE2B56, 0xFFFF9BB6))
+            MoveQuality.BLUNDER -> QualityStyle(Arcade.Red, Color.White, Arcade.RedInk)
         }
+
+        private fun onPage(light: Long, dark: Long) = Color(if (Arcade.isLight) light else dark)
     }
 }
 
@@ -98,15 +102,12 @@ internal fun EndPanel(
     val waiting = report != null && analysed == null && !analysisFailed
     val language = LocalLanguage.current
     val (title, color) = when (summary.playerScore) {
-        1.0 -> tr("Victory", "Victoire") to Arcade.GreenLight
-        0.0 -> tr("Defeat", "Défaite") to Arcade.RedLight
-        else -> tr("Draw", "Nulle") to Arcade.CobaltLight
+        1.0 -> tr("Victory", "Victoire") to Arcade.GreenInk
+        0.0 -> tr("Defeat", "Défaite") to Arcade.RedInk
+        else -> tr("Draw", "Nulle") to Arcade.CobaltInk
     }
     Panel(Modifier.testTag("summary").appear().confetti(summary.playerScore == 1.0)) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = ArcadeType.Headline, color = color)
-            Text(reasonText(summary, language), style = ArcadeType.BodySmall, color = Arcade.Muted)
-        }
+        EndingHeader(GameEnding.of(summary.playerScore), title, color, reasonText(summary, language))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val elo = when {
                 eloChange == null || !eloChange.rated -> "—"
@@ -116,8 +117,8 @@ internal fun EndPanel(
             }
             val eloColor = when {
                 eloChange == null || !eloChange.rated -> Arcade.Muted
-                eloChange.delta > 0 -> Arcade.GreenLight
-                eloChange.delta < 0 -> Arcade.RedLight
+                eloChange.delta > 0 -> Arcade.GreenInk
+                eloChange.delta < 0 -> Arcade.RedInk
                 else -> Arcade.Text
             }
             val eloLabel = when {
@@ -136,7 +137,7 @@ internal fun EndPanel(
             StatTile(
                 toReview?.toString() ?: if (waiting) "…" else "—",
                 tr("to review", "à réviser"),
-                if ((toReview ?: 0) > 0) Arcade.Orange else Arcade.Text,
+                if ((toReview ?: 0) > 0) Arcade.OrangeInk else Arcade.Text,
                 Modifier.weight(1f),
             )
         }

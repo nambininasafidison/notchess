@@ -1,14 +1,11 @@
 package app.notchess.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -16,10 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.notchess.ui.components.AppIcons
+import app.notchess.ui.art.Scene
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.RisingKing
-import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -27,20 +24,14 @@ import app.notchess.ui.theme.ArcadeType
 /** Credits, licenses and privacy; [updates] when this build looks for its own. */
 @Composable
 fun AboutScreen(version: String, onBack: () -> Unit, updates: Boolean = false) {
-    Column(
+    ScenePage(Scene.ABOUT, title = tr("About", "À propos"), onBack = onBack) { Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
-            Text(tr("About", "À propos"), style = ArcadeType.Headline, color = Arcade.Text)
-        }
         Column(Modifier.padding(vertical = 8.dp).align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally) {
             RisingKing(Modifier.size(84.dp), animated = false)
             Text("Notchess", style = ArcadeType.Title, color = Arcade.Text)
@@ -75,13 +66,13 @@ fun AboutScreen(version: String, onBack: () -> Unit, updates: Boolean = false) {
                 tr("Inter and Unbounded fonts (SIL Open Font License)", "Polices Inter et Unbounded (SIL Open Font License)"),
             ).joinToString("\n"),
         )
-    }
+    } }
 }
 
 @Composable
 private fun Section(title: String, body: String) {
     Panel {
-        Text(title, style = ArcadeType.Label, color = Arcade.CobaltLight)
+        Text(title, style = ArcadeType.Label, color = Arcade.CobaltInk)
         Text(body, style = ArcadeType.BodySmall, color = Arcade.TextSoft)
     }
 }

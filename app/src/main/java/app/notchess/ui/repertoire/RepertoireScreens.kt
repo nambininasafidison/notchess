@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +59,7 @@ import app.notchess.core.review.GameRecord
 import app.notchess.data.RepertoireRepository
 import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.Scene
 import app.notchess.ui.art.ScoreMedal
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
@@ -71,6 +73,7 @@ import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
@@ -122,8 +125,14 @@ fun OpeningsPage(
     val suggestions = remember(games, rep, side, suggesting) {
         if (suggesting) RepertoireBuilder.fromGames(games, side, now, rep) else emptyList()
     }
+    // The suggestions open under their button: the page goes down to them.
+    val list = rememberLazyListState()
+    LaunchedEffect(suggesting) {
+        if (suggesting) list.animateScrollToItem(HEADER_ITEMS + maxOf(lines.size, 1))
+    }
     LazyColumn(
         Modifier.fillMaxSize().testTag("openings").semantics { stateDescription = "lines=${rep.lines.size}:due=$due" },
+        state = list,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -141,7 +150,7 @@ fun OpeningsPage(
                     )
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(formatNumber(due), style = ArcadeType.Display, color = if (due > 0) Arcade.CoralLight else Arcade.GreenLight)
+                        Text(formatNumber(due), style = ArcadeType.Display, color = if (due > 0) Arcade.CoralInk else Arcade.GreenInk)
                         Column(Modifier.weight(1f)) {
                             Text(
                                 if (due == 1) tr("move to review", "coup à réviser") else tr("moves to review", "coups à réviser"),
@@ -220,7 +229,7 @@ fun OpeningsPage(
                         Text(
                             tr("Add all", "Tout ajouter"),
                             style = ArcadeType.Label,
-                            color = Arcade.CobaltLight,
+                            color = Arcade.CobaltInk,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable(role = Role.Button) { suggestions.forEach { repertoire.add(it.side, it.moves) } }
@@ -235,6 +244,9 @@ fun OpeningsPage(
         }
     }
 }
+
+/** The summary and the choice of a side, above the lines. */
+private const val HEADER_ITEMS = 2
 
 @Composable
 private fun LineCard(line: RepertoireLine, notation: Notation, onOpen: () -> Unit, onRemove: () -> Unit) {
@@ -286,7 +298,7 @@ private fun SuggestedLine(line: RepertoireLine, notation: Notation, onAdd: () ->
         Text(
             tr("Add", "Ajouter"),
             style = ArcadeType.Label,
-            color = Arcade.CobaltLight,
+            color = Arcade.CobaltInk,
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onAdd)
@@ -472,7 +484,6 @@ fun RepertoireTrainingScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .testTag("repertoire-training")
             .semantics { stateDescription = "${trainer.stage.name}:line=${trainer.lineIndex}/${trainer.lines.size}:ply=${trainer.ply}" },
@@ -495,7 +506,7 @@ fun RepertoireTrainingScreen(
                     Text(
                         remember(line) { line.opening()?.name } ?: tr("Your repertoire", "Ton répertoire"),
                         style = ArcadeType.Label,
-                        color = Arcade.CobaltLight,
+                        color = Arcade.CobaltInk,
                         modifier = Modifier.weight(1f),
                     )
                     Text("${trainer.lineIndex + 1} / ${trainer.lines.size}", style = ArcadeType.Label, color = Arcade.Muted)
@@ -508,8 +519,8 @@ fun RepertoireTrainingScreen(
         BoardArea(reserve = 150.dp) { slot ->
             val (title, color) = when (trainer.stage) {
                 TrainingStage.ASKING -> (if (trainer.isNew) tr("New move: play it", "Nouveau coup : joue-le") else tr("Your move", "Ton coup")) to Arcade.Text
-                TrainingStage.WRONG -> tr("Not this one", "Pas ce coup-là") to Arcade.RedLight
-                TrainingStage.LINE_DONE -> tr("Line done", "Ligne terminée") to Arcade.GreenLight
+                TrainingStage.WRONG -> tr("Not this one", "Pas ce coup-là") to Arcade.RedInk
+                TrainingStage.LINE_DONE -> tr("Line done", "Ligne terminée") to Arcade.GreenInk
                 else -> tr("Your opponent plays…", "Ton adversaire joue…") to Arcade.TextSoft
             }
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -583,9 +594,8 @@ fun RepertoireTrainingScreen(
 
 @Composable
 private fun TrainingEnd(trainer: RepertoireTrainer, onClose: () -> Unit) {
-    Column(Modifier.fillMaxSize().navigationBarsPadding().confetti(seed = 9).padding(horizontal = 24.dp, vertical = 18.dp)) {
-        Text(tr("Training done", "Entraînement terminé"), style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.fillMaxWidth())
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+    ScenePage(Scene.OPENINGS, title = tr("Training done", "Entraînement terminé"), modifier = Modifier.navigationBarsPadding().confetti(seed = 9)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
             Column(
                 Modifier
                     .fillMaxWidth()

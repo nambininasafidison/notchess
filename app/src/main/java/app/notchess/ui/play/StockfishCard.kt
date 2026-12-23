@@ -19,10 +19,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,10 +44,13 @@ import app.notchess.core.play.GameSetup
 import app.notchess.core.play.SessionSnapshot
 import app.notchess.core.play.SideChoice
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.engineEmblem
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ArcadeSurface
 import app.notchess.ui.components.Chip
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.online.speedLabel
@@ -81,21 +84,13 @@ internal fun StockfishCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Arcade.CobaltShadow),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(AppIcons.Engine, contentDescription = null, tint = Arcade.Text, modifier = Modifier.size(24.dp))
-                }
+                Emblem(Scene.SETTINGS.world) { engineEmblem() }
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Against Stockfish", "Contre Stockfish"), style = ArcadeType.Title, color = Arcade.Text)
+                    Text(tr("Against Stockfish", "Contre Stockfish"), style = ArcadeType.Title, color = Arcade.OnCobalt)
                     Text(
                         if (savedGame == null && setup.level != null) tr("At the strength you chose", "Au niveau choisi") else tr("Matched to your level", "Un adversaire à ta mesure"),
                         style = ArcadeType.Caption,
-                        color = Arcade.CobaltTint,
+                        color = Arcade.OnCobaltSoft,
                     )
                 }
             }
@@ -118,13 +113,13 @@ internal fun StockfishCard(
 private fun SavedGame(profile: PlayerProfile, savedGame: SessionSnapshot) {
     val config = savedGame.config
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip(tr("You ${formatNumber(profile.elo)}", "Toi ${formatNumber(profile.elo)}"), color = Arcade.CobaltShadow, contentColor = Arcade.Text)
-        Chip("Stockfish ${strengthText(config.opponentElo)}", color = Arcade.CobaltShadow, contentColor = Arcade.Text, dot = Arcade.GreenLight)
+        Chip(tr("You ${formatNumber(profile.elo)}", "Toi ${formatNumber(profile.elo)}"), color = Arcade.CobaltShadow, contentColor = Arcade.OnCobalt)
+        Chip("Stockfish ${strengthText(config.opponentElo)}", color = Arcade.CobaltShadow, contentColor = Arcade.OnCobalt, dot = Color(0xFF6FDB8F))
         Chip(
             if (config.playerSide == Side.WHITE) tr("White", "Blancs") else tr("Black", "Noirs"),
             color = Arcade.CobaltShadow,
-            contentColor = Arcade.Text,
-            dot = if (config.playerSide == Side.WHITE) Arcade.Text else Arcade.Ink,
+            contentColor = Arcade.OnCobalt,
+            dot = if (config.playerSide == Side.WHITE) Arcade.OnCobalt else Arcade.Ink,
         )
     }
     val move = savedGame.moves.size / 2 + 1
@@ -132,7 +127,7 @@ private fun SavedGame(profile: PlayerProfile, savedGame: SessionSnapshot) {
     Text(
         tr("Your game is waiting, at move $move.", "Ta partie t'attend, au coup $move.") + clock,
         style = ArcadeType.BodySmall,
-        color = Arcade.CobaltTint,
+        color = Arcade.OnCobaltSoft,
     )
 }
 
@@ -191,13 +186,20 @@ private fun clockLabel(control: TimeControl): String =
     if (control.increment == 0) "${control.minutes} min" else "${control.minutes} | ${control.increment}"
 
 /** The colours of the setup fields, on the card they sit on. */
-internal data class SetupColors(val field: Color, val caption: Color) {
+internal class SetupColors(
+    val field: Color,
+    val text: Color,
+    val caption: Color,
+    /** The choice made, and its text. */
+    val picked: Color,
+    val onPicked: Color,
+) {
     companion object {
         /** On the cobalt Stockfish card. */
-        val OnCobalt = SetupColors(Arcade.CobaltShadow, Arcade.CobaltTint)
+        val OnCobalt = SetupColors(Arcade.CobaltShadow, Arcade.OnCobalt, Arcade.OnCobaltSoft, Arcade.OnCobalt, Arcade.Ink)
 
-        /** On a dark panel. */
-        val OnPanel = SetupColors(Arcade.Surface2, Arcade.Muted)
+        /** On a panel of the page. */
+        val OnPanel get() = SetupColors(Arcade.Surface2, Arcade.Text, Arcade.Muted, Arcade.Cobalt, Arcade.OnCobalt)
     }
 }
 
@@ -245,7 +247,7 @@ private fun SetupValue(text: String, open: Boolean, onClick: () -> Unit) {
             .testTag("clock-choice"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(text, style = ArcadeType.Strong, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Icon(
             AppIcons.ChevronRight,
             contentDescription = null,
@@ -273,7 +275,7 @@ private fun ClockChoices(current: TimeControl?, onPick: (TimeControl?) -> Unit) 
     }
 }
 
-/** One of a row of choices, in an equal share of the row; light when [selected]. */
+/** One of a row of choices, in an equal share of the row. */
 @Composable
 private fun RowScope.Choice(
     label: String,
@@ -282,12 +284,13 @@ private fun RowScope.Choice(
     description: String = label,
     onClick: () -> Unit,
 ) {
+    val colors = LocalSetupColors.current
     Box(
         Modifier
             .weight(weight)
             .height(36.dp)
             .clip(RoundedCornerShape(11.dp))
-            .background(if (selected) Arcade.Text else LocalSetupColors.current.field)
+            .background(if (selected) colors.picked else colors.field)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 this.selected = selected
@@ -298,7 +301,7 @@ private fun RowScope.Choice(
         Text(
             label,
             style = ArcadeType.Label,
-            color = if (selected) Arcade.Ink else Arcade.Text,
+            color = if (selected) colors.onPicked else colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -310,14 +313,15 @@ private fun RowScope.Choice(
 /** − value +: a step down or up through [LEVEL_CHOICES]. A null action is at the end of the range. */
 @Composable
 private fun Stepper(value: String, fixed: Boolean, onLess: (() -> Unit)?, onMore: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val colors = LocalSetupColors.current
     Row(
         modifier
             .height(36.dp)
             .clip(RoundedCornerShape(11.dp))
-            .background(if (fixed) Arcade.Text else LocalSetupColors.current.field),
+            .background(if (fixed) colors.picked else colors.field),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val ink = if (fixed) Arcade.Ink else Arcade.Text
+        val ink = if (fixed) colors.onPicked else colors.text
         StepButton("−", tr("Weaker", "Moins fort"), ink, onLess)
         Text(
             value,

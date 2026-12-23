@@ -45,22 +45,26 @@ import app.notchess.core.course.Curriculum
 import app.notchess.data.PuzzleRepository
 import app.notchess.data.SettingsRepository
 import app.notchess.data.SoundPlayer
+import app.notchess.ui.art.ArtPiece
 import app.notchess.ui.art.ArtTones
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.pieceEmblem
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardArea
 import app.notchess.ui.components.BoardTextAction
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.RisingKing
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.journey.LandscapeBanner
-import app.notchess.ui.journey.NightPalette
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 import app.notchess.ui.theme.WorldColors
@@ -82,7 +86,6 @@ fun OnboardingScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .navigationBarsPadding()
             .testTag("onboarding")
             .semantics { stateDescription = step.name },
@@ -140,7 +143,7 @@ private fun Welcome(settings: SettingsRepository, onNext: () -> Unit) {
                             color = if (selected) Arcade.Text else Arcade.Muted,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
+                                .background(if (selected) Arcade.CobaltSoft else Arcade.Surface2)
                                 .semantics { this.selected = selected }
                                 .clickable(role = Role.RadioButton) { settings.selectLanguage(language) }
                                 .padding(horizontal = 18.dp, vertical = 12.dp),
@@ -162,44 +165,46 @@ private fun Welcome(settings: SettingsRepository, onNext: () -> Unit) {
 /** World [number]'s landscape across the top of the screen, its sky behind the status bar. */
 @Composable
 private fun WorldScene(number: Int, height: Dp) {
-    val sky = ArtTones.sky(WorldColors.of(number), NightPalette)
+    val sky = ArtTones.sky(WorldColors.of(number), Arcade.palette)
     Box(Modifier.fillMaxWidth().background(sky).statusBarsPadding()) { LandscapeBanner(number, height) }
 }
 
 @Composable
 private fun LevelChoice(onLevel: (SelfAssessedLevel) -> Unit, onTest: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(tr("Where do you start?", "Tu pars d'où ?"), style = ArcadeType.Headline, color = Arcade.Text)
-        ArcadeButton(
-            tr("Take the placement test · 2 min", "Passer le test de niveau · 2 min"),
-            onClick = onTest,
-            icon = AppIcons.Target,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        LevelCard(tr("I'm new to chess", "Je découvre les échecs"), tr("Start from the rules", "On part des règles")) {
-            onLevel(SelfAssessedLevel.NEW)
-        }
-        LevelCard(tr("I know the rules", "Je connais les règles"), tr("I play now and then", "Je joue de temps en temps")) {
-            onLevel(SelfAssessedLevel.KNOWS_RULES)
-        }
-        LevelCard(tr("Club player", "Joueur de club"), tr("Around 1400 online", "Environ 1400 en ligne")) {
-            onLevel(SelfAssessedLevel.CLUB)
-        }
-        LevelCard(tr("Strong player", "Joueur confirmé"), tr("1900 or more", "1900 ou plus")) {
-            onLevel(SelfAssessedLevel.STRONG)
+    ScenePage(Scene.COACH, title = tr("Where do you start?", "Tu pars d'où ?")) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ArcadeButton(
+                tr("Take the placement test · 2 min", "Passer le test de niveau · 2 min"),
+                onClick = onTest,
+                icon = AppIcons.Target,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            LevelCard(ArtPiece.PAWN, tr("I'm new to chess", "Je découvre les échecs"), tr("Start from the rules", "On part des règles")) {
+                onLevel(SelfAssessedLevel.NEW)
+            }
+            LevelCard(ArtPiece.KNIGHT, tr("I know the rules", "Je connais les règles"), tr("I play now and then", "Je joue de temps en temps")) {
+                onLevel(SelfAssessedLevel.KNOWS_RULES)
+            }
+            LevelCard(ArtPiece.ROOK, tr("Club player", "Joueur de club"), tr("Around 1400 online", "Environ 1400 en ligne")) {
+                onLevel(SelfAssessedLevel.CLUB)
+            }
+            LevelCard(ArtPiece.QUEEN, tr("Strong player", "Joueur confirmé"), tr("1900 or more", "1900 ou plus")) {
+                onLevel(SelfAssessedLevel.STRONG)
+            }
         }
     }
 }
 
 @Composable
-private fun LevelCard(title: String, detail: String, onClick: () -> Unit) {
+private fun LevelCard(piece: ArtPiece, title: String, detail: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier
@@ -207,9 +212,11 @@ private fun LevelCard(title: String, detail: String, onClick: () -> Unit) {
             .clip(shape)
             .background(Arcade.Surface)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        Emblem(piece.ordinal % 5 + 2, size = 52.dp) { pieceEmblem(piece) }
         Column(Modifier.weight(1f)) {
             Text(title, style = ArcadeType.Strong, color = Arcade.Text)
             Text(detail, style = ArcadeType.Caption, color = Arcade.Muted)
@@ -269,8 +276,8 @@ private fun PlacementRun(
                 val puzzle = viewModel.puzzle
                 val side = puzzle?.playerSide
                 val (prompt, color) = when (viewModel.stage) {
-                    PlacementStage.RIGHT -> tr("Right!", "Juste !") to Arcade.GreenLight
-                    PlacementStage.WRONG -> tr("Not this one", "Pas celui-là") to Arcade.RedLight
+                    PlacementStage.RIGHT -> tr("Right!", "Juste !") to Arcade.GreenInk
+                    PlacementStage.WRONG -> tr("Not this one", "Pas celui-là") to Arcade.RedInk
                     else -> (if (side == Side.BLACK) tr("Black to play", "Aux Noirs de jouer") else tr("White to play", "Aux Blancs de jouer")) to Arcade.Text
                 }
                 Text(
@@ -306,7 +313,7 @@ private fun PlacementResult(placement: Placement, onDone: (Placement) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             WorldScene(world.number, scene)
-            Text(tr("Your starting level", "Ton niveau de départ"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            Text(tr("Your starting level", "Ton niveau de départ"), style = ArcadeType.Label, color = Arcade.CobaltInk)
             Text(formatNumber(placement.gameElo), style = ArcadeType.Display, color = Arcade.Text)
             val worldTitle = world.title(LocalLanguage.current)
             Text(

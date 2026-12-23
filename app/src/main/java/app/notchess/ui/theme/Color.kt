@@ -1,66 +1,92 @@
 package app.notchess.ui.theme
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
-/** "Night arcade" palette. */
+/**
+ * The app's colours. The page, its cards, its texts and the inks written on them follow
+ * [palette], light or dark; the colours of the buttons, the board and the badges are the
+ * same in both. Read while composing or drawing: a change redraws what used it.
+ */
 object Arcade {
-    val Background = Color(0xFF0E0F12)
-    val Surface = Color(0xFF17191F)
-    val Surface2 = Color(0xFF20232B)
-    val Line = Color(0xFF2B2F39)
-    val PathIdle = Color(0xFF252832)
-    val LockedShadow = Color(0xFF14161B)
+    /** What the app is drawn on; set by [NotchessTheme]. */
+    var palette: PagePalette by mutableStateOf(PagePalette.DARK)
+        internal set
 
-    val Text = Color(0xFFF3F1EC)
-    val TextSoft = Color(0xFFC9CCD4)
-    val Muted = Color(0xFFA4A9B6)
-    val Inactive = Color(0xFF8F95A3)
-    val Faint = Color(0xFF6E7482)
+    val isLight: Boolean get() = palette.isLight
+
+    val Background: Color get() = palette.page
+    val Surface: Color get() = palette.surface
+
+    /** What stands out of a card: fields, quiet buttons, tracks. */
+    val Surface2: Color get() = palette.well
+    val LockedShadow: Color get() = palette.lockedShadow
+    val Scrim: Color get() = palette.scrim
+
+    val Text: Color get() = palette.ink
+    val TextSoft: Color get() = palette.inkSoft
+    val Muted: Color get() = palette.muted
+    val Faint: Color get() = palette.faint
+
+    // Coloured texts and icons, readable on the page and on its cards.
+    val CobaltInk: Color get() = palette.accent
+    val GreenInk: Color get() = palette.green
+    val RedInk: Color get() = palette.red
+    val CoralInk: Color get() = palette.coral
+    val YellowInk: Color get() = palette.yellow
+    val OrangeInk: Color get() = palette.orange
+
+    /** The soft fill of what is chosen, under [Text]. */
+    val CobaltSoft: Color get() = palette.chosen
+
+    /** Dark ink on a bright fill, whatever the page. */
     val Ink = Color(0xFF121317)
 
     val Cobalt = Color(0xFF3B55E6)
     val CobaltShadow = Color(0xFF2236A8)
-    val CobaltLight = Color(0xFF8EA0FF)
-    val CobaltTint = Color(0xFFE3E8FF)
-    val CobaltDeep = Color(0xFF1E2A66)
+    val OnCobalt = Color(0xFFFFFFFF)
+    val OnCobaltSoft = Color(0xFFE3E8FF)
 
     val Coral = Color(0xFFFF6A4D)
     val CoralShadow = Color(0xFFB8381F)
-    val CoralLight = Color(0xFFFF8A6E)
     val OnCoral = Color(0xFF1B0B06)
-    val CoralNight = Color(0xFF1A1411)
 
     val BoardLight = Color(0xFFDEE3EF)
     val BoardDark = Color(0xFF5B6FBF)
     val LastMove = Color(0xFFFFD84A)
 
     val Green = Color(0xFF2FBF63)
-    val GreenLight = Color(0xFF6FDB8F)
     val Blue = Color(0xFF4C8DFF)
     val Yellow = Color(0xFFF2C230)
     val OnYellow = Color(0xFF1B1400)
     val Orange = Color(0xFFFF8A3D)
-
-    /** What the opponent threatens, in the coach's words. */
-    val Threat = Color(0xFFFF9F66)
     val Red = Color(0xFFFF4D5E)
-    val RedLight = Color(0xFFFF7A85)
     val Cyan = Color(0xFF19B5D8)
 }
 
+/** What is White's and what is Black's in the figures of a game, on any page. */
+object SideColors {
+    val White = Color(0xFFF4F6FB)
+    val OnWhite = Color(0xFF15171C)
+    val Even = Color(0xFF7F879C)
+    val Black = Color(0xFF3B4163)
+}
+
 /**
- * The journey's page: [LIGHT], a bright page; [DARK], a night page lit by the colour of
- * each world. The worlds keep their colours in both.
+ * What the app is drawn on: [LIGHT], a bright page; [DARK], a blue night lit by the colour
+ * of each world. The worlds keep their colours in both.
  */
-data class JourneyPalette(
+data class PagePalette(
     val isLight: Boolean,
     val page: Color,
     /** Cards on the page. */
     val surface: Color,
     /** Cards on a world's sky. */
     val raised: Color,
-    /** The stage's sheet, and the area set in it. */
+    /** What slides over the page, and the areas set in a card or in a sheet. */
     val sheet: Color,
     val well: Color,
     val locked: Color,
@@ -70,12 +96,19 @@ data class JourneyPalette(
     val ink: Color,
     val inkSoft: Color,
     val muted: Color,
-    val green: Color,
+    val faint: Color,
     val accent: Color,
+    val green: Color,
+    val red: Color,
+    val coral: Color,
+    val yellow: Color,
+    val orange: Color,
+    /** The soft fill of what is chosen. */
+    val chosen: Color,
     val scrim: Color,
 ) {
     /** What stands out of a [raised] card: the day's tasks still to do. */
-    val todo: Color get() = if (isLight) surface else lerp(raised, Color.White, 0.1f)
+    val todo: Color get() = if (isLight) well else lerp(raised, Color.White, 0.1f)
 
     /** A soft fill of [world]'s colour. */
     fun tint(world: WorldColors): Color = if (isLight) world.tint else lerp(surface, world.face, 0.3f)
@@ -87,49 +120,61 @@ data class JourneyPalette(
     fun deep(world: WorldColors): Color = if (isLight) world.deep else lerp(world.face, Color.White, 0.45f)
 
     companion object {
-        val LIGHT = JourneyPalette(
+        val LIGHT = PagePalette(
             isLight = true,
-            page = Color(0xFFFAFAFC),
-            surface = Color(0xFFF0F2F7),
+            page = Color(0xFFF1F4FC),
+            surface = Color(0xFFFFFFFF),
             raised = Color(0xFFFFFFFF),
             sheet = Color(0xFFFFFFFF),
-            well = Color(0xFFF0F2F7),
-            locked = Color(0xFFE5E8EE),
-            lockedShadow = Color(0xFFCAD0DA),
-            lockedInk = Color(0xFFA1A8B6),
-            path = Color(0xFFDDE1E9),
-            ink = Color(0xFF1B1D24),
-            inkSoft = Color(0xFF454A57),
-            muted = Color(0xFF6B7182),
-            green = Color(0xFF178A47),
-            accent = Color(0xFF3B55E6),
-            scrim = Color(0x73161820),
+            well = Color(0xFFE8ECF8),
+            locked = Color(0xFFDFE4F0),
+            lockedShadow = Color(0xFFC5CCDD),
+            lockedInk = Color(0xFF9AA2B5),
+            path = Color(0xFFD9DFEC),
+            ink = Color(0xFF1A1D2B),
+            inkSoft = Color(0xFF434960),
+            muted = Color(0xFF5E657C),
+            faint = Color(0xFF6C7389),
+            accent = Color(0xFF3650DE),
+            green = Color(0xFF14793F),
+            red = Color(0xFFCB2438),
+            coral = Color(0xFFC23B1C),
+            yellow = Color(0xFF836000),
+            orange = Color(0xFFAC4D05),
+            chosen = Color(0xFFD9E0FF),
+            scrim = Color(0x80161820),
         )
 
-        val DARK = JourneyPalette(
+        val DARK = PagePalette(
             isLight = false,
-            page = Color(0xFF13162B),
-            surface = Color(0xFF1E2240),
-            raised = Color(0xFF2A3056),
-            sheet = Color(0xFF1C203D),
-            well = Color(0xFF282E52),
-            locked = Color(0xFF282D4D),
-            lockedShadow = Color(0xFF181B31),
+            page = Color(0xFF171B36),
+            surface = Color(0xFF232849),
+            raised = Color(0xFF2F355F),
+            sheet = Color(0xFF212644),
+            well = Color(0xFF303762),
+            locked = Color(0xFF2C3154),
+            lockedShadow = Color(0xFF1C2039),
             lockedInk = Color(0xFF636A8E),
-            path = Color(0xFF2B3157),
+            path = Color(0xFF303660),
             ink = Color(0xFFF3F1EC),
             inkSoft = Color(0xFFCACDDC),
-            muted = Color(0xFF9DA3BF),
+            muted = Color(0xFFA6ACC8),
+            faint = Color(0xFF959CBF),
+            accent = Color(0xFF9DADFF),
             green = Color(0xFF6FDB8F),
-            accent = Color(0xFF8EA0FF),
-            scrim = Color(0x99000000),
+            red = Color(0xFFFF8691),
+            coral = Color(0xFFFF9379),
+            yellow = Color(0xFFF2C230),
+            orange = Color(0xFFFFA061),
+            chosen = Color(0xFF33449F),
+            scrim = Color(0xA6070916),
         )
     }
 }
 
 /**
  * A world's colours: [face] for its banner and stages, [shadow] for their raised edge,
- * [tint] for soft fills and [deep] for text, on a light page (see [JourneyPalette]).
+ * [tint] for soft fills and [deep] for text, on a light page (see [PagePalette]).
  */
 data class WorldColors(val face: Color, val shadow: Color, val tint: Color, val deep: Color) {
     companion object {

@@ -62,7 +62,7 @@ internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
                 Icon(
                     if (game.isBoss) AppIcons.Crown else AppIcons.Engine,
                     contentDescription = null,
-                    tint = Arcade.CobaltLight,
+                    tint = Arcade.CobaltInk,
                     modifier = Modifier.size(24.dp),
                 )
             }

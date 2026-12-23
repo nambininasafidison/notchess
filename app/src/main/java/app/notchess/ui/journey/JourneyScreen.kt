@@ -42,7 +42,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -51,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,7 +88,6 @@ import app.notchess.core.course.StageKind
 import app.notchess.core.course.StageState
 import app.notchess.core.course.World
 import app.notchess.core.course.boss
-import app.notchess.ui.PlatformLightSystemBars
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.art.ArtBuilder
 import app.notchess.ui.art.ArtPiece
@@ -120,7 +117,6 @@ import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
-import app.notchess.ui.theme.JourneyPalette
 import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.abs
@@ -131,9 +127,10 @@ import kotlinx.coroutines.launch
 
 /**
  * The main screen: today's plan, the next stage, and the arcade journey, world after
- * world, on a light or a dark page ([palette]). [onStartStage] opens a stage (a boss
+ * world. [onStartStage] opens a stage (a boss
  * game for a boss, also one challenged early).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun JourneyScreen(
     profile: PlayerProfile,
@@ -141,60 +138,14 @@ fun JourneyScreen(
     onStartStage: (Stage) -> Unit = {},
     onTask: (TaskKind) -> Unit = {},
     onOpenHistory: () -> Unit = {},
-    palette: JourneyPalette = JourneyPalette.LIGHT,
     walk: JourneyWalk = remember { JourneyWalk() },
 ) {
-    CompositionLocalProvider(LocalJourneyPalette provides palette) {
-        Journey(profile, plan, onStartStage, onTask, onOpenHistory, walk)
-    }
-}
-
-/**
- * How far the player's piece has walked, kept while the app runs: back from a stage just
- * cleared, the journey shows it going on to the next one.
- */
-@Stable
-class JourneyWalk {
-    internal var at: String? = null
-
-    /** The stage of [current]'s world just cleared, when the piece has yet to walk from it. */
-    internal fun from(current: Stage?, progress: CourseProgress): Stage? {
-        val left = at ?: return null
-        val stages = Curriculum.allStages
-        val index = stages.indexOfFirst { it.id == left }
-        val stage = stages.getOrNull(index) ?: return null
-        if (current == null || stage.id !in progress.completed || stages.getOrNull(index + 1)?.id != current.id) return null
-        return stage.takeIf { Curriculum.worldOf(it) == Curriculum.worldOf(current) }
-    }
-}
-
-/** One walk: [from] a stage, along the path as [steps] goes to 1, then a [burst] of sparkles; no walk without [from]. */
-@Stable
-private class WalkStep(val from: Stage?) {
-    val steps = Animatable(if (from == null) 1f else 0f)
-    val burst = Animatable(1f)
-}
-
-/** The journey's page colours, for its parts. */
-private val LocalJourneyPalette = staticCompositionLocalOf { JourneyPalette.LIGHT }
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun Journey(
-    profile: PlayerProfile,
-    plan: DailyPlan?,
-    onStartStage: (Stage) -> Unit,
-    onTask: (TaskKind) -> Unit,
-    onOpenHistory: () -> Unit,
-    walk: JourneyWalk,
-) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     val progress = profile.progress
     val current = progress.currentStage
     var openStage by remember { mutableStateOf<Stage?>(null) }
     val density = LocalDensity.current
 
-    if (day.isLight) PlatformLightSystemBars()
     BoxWithConstraints(Modifier.fillMaxSize().background(day.page)) {
         // On a short screen, the cards and the landscapes leave more room to the map.
         val compact = maxHeight < 620.dp
@@ -292,9 +243,35 @@ private fun Journey(
     }
 }
 
+/**
+ * How far the player's piece has walked, kept while the app runs: back from a stage just
+ * cleared, the journey shows it going on to the next one.
+ */
+@Stable
+class JourneyWalk {
+    internal var at: String? = null
+
+    /** The stage of [current]'s world just cleared, when the piece has yet to walk from it. */
+    internal fun from(current: Stage?, progress: CourseProgress): Stage? {
+        val left = at ?: return null
+        val stages = Curriculum.allStages
+        val index = stages.indexOfFirst { it.id == left }
+        val stage = stages.getOrNull(index) ?: return null
+        if (current == null || stage.id !in progress.completed || stages.getOrNull(index + 1)?.id != current.id) return null
+        return stage.takeIf { Curriculum.worldOf(it) == Curriculum.worldOf(current) }
+    }
+}
+
+/** One walk: [from] a stage, along the path as [steps] goes to 1, then a [burst] of sparkles; no walk without [from]. */
+@Stable
+private class WalkStep(val from: Stage?) {
+    val steps = Animatable(if (from == null) 1f else 0f)
+    val burst = Animatable(1f)
+}
+
 @Composable
 private fun Header(profile: PlayerProfile, onOpenHistory: () -> Unit) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     Row(
         Modifier
             .fillMaxWidth()
@@ -415,7 +392,7 @@ private fun coachReason(stage: Stage, world: World): String = when {
 /** Today's plan: a few tasks, each one tap away. */
 @Composable
 private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     Row(
         Modifier
             .appear(1)
@@ -449,7 +426,7 @@ private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
 /** One task of the day: the icon of the tab where it is done, and how far it is. */
 @Composable
 private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     val icon = when (task.kind) {
         TaskKind.STAGE -> AppIcons.Map
         TaskKind.REVIEWS -> AppIcons.Review
@@ -540,7 +517,7 @@ private val MapBottom = 104.dp
 /** A world's banner, in its colours (grey while the world is closed), kept at the top while its stages scroll. */
 @Composable
 private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean, sky: () -> Color, onChallenge: () -> Unit) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     val done = progress.completedIn(world)
     val colors = WorldColors.of(world.number)
     val face = if (dimmed) day.locked else colors.face
@@ -619,7 +596,7 @@ private fun StageMap(
     step: WalkStep,
     onStage: (Stage) -> Unit,
 ) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     val stages = world.stages
     val height = panorama + MapTop + NodeSpacing * (stages.size - 1) + MapBottom
     BoxWithConstraints(
@@ -814,7 +791,7 @@ private fun Walker(
     to: Pair<Dp, Dp>,
     shade: Color,
 ) {
-    val palette = LocalJourneyPalette.current
+    val palette = Arcade.palette
     Spacer(
         Modifier.fillMaxSize().drawWithCache {
             val figure = ArtBuilder(WALKER_HEIGHT.toPx() / 100f, 0f, 0f, ArtTones.of(WorldColors.of(1), palette)).apply { piece(piece, GoldTones) }.build()
@@ -915,7 +892,7 @@ private fun StageNode(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     val size = nodeSize(stage, picked)
     val isBoss = stage.kind == StageKind.BOSS
     val shape = if (isBoss) RoundedCornerShape(26.dp) else CircleShape
@@ -1011,7 +988,7 @@ private fun CurrentBubble(
     modifier: Modifier,
     pointerOnLeft: Boolean,
 ) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     // Floats gently by its stage.
     val bob by rememberInfiniteTransition(label = "bubble").animateFloat(
         initialValue = 0f,
@@ -1056,7 +1033,7 @@ private fun CurrentBubble(
 
 @Composable
 private fun SideLabel(title: String, subtitle: String, color: Color, alignEnd: Boolean, modifier: Modifier) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     Column(
         modifier,
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
@@ -1070,7 +1047,7 @@ private fun SideLabel(title: String, subtitle: String, color: Color, alignEnd: B
 /** Details of a stage, at the bottom of the screen. */
 @Composable
 private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Unit, onStart: (Stage) -> Unit) {
-    val day = LocalJourneyPalette.current
+    val day = Arcade.palette
     val progress = profile.progress
     var shown by remember { mutableStateOf<Stage?>(null) }
     if (stage != null) shown = stage

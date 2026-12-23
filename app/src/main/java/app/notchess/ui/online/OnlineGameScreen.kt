@@ -41,6 +41,8 @@ import app.notchess.core.online.GameStatus
 import app.notchess.core.online.LichessPlayer
 import app.notchess.core.online.OnlineGame
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.globeEmblem
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.components.AppIcons
@@ -52,6 +54,9 @@ import app.notchess.ui.components.BoardOption
 import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.BrowseActions
+import app.notchess.ui.components.Emblem
+import app.notchess.ui.components.EndingHeader
+import app.notchess.ui.components.GameEnding
 import app.notchess.ui.components.MaterialLine
 import app.notchess.ui.components.OptionsAction
 import app.notchess.ui.components.OptionsSheet
@@ -182,7 +187,7 @@ private fun GameTopBar(game: OnlineGame, onBack: (() -> Unit)?) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (onBack != null) RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
-        IconBadge(OnlineIcons.Globe, tint = Color.White, background = Arcade.Cobalt)
+        Emblem(Scene.ONLINE.world, size = 44.dp) { globeEmblem() }
         Column(Modifier.weight(1f)) {
             Text(
                 "Lichess" + (clock?.let { " · ${it.label}" } ?: ""),
@@ -195,7 +200,7 @@ private fun GameTopBar(game: OnlineGame, onBack: (() -> Unit)?) {
             Text(
                 listOfNotNull(speed, ratedLabel(game.full.rated)).joinToString(" · "),
                 style = ArcadeType.Caption,
-                color = Arcade.CobaltLight,
+                color = Arcade.CobaltInk,
                 maxLines = 1,
             )
         }
@@ -274,8 +279,8 @@ private fun ClockBox(ms: Long, running: Boolean) {
     }
     val ink = when {
         running && low -> Color.White
-        running -> Arcade.Ink
-        low -> Arcade.RedLight
+        running -> Arcade.Background
+        low -> Arcade.RedInk
         else -> Arcade.TextSoft
     }
     val text = formatClock(ms, LocalLanguage.current)
@@ -315,12 +320,12 @@ fun formatClock(ms: Long, language: Language): String {
 private fun StatusLine(game: OnlineGame, viewModel: OnlineViewModel) {
     val message = viewModel.message
     when {
-        message != null -> NoticeLine(message.localized(), Arcade.RedLight, maxLines = 1)
-        viewModel.opponentGone -> NoticeLine(tr("Your opponent left the game.", "Ton adversaire a quitté la partie."), Arcade.Orange, maxLines = 1)
-        viewModel.drawOffers.byMe -> NoticeLine(tr("Draw offered.", "Nulle proposée."), Arcade.Yellow, maxLines = 1)
-        game.takebackAskedByMe -> NoticeLine(tr("Takeback requested.", "Reprise demandée."), Arcade.Yellow, maxLines = 1)
+        message != null -> NoticeLine(message.localized(), Arcade.RedInk, maxLines = 1)
+        viewModel.opponentGone -> NoticeLine(tr("Your opponent left the game.", "Ton adversaire a quitté la partie."), Arcade.OrangeInk, maxLines = 1)
+        viewModel.drawOffers.byMe -> NoticeLine(tr("Draw offered.", "Nulle proposée."), Arcade.YellowInk, maxLines = 1)
+        game.takebackAskedByMe -> NoticeLine(tr("Takeback requested.", "Reprise demandée."), Arcade.YellowInk, maxLines = 1)
         viewModel.pendingMove != null -> NoticeLine(tr("Move sent…", "Coup envoyé…"), Arcade.Muted, maxLines = 1)
-        game.isMyTurn -> NoticeLine(tr("Your move", "À toi de jouer"), Arcade.GreenLight, maxLines = 1)
+        game.isMyTurn -> NoticeLine(tr("Your move", "À toi de jouer"), Arcade.GreenInk, maxLines = 1)
         else -> NoticeLine(tr("Your opponent is thinking…", "Ton adversaire réfléchit…"), Arcade.Muted, maxLines = 1)
     }
 }
@@ -364,7 +369,7 @@ private fun DrawOfferPanel(viewModel: OnlineViewModel) {
             },
             { QuietButton(tr("Decline", "Refuser"), viewModel::declineDraw, modifier = Modifier.fillMaxWidth()) },
         )
-        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedLight) }
+        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
     }
 }
 
@@ -386,7 +391,7 @@ private fun TakebackPanel(viewModel: OnlineViewModel) {
             },
             { QuietButton(tr("Decline", "Refuser"), { viewModel.answerTakeback(accept = false) }, modifier = Modifier.fillMaxWidth()) },
         )
-        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedLight) }
+        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
     }
 }
 
@@ -405,7 +410,7 @@ private fun ClaimPanel(viewModel: OnlineViewModel) {
             { QuietButton(tr("Claim a draw", "Réclamer la nulle"), { viewModel.claim(victory = false) }, modifier = Modifier.fillMaxWidth()) },
             { QuietButton(tr("Wait", "Attendre"), viewModel::postponeClaim, modifier = Modifier.fillMaxWidth()) },
         )
-        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedLight) }
+        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
     }
 }
 
@@ -413,19 +418,23 @@ private fun ClaimPanel(viewModel: OnlineViewModel) {
 private fun EndPanel(game: OnlineGame, viewModel: OnlineViewModel, onBack: () -> Unit, onOpenReport: (Long) -> Unit) {
     val score = game.myScore
     val (title, color) = when (score) {
-        1.0 -> tr("Victory", "Victoire") to Arcade.GreenLight
-        0.0 -> tr("Defeat", "Défaite") to Arcade.RedLight
-        0.5 -> tr("Draw", "Nulle") to Arcade.Yellow
+        1.0 -> tr("Victory", "Victoire") to Arcade.GreenInk
+        0.0 -> tr("Defeat", "Défaite") to Arcade.RedInk
+        0.5 -> tr("Draw", "Nulle") to Arcade.YellowInk
         else -> tr("Game aborted", "Partie annulée") to Arcade.Text
     }
     Panel(Modifier.appear().confetti(score == 1.0, seed = 13)) {
-        Text(title, style = ArcadeType.Title, color = color)
-        endReason(game)?.let { Text(it, style = ArcadeType.BodySmall, color = Arcade.Muted) }
+        if (score != null) {
+            EndingHeader(GameEnding.of(score), title, color, endReason(game))
+        } else {
+            Text(title, style = ArcadeType.Title, color = color)
+            endReason(game)?.let { Text(it, style = ArcadeType.BodySmall, color = Arcade.Muted) }
+        }
         // The report analyses the game with the engine: both sides' moves, the mistakes to review.
         viewModel.reportId?.let { id ->
             ArcadeButton(tr("Game report", "Bilan de la partie"), { onOpenReport(id) }, icon = AppIcons.Trend, modifier = Modifier.fillMaxWidth())
         }
-        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedLight) }
+        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
         ButtonPair(
             { QuietButton(tr("New game", "Nouvelle partie"), viewModel::newGame, modifier = Modifier.fillMaxWidth()) },
             { QuietButton(tr("Back", "Retour"), onBack, modifier = Modifier.fillMaxWidth()) },

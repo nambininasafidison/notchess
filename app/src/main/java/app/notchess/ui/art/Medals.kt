@@ -13,7 +13,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.notchess.ui.components.popIn
-import app.notchess.ui.journey.NightPalette
 import app.notchess.ui.journey.walker
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -22,7 +21,7 @@ import app.notchess.ui.theme.WorldColors
 /** The medal of world [number], with the piece that walks there. */
 @Composable
 internal fun WorldMedal(number: Int, modifier: Modifier = Modifier, piece: ArtPiece = walker(number)) {
-    ArtPicture(WorldColors.of(number), NightPalette, modifier.popIn()) { medal(number, piece) }
+    ArtPicture(WorldColors.of(number), Arcade.palette, modifier.popIn()) { medal(number, piece) }
 }
 
 /** An exercise's [score]; between golden laurels when it is [perfect]. */
@@ -30,7 +29,7 @@ internal fun WorldMedal(number: Int, modifier: Modifier = Modifier, piece: ArtPi
 internal fun ScoreMedal(score: String, perfect: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(if (perfect) 170.dp else 112.dp), contentAlignment = Alignment.Center) {
         if (perfect) {
-            ArtPicture(WorldColors.of(SCORE_WORLD), NightPalette, Modifier.fillMaxSize()) {
+            ArtPicture(WorldColors.of(SCORE_WORLD), Arcade.palette, Modifier.fillMaxSize()) {
                 laurel(cx, 50f, 40f, GoldTones)
                 glints(cx, 46f, 44f, 38f, 8, 23, tones.warm, 3.6f)
             }

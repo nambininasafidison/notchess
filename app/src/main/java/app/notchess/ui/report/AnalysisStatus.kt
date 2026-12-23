@@ -51,7 +51,7 @@ fun AnalysisBar(fraction: Float, modifier: Modifier = Modifier) {
                 color = Arcade.TextSoft,
                 modifier = Modifier.weight(1f),
             )
-            Text(language.pick("$percent%", "$percent\u00A0%"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            Text(language.pick("$percent%", "$percent\u00A0%"), style = ArcadeType.Label, color = Arcade.CobaltInk)
         }
         Box(
             Modifier
@@ -66,7 +66,7 @@ fun AnalysisBar(fraction: Float, modifier: Modifier = Modifier) {
                     .fillMaxHeight()
                     .fillMaxWidth(shown)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(Arcade.CobaltLight),
+                    .background(Arcade.CobaltInk),
             )
         }
     }
@@ -90,8 +90,8 @@ fun coachText(parts: List<TextPart>): AnnotatedString = buildAnnotatedString {
     for (part in parts) {
         when (part.emphasis) {
             Emphasis.PLAIN -> append(part.text)
-            Emphasis.GOOD -> withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(part.text) }
-            Emphasis.THREAT -> withStyle(SpanStyle(color = Arcade.Threat, fontWeight = FontWeight.Bold)) { append(part.text) }
+            Emphasis.GOOD -> withStyle(SpanStyle(color = Arcade.GreenInk, fontWeight = FontWeight.Bold)) { append(part.text) }
+            Emphasis.THREAT -> withStyle(SpanStyle(color = Arcade.OrangeInk, fontWeight = FontWeight.Bold)) { append(part.text) }
         }
     }
 }

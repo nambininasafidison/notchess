@@ -1,22 +1,14 @@
 package app.notchess.ui.journey
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,20 +19,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.notchess.core.course.Curriculum
-import app.notchess.ui.art.Art
+import app.notchess.ui.PlayerProfile
 import app.notchess.ui.art.ArtPiece
 import app.notchess.ui.art.ArtTones
-import app.notchess.ui.art.drawArt
+import app.notchess.ui.art.RisingPicture
+import app.notchess.ui.art.Scene
 import app.notchess.ui.art.landscape
 import app.notchess.ui.art.rememberArtTime
 import app.notchess.ui.theme.Arcade
-import app.notchess.ui.theme.JourneyPalette
+import app.notchess.ui.theme.PagePalette
 import app.notchess.ui.theme.WorldColors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** World [number]'s colours in its pictures: veiled while the world is closed. */
-internal fun sceneColors(number: Int, open: Boolean, palette: JourneyPalette): WorldColors {
+internal fun sceneColors(number: Int, open: Boolean, palette: PagePalette): WorldColors {
     val colors = WorldColors.of(number)
     return if (open) colors else ArtTones.veiled(colors, palette)
 }
@@ -54,6 +45,10 @@ internal fun walker(number: Int): ArtPiece = when {
     number <= 19 -> ArtPiece.QUEEN
     else -> ArtPiece.KING
 }
+
+/** The player's piece in the scenes, and how far their journey is. */
+internal val PlayerProfile.cast: Scene.Cast
+    get() = Scene.Cast(walker(progress.currentWorld.number), progress.completed.size / Curriculum.allStages.size.toFloat())
 
 /**
  * Where the journey's list stands, for what is drawn from it: a world's banner is the
@@ -95,7 +90,7 @@ internal class JourneyScroll(private val list: LazyListState, private val skies:
 }
 
 /** The skies of all the worlds, in order. */
-internal fun skies(isOpen: (Int) -> Boolean, palette: JourneyPalette): List<Color> =
+internal fun skies(isOpen: (Int) -> Boolean, palette: PagePalette): List<Color> =
     Curriculum.worlds.map { ArtTones.sky(sceneColors(it.number, isOpen(it.number), palette), palette) }
 
 /**
@@ -106,67 +101,34 @@ internal fun skies(isOpen: (Int) -> Boolean, palette: JourneyPalette): List<Colo
 internal fun Landscape(
     number: Int,
     colors: WorldColors,
-    palette: JourneyPalette,
+    palette: PagePalette,
     time: State<Float>,
     width: Float,
     height: Float,
     scrolled: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val key = PictureKey(number, colors, palette.isLight, width.toInt(), height.toInt())
-    // Laying a landscape out takes a moment: off the main thread, and kept for the next visit.
-    val art by produceState(Pictures[key], key) {
-        value = Pictures[key] ?: withContext(Dispatchers.Default) {
-            landscape(number, colors, width, height, palette).also { Pictures[key] = it }
-        }
-    }
-    val rise = remember(number) { Animatable(0f) }
-    LaunchedEffect(art != null) { if (art != null) rise.animateTo(1f, tween(RISE_MS, easing = FastOutSlowInEasing)) }
     val sky = ArtTones.sky(colors, palette)
-    Spacer(
-        modifier.clipToBounds().drawBehind {
-            drawRect(sky)
-            art?.let { drawArt(it, time.value, scrolled(), sunk = (1f - rise.value) * size.height * 0.7f) }
-        },
-    )
+    RisingPicture(number, colors, palette, time, width, height, scrolled, modifier.drawBehind { drawRect(sky) }) {
+        landscape(number, colors, width, height, palette)
+    }
 }
 
-/** World [number]'s landscape at the top of a night screen, over [palette]'s page. */
+/** World [number]'s landscape at the top of a screen. */
 @Composable
-internal fun LandscapeBanner(number: Int, height: Dp, modifier: Modifier = Modifier, palette: JourneyPalette = NightPalette) {
+internal fun LandscapeBanner(number: Int, height: Dp, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth().height(height)) {
         Landscape(
             number = number,
             colors = WorldColors.of(number),
-            palette = palette,
+            palette = Arcade.palette,
             time = rememberArtTime(),
             width = with(density) { maxWidth.toPx() },
             height = with(density) { height.toPx() },
             scrolled = { 0f },
             modifier = Modifier.fillMaxSize(),
         )
-    }
-}
-
-/** The journey's night colours on the page of the app's other screens. */
-internal val NightPalette = JourneyPalette.DARK.copy(page = Arcade.Background)
-
-private data class PictureKey(val number: Int, val colors: WorldColors, val isLight: Boolean, val width: Int, val height: Int)
-
-/** The last landscapes laid out: going back to the journey, or up and down it, shows them at once. */
-private object Pictures {
-    private const val KEPT = 6
-    private val kept = object : LinkedHashMap<PictureKey, Art>(KEPT, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<PictureKey, Art>?) = size > KEPT
-    }
-
-    @Synchronized
-    operator fun get(key: PictureKey): Art? = kept[key]
-
-    @Synchronized
-    operator fun set(key: PictureKey, art: Art) {
-        kept[key] = art
     }
 }
 
@@ -187,5 +149,3 @@ internal fun DrawScope.drawCloudEdge(color: Color) {
 
 /** Half widths of the billows of a cloud's edge, by turns. */
 private val CloudEdge = listOf(20, 28, 16, 24, 32, 18, 26)
-
-private const val RISE_MS = 700

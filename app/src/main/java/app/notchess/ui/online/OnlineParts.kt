@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -132,7 +131,7 @@ fun ChoiceTile(
         modifier
             .height(if (detail != null) 60.dp else 48.dp)
             .clip(shape)
-            .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
+            .background(if (selected) Arcade.CobaltSoft else Arcade.Surface2)
             .semantics { this.selected = selected }
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 6.dp),
@@ -141,22 +140,8 @@ fun ChoiceTile(
     ) {
         Text(title, style = ArcadeType.TitleSmall, color = if (selected) Arcade.Text else Arcade.TextSoft, maxLines = 1)
         if (detail != null) {
-            Text(detail, style = ArcadeType.Caption, color = if (selected) Arcade.CobaltLight else Arcade.Muted, maxLines = 1)
+            Text(detail, style = ArcadeType.Caption, color = if (selected) Arcade.CobaltInk else Arcade.Muted, maxLines = 1)
         }
-    }
-}
-
-/** Square icon badge, as on the "Play" cards. */
-@Composable
-fun IconBadge(icon: ImageVector, tint: Color = Arcade.CobaltLight, background: Color = Arcade.Surface2) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(background),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
 

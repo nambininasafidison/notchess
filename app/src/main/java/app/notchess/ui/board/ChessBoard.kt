@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.notchess.core.Language
 import app.notchess.core.Move
 import app.notchess.core.Piece
@@ -394,7 +393,7 @@ private fun PromotionPicker(
                     .padding(sqDp * 0.04f)
                     .shadow(6.dp, CircleShape)
                     .clip(CircleShape)
-                    .background(if (i == 0) Arcade.Coral else Arcade.Text)
+                    .background(if (i == 0) Arcade.Coral else Arcade.BoardLight)
                     .clickable { onPick(type) }
                     .semantics { contentDescription = description },
             ) {

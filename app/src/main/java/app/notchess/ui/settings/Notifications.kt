@@ -37,7 +37,6 @@ import app.notchess.ui.components.SheetTitle
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
-import app.notchess.ui.theme.JourneyPalette
 
 /** The settings' notifications: the daily reminder, and new versions in a build that updates itself. */
 @Composable
@@ -56,7 +55,7 @@ fun NotificationsSection(settings: SettingsRepository, reminders: Reminders, acc
     }
 
     Panel {
-        Text(tr("Notifications", "Notifications"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+        Text(tr("Notifications", "Notifications"), style = ArcadeType.Label, color = Arcade.CobaltInk)
         val reminding = settings.reminderEnabled && allowed
         ToggleRow(
             title = tr("Daily reminder", "Rappel quotidien"),
@@ -105,20 +104,18 @@ fun NotificationsSheet(
     reminders: Reminders,
     access: NotificationAccess,
     updates: UpdateRepository,
-    palette: JourneyPalette,
 ) {
     val versions = updates.isEnabled && updates.automatic
-    ArtSheet(visible, palette, tag = "notifications-sheet", onDismiss = settings::markNotificationsProposed, picture = { chime() }) {
-        SheetTitle(tr("Notifications", "Notifications"), tr("Keep your rhythm", "Garde le rythme"), palette)
+    ArtSheet(visible, tag = "notifications-sheet", onDismiss = settings::markNotificationsProposed, picture = { chime() }) {
+        SheetTitle(tr("Notifications", "Notifications"), tr("Keep your rhythm", "Garde le rythme"))
         val hour = settings.reminderHour.toString().padStart(2, '0') + ":00"
         SheetPoints(
             listOfNotNull(
                 tr("A reminder to train, every day at $hour", "Un rappel chaque jour à $hour"),
                 if (versions) tr("New versions, as soon as they are out", "Les nouvelles versions, dès leur sortie") else null,
             ),
-            palette,
         )
-        Text(tr("You can change this in the settings.", "Tu peux changer cela dans les réglages."), style = ArcadeType.Caption, color = palette.muted)
+        Text(tr("You can change this in the settings.", "Tu peux changer cela dans les réglages."), style = ArcadeType.Caption, color = Arcade.Muted)
         SheetActions(
             accept = tr("Turn on", "Activer"),
             icon = AppIcons.Bell,
@@ -133,7 +130,6 @@ fun NotificationsSheet(
             },
             dismiss = tr("No thanks", "Non merci"),
             onDismiss = settings::markNotificationsProposed,
-            palette = palette,
         )
     }
 }

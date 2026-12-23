@@ -66,8 +66,9 @@ fun LoadingEmblem(caption: String?, modifier: Modifier = Modifier, size: Dp = 88
     }
 }
 
-private val Light = Color(0xFFEEF0F4)
-private val Shade = Color(0xFFA9B0BE)
+/** The king's two sides: pale by night, navy on a light page. */
+private val Light: Color get() = if (Arcade.isLight) Color(0xFF3A4270) else Color(0xFFEEF0F4)
+private val Shade: Color get() = if (Arcade.isLight) Color(0xFF1E2240) else Color(0xFFA9B0BE)
 
 /** Same coordinates as the launcher icon (a 108 grid). */
 private val KingPath = polygon(

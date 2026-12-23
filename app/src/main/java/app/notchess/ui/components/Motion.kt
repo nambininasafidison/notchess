@@ -150,8 +150,8 @@ fun Modifier.confetti(enabled: Boolean = true, seed: Int = 7, pieces: Int = 70, 
         }
     }
 
-/** The colours of a celebration: the app's own. */
-val CelebrationColors = listOf(Arcade.Coral, Arcade.Yellow, Arcade.Cobalt, Arcade.GreenLight, Arcade.CobaltLight, Arcade.Cyan)
+/** The colours of a celebration: the app's own, bright on any page. */
+val CelebrationColors = listOf(Arcade.Coral, Arcade.Yellow, Arcade.Cobalt, Color(0xFF6FDB8F), Color(0xFF8EA0FF), Arcade.Cyan)
 
 private class ConfettiBit(
     val startX: Float,

@@ -16,7 +16,7 @@ android {
         targetSdk = 35
         // Each CI build gets a higher version code: Android and the Play Store refuse to go back.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 1
-        versionName = "2.4.0"
+        versionName = "2.5.0"
         // An old version, for the emulator to update (see tools/ci-update.sh); never published.
         System.getenv("NOTCHESS_TEST_VERSION")?.takeIf { it.isNotBlank() }?.let {
             versionCode = 1

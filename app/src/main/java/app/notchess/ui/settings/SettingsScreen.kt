@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,9 +37,10 @@ import app.notchess.core.Language
 import app.notchess.core.play.PremoveMode
 import app.notchess.data.Appearance
 import app.notchess.data.SettingsRepository
+import app.notchess.ui.art.Scene
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Panel
-import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -58,23 +58,16 @@ fun SettingsScreen(
     /** The "Updates" section, in a build that updates itself. */
     updates: @Composable () -> Unit = {},
 ) {
-    Column(
+    ScenePage(Scene.SETTINGS, title = tr("Settings", "Réglages"), onBack = onBack) { Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
-            Text(tr("Settings", "Réglages"), style = ArcadeType.Headline, color = Arcade.Text)
-        }
-
         Panel {
-            Text(tr("Language", "Langue"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            Text(tr("Language", "Langue"), style = ArcadeType.Label, color = Arcade.CobaltInk)
             for (language in Language.entries) {
                 LanguageOption(
                     language = language,
@@ -93,7 +86,7 @@ fun SettingsScreen(
         }
 
         Panel {
-            Text(tr("Board", "Échiquier"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            Text(tr("Board", "Échiquier"), style = ArcadeType.Label, color = Arcade.CobaltInk)
             ToggleRow(
                 title = tr("Sounds", "Sons"),
                 detail = tr("Moves, captures and the coach's answers.", "Coups, prises et réponses du coach."),
@@ -110,10 +103,10 @@ fun SettingsScreen(
         }
 
         Panel {
-            Text(tr("Appearance", "Apparence"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            Text(tr("Appearance", "Apparence"), style = ArcadeType.Label, color = Arcade.CobaltInk)
             ChoiceSetting(
-                title = tr("Journey", "Parcours"),
-                detail = tr("The map of the worlds, light or dark.", "La carte des mondes, claire ou sombre."),
+                title = tr("Theme", "Thème"),
+                detail = tr("Light or dark, in the whole app.", "Clair ou sombre, dans toute l'application."),
                 options = Appearance.entries,
                 selected = settings.appearance,
                 tag = "appearance",
@@ -151,7 +144,7 @@ fun SettingsScreen(
                 Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
             }
         }
-    }
+    } }
 }
 
 /** Moves played in advance, while the opponent thinks: none, one, or several in a row. */
@@ -206,7 +199,7 @@ private fun <T> ChoiceSetting(
                         .weight(1f)
                         .height(40.dp)
                         .clip(RoundedCornerShape(11.dp))
-                        .background(if (isSelected) Arcade.CobaltDeep else Color.Transparent)
+                        .background(if (isSelected) Arcade.CobaltSoft else Color.Transparent)
                         .semantics { this.selected = isSelected }
                         .clickable(role = Role.RadioButton) { onSelect(option) },
                     contentAlignment = Alignment.Center,
@@ -226,7 +219,7 @@ private fun LanguageOption(language: Language, selected: Boolean, onSelect: () -
             .fillMaxWidth()
             .height(56.dp)
             .clip(shape)
-            .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
+            .background(if (selected) Arcade.CobaltSoft else Arcade.Surface2)
             .semantics { this.selected = selected }
             .clickable(role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 16.dp),
@@ -237,10 +230,10 @@ private fun LanguageOption(language: Language, selected: Boolean, onSelect: () -
         Text(
             if (language == Language.FRENCH) "Cf3" else "Nf3",
             style = ArcadeType.Label,
-            color = Arcade.Muted,
+            color = if (selected) Arcade.TextSoft else Arcade.Muted,
         )
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            if (selected) Icon(AppIcons.Check, contentDescription = null, tint = Arcade.GreenLight, modifier = Modifier.size(20.dp))
+            if (selected) Icon(AppIcons.Check, contentDescription = null, tint = Arcade.GreenInk, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -283,7 +276,7 @@ private fun Switch(checked: Boolean) {
                 .padding(start = knob, top = 2.dp)
                 .size(24.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Arcade.Text),
+                .background(Color.White),
         )
     }
 }

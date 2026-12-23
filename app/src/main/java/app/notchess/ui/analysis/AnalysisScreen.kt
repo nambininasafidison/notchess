@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -74,6 +73,7 @@ import app.notchess.ui.i18n.tr
 import app.notchess.ui.reviews.PageSwitch
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import app.notchess.ui.theme.SideColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -170,7 +170,6 @@ fun AnalysisScreen(services: AppServices, request: AnalysisRequest, onBack: () -
     Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .testTag("analysis")
             .semantics { stateDescription = "moves=$shown/${line.moves.size}:page=${page.name}" },
@@ -389,14 +388,14 @@ private fun EnginePage(services: AppServices, position: Position, onPlay: (Move)
                     Modifier
                         .width(56.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (whiteAhead) Color(0xFFEDEFF4) else Color(0xFF2A2D35))
+                        .background(if (whiteAhead) SideColors.White else SideColors.Black)
                         .padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         score?.display(language) ?: "…",
                         style = ArcadeType.Label,
-                        color = if (whiteAhead) Color(0xFF15171C) else Color.White,
+                        color = if (whiteAhead) SideColors.OnWhite else Color.White,
                         maxLines = 1,
                     )
                 }
@@ -549,9 +548,9 @@ fun ResultsBar(results: Results, modifier: Modifier = Modifier, language: Langua
             .semantics { contentDescription = described },
     ) {
         if (results.total > 0) {
-            Segment(white, Color(0xFFEDEFF4), Color(0xFF15171C), language)
-            Segment(draws, Color(0xFF8A8F9C), Color.White, language)
-            Segment(black, Color(0xFF2A2D35), Color.White, language)
+            Segment(white, SideColors.White, SideColors.OnWhite, language)
+            Segment(draws, SideColors.Even, Color.White, language)
+            Segment(black, SideColors.Black, Color.White, language)
         }
     }
 }

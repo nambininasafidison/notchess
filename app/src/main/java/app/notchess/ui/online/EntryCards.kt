@@ -13,7 +13,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.balloonEmblem
+import app.notchess.ui.art.globeEmblem
 import app.notchess.ui.components.AppIcons
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.i18n.tr
@@ -31,7 +35,7 @@ fun OnlineCard(onPlayOnline: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBadge(OnlineIcons.Globe)
+            Emblem(Scene.ONLINE.world) { globeEmblem() }
             Column(Modifier.weight(1f)) {
                 Text(tr("Play online on Lichess", "Jouer en ligne sur Lichess"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                 Text(
@@ -50,7 +54,7 @@ fun OnlineCard(onPlayOnline: () -> Unit) {
 fun ImportGamesCard(onImport: () -> Unit) {
     Panel {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(OnlineIcons.Import)
+            Emblem(Scene.IMPORT.world) { balloonEmblem() }
             Column(Modifier.weight(1f)) {
                 Text(tr("Your games elsewhere", "Tes parties ailleurs"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                 Text(

@@ -1,6 +1,5 @@
 package app.notchess.ui.game
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,8 +42,8 @@ import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
 import app.notchess.ui.components.BoardArea
-import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BoardOption
+import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.BrowseActions
 import app.notchess.ui.components.LoadingEmblem
@@ -107,7 +106,6 @@ fun GameScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .background(Arcade.Background)
                 .statusBarsPadding()
                 .testTag("game")
                 .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" + hintState(state) + premoveState(viewModel.premoves) },
@@ -175,7 +173,7 @@ fun GameScreen(
                             viewModel.hint()
                         },
                         enabled = state.isPlayerTurn,
-                        highlight = if (state.hint != null || state.hintPending) Arcade.Yellow else null,
+                        highlight = if (state.hint != null || state.hintPending) Arcade.YellowInk else null,
                     )
                 }
                 BrowseActions(browsing)

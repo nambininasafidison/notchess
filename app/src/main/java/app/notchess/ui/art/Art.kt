@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
-import app.notchess.ui.theme.JourneyPalette
+import app.notchess.ui.theme.PagePalette
 import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.floor
@@ -61,7 +61,7 @@ internal class ArtTones(
         private val Ember = Color(0xFFFF8A3D)
         private val NightInk = Color(0xFF05060F)
 
-        fun of(world: WorldColors, palette: JourneyPalette): ArtTones = if (palette.isLight) {
+        fun of(world: WorldColors, palette: PagePalette): ArtTones = if (palette.isLight) {
             val sky = sky(world, palette)
             ArtTones(
                 isNight = false,
@@ -106,7 +106,7 @@ internal class ArtTones(
         }
 
         /** The colours of a world still closed: its own, under a veil. */
-        fun veiled(world: WorldColors, palette: JourneyPalette): WorldColors {
+        fun veiled(world: WorldColors, palette: PagePalette): WorldColors {
             val veil = 0.72f
             return WorldColors(
                 face = lerp(world.face, palette.lockedInk, veil),
@@ -117,7 +117,7 @@ internal class ArtTones(
         }
 
         /** The sky over [world], which the page's top takes too. */
-        fun sky(world: WorldColors, palette: JourneyPalette): Color =
+        fun sky(world: WorldColors, palette: PagePalette): Color =
             if (palette.isLight) lerp(world.tint, world.face, 0.06f) else lerp(palette.page, world.face, 0.16f)
     }
 }
@@ -295,7 +295,7 @@ private const val ROUND = 0.5523f
  * in [colors] on [palette]'s page.
  */
 @Composable
-internal fun ArtPicture(colors: WorldColors, palette: JourneyPalette, modifier: Modifier = Modifier, content: ArtBuilder.() -> Unit) {
+internal fun ArtPicture(colors: WorldColors, palette: PagePalette, modifier: Modifier = Modifier, content: ArtBuilder.() -> Unit) {
     val time = rememberArtTime()
     Spacer(
         modifier.clipToBounds().drawWithCache {
@@ -308,17 +308,17 @@ internal fun ArtPicture(colors: WorldColors, palette: JourneyPalette, modifier: 
 
 /**
  * The clock of the illustrations, from 0 to 1 over and over; read it while drawing only.
- * It ticks 30 times a second, enough for things that drift, and half the work.
+ * Its [ticks] over a loop come to 30 a second, enough for things that drift, and half the work.
  */
 @Composable
-internal fun rememberArtTime(): State<Float> {
+internal fun rememberArtTime(ticks: Int = ART_TICKS): State<Float> {
     val time = rememberInfiniteTransition(label = "art").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(ART_LOOP_MS, easing = LinearEasing)),
         label = "time",
     )
-    return remember(time) { derivedStateOf { floor(time.value * ART_TICKS) / ART_TICKS } }
+    return remember(time, ticks) { derivedStateOf { floor(time.value * ticks) / ticks } }
 }
 
 /** One loop of every picture, and its ticks. */

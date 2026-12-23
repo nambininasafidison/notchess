@@ -44,7 +44,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -59,15 +58,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.notchess.core.Language
-import app.notchess.core.Move
 import app.notchess.core.Material
+import app.notchess.core.Move
+import app.notchess.core.Outcome
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.coach.MoveQuality
 import app.notchess.core.coach.Score
 import app.notchess.core.engine.EngineException
 import app.notchess.core.engine.EngineFactory
+import app.notchess.core.repertoire.Repertoire
 import app.notchess.core.review.Exploration
+import app.notchess.core.review.GameMistakes
 import app.notchess.core.review.GameRating
 import app.notchess.core.review.GameRecord
 import app.notchess.core.review.GameReport
@@ -75,9 +77,12 @@ import app.notchess.core.review.GameSkill
 import app.notchess.core.review.GameStats
 import app.notchess.core.review.KeyMoment
 import app.notchess.core.review.Opening
+import app.notchess.core.review.OpeningBook
 import app.notchess.core.review.PositionExplorer
 import app.notchess.core.review.SkillMark
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.analysis.AnalysisRequest
+import app.notchess.ui.art.Scene
 import app.notchess.ui.board.BadgeIcon
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
@@ -93,15 +98,13 @@ import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RisingKing
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.game.QualityStyle
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
-import app.notchess.ui.analysis.AnalysisRequest
-import app.notchess.core.repertoire.Repertoire
-import app.notchess.core.review.GameMistakes
-import app.notchess.core.review.OpeningBook
+import app.notchess.ui.theme.SideColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -223,7 +226,6 @@ fun GameReportScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .testTag("report")
             .semantics {
@@ -412,8 +414,6 @@ private fun whiteScoreAt(record: GameRecord, selected: Int): Score? {
 
 @Composable
 private fun Header(record: GameRecord, onBack: () -> Unit) {
-    val (result, color) = resultText(record)
-    val now = remember { System.currentTimeMillis() }
     Row(
         Modifier
             .fillMaxWidth()
@@ -424,17 +424,33 @@ private fun Header(record: GameRecord, onBack: () -> Unit) {
         RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
         Column(Modifier.weight(1f)) {
             Text(tr("Game report", "Bilan de la partie"), style = ArcadeType.Title, color = Arcade.Text)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(result, style = ArcadeType.Label, color = color, maxLines = 1)
-                Text(
-                    listOfNotNull(gameSource(record), clockLabel(record), shortDate(record.finishedAt, now)).joinToString(" · ", prefix = "· "),
-                    style = ArcadeType.Caption,
-                    color = Arcade.Muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            ResultLine(record)
         }
+    }
+}
+
+/** The scene of the report: how the game ended for the player. */
+private fun resultScene(record: GameRecord): Scene = when {
+    record.result.outcome == Outcome.DRAW -> Scene.DRAWN
+    // On the free board, one of the two players has won.
+    record.bothSidesMine || record.playerScore == 1.0 -> Scene.WON
+    else -> Scene.LOST
+}
+
+/** How the game ended, against whom and when. */
+@Composable
+private fun ResultLine(record: GameRecord) {
+    val (result, color) = resultText(record)
+    val now = remember { System.currentTimeMillis() }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(result, style = ArcadeType.Label, color = color, maxLines = 1)
+        Text(
+            listOfNotNull(gameSource(record), clockLabel(record), shortDate(record.finishedAt, now)).joinToString(" · ", prefix = "· "),
+            style = ArcadeType.Caption,
+            color = Arcade.TextSoft,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -490,14 +506,14 @@ private fun EvalBar(whiteWin: Double?, score: Score?, orientation: Side, corner:
     Column(
         modifier
             .clip(RoundedCornerShape(corner))
-            .background(Arcade.Line)
+            .background(SideColors.Black)
             .semantics { contentDescription = description },
     ) {
         if (orientation == Side.WHITE) {
             Spacer(Modifier.weight(1f - fraction).fillMaxWidth())
-            Box(Modifier.weight(fraction).fillMaxWidth().background(Arcade.Text))
+            Box(Modifier.weight(fraction).fillMaxWidth().background(SideColors.White))
         } else {
-            Box(Modifier.weight(fraction).fillMaxWidth().background(Arcade.Text))
+            Box(Modifier.weight(fraction).fillMaxWidth().background(SideColors.White))
             Spacer(Modifier.weight(1f - fraction).fillMaxWidth())
         }
     }
@@ -791,16 +807,13 @@ private fun ReportSummary(
     onOpenAnalysis: ((AnalysisRequest) -> Unit)?,
     repertoire: Repertoire,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .testTag("report")
-            .semantics { stateDescription = "summary" },
+    ScenePage(
+        resultScene(record),
+        title = tr("Game report", "Bilan de la partie"),
+        modifier = Modifier.testTag("report").semantics { stateDescription = "summary" },
+        detail = { ResultLine(record) },
+        onBack = onBack,
     ) {
-        Header(record, onBack)
         Column(
             Modifier
                 .weight(1f)
@@ -831,7 +844,7 @@ private fun ReportSummary(
             tr("Review the game", "Revoir la partie"),
             onClick = { onReview(-1) },
             icon = AppIcons.Play,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth(),
+            modifier = Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth(),
         )
     }
 }
@@ -1018,13 +1031,13 @@ private fun SideChip(text: String?, side: Side) {
             .width(SIDE_COLUMN)
             .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (white) Color.White else Color(0xFF3A3D46)),
+            .background(if (white) SideColors.White else SideColors.Black),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text ?: "—",
             style = ArcadeType.Title,
-            color = if (white) Color(0xFF15171C) else Color.White,
+            color = if (white) SideColors.OnWhite else Color.White,
             maxLines = 1,
         )
     }
@@ -1035,14 +1048,14 @@ private fun SideChip(text: String?, side: Side) {
 private fun EvalPanel(record: GameRecord, moments: List<KeyMoment>, select: (Int) -> Unit) {
     val curve = remember(record) { GameReport.whiteCurve(record) }
     Panel {
-        Text(tr("Evaluation", "Évaluation"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+        Text(tr("Evaluation", "Évaluation"), style = ArcadeType.Label, color = Arcade.CobaltInk)
         if (curve.size < 2) {
             Text(tr("No graph for this game.", "Pas de courbe pour cette partie."), style = ArcadeType.BodySmall, color = Arcade.Muted)
             return@Panel
         }
         val plies = record.moves.size.coerceAtLeast(1)
-        val white = Arcade.Text
-        val mid = Arcade.Faint
+        val white = SideColors.White
+        val mid = SideColors.Even
         val dots = moments.map { m -> m to QualityStyle.of(m.quality).color }
         val description = tr("Evaluation graph", "Graphique d'évaluation")
         Canvas(
@@ -1050,7 +1063,7 @@ private fun EvalPanel(record: GameRecord, moments: List<KeyMoment>, select: (Int
                 .fillMaxWidth()
                 .height(96.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF15171C))
+                .background(SideColors.Black)
                 .semantics { contentDescription = description }
                 .pointerInput(plies) {
                     detectTapGestures { offset ->
@@ -1073,7 +1086,7 @@ private fun EvalPanel(record: GameRecord, moments: List<KeyMoment>, select: (Int
             drawLine(mid, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
             for ((moment, color) in dots) {
                 val win = curve.firstOrNull { it.first == moment.ply }?.second ?: continue
-                drawCircle(Color(0xFF15171C), radius = 6.dp.toPx(), center = Offset(x(moment.ply), y(win)))
+                drawCircle(SideColors.OnWhite, radius = 6.dp.toPx(), center = Offset(x(moment.ply), y(win)))
                 drawCircle(color, radius = 4.5.dp.toPx(), center = Offset(x(moment.ply), y(win)))
             }
         }
@@ -1130,7 +1143,7 @@ private fun RepertoirePanel(
         }.coerceIn(0, minOf(record.moves.size, MAX_SAVED_PLIES))
     }
     Panel(Modifier.testTag("repertoire-panel")) {
-        Text(tr("Your repertoire", "Ton répertoire"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+        Text(tr("Your repertoire", "Ton répertoire"), style = ArcadeType.Label, color = Arcade.CobaltInk)
         val text = when {
             !hasLines -> tr("Save this opening to train it.", "Enregistre cette ouverture pour l'entraîner.")
             exit == null && match.followed > 0 ->
@@ -1194,7 +1207,7 @@ private fun MomentsPanel(
 ) {
     val language = LocalLanguage.current
     Panel {
-        Text(tr("Key moments", "Moments clés"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+        Text(tr("Key moments", "Moments clés"), style = ArcadeType.Label, color = Arcade.CobaltInk)
         val shown = moments.filter { it.ply < sans.size }
         if (shown.isEmpty()) {
             Text(tr("No big mistake: a clean game.", "Aucune grosse erreur : partie propre."), style = ArcadeType.BodySmall, color = Arcade.Muted)
@@ -1226,7 +1239,7 @@ private fun MomentsPanel(
                         Text(
                             (if (points > 0) "+" else "−") + percent(abs(points).toDouble(), language),
                             style = ArcadeType.Label,
-                            color = if (points > 0) Arcade.GreenLight else Arcade.RedLight,
+                            color = if (points > 0) Arcade.GreenInk else Arcade.RedInk,
                         )
                     }
                 }

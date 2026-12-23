@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.online.LichessPlay
@@ -43,12 +41,15 @@ import app.notchess.core.review.GameRecord
 import app.notchess.data.AppServices
 import app.notchess.data.LichessLogin
 import app.notchess.ui.PlatformResumeEffect
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.globeEmblem
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
-import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.report.GameRow
@@ -95,7 +96,6 @@ fun OnlineScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .testTag("online")
             .semantics { stateDescription = state },
     ) {
@@ -134,39 +134,27 @@ fun OnlineScreen(
     }
 }
 
+/** The pages around the online games, [subtitle] saying whose account plays. */
 @Composable
-private fun PageColumn(content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) { content() }
-}
-
-@Composable
-private fun PageHeader(subtitle: String?, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
-        Column(Modifier.weight(1f)) {
-            Text(tr("Play online", "Jouer en ligne"), style = ArcadeType.Headline, color = Arcade.Text)
-            if (subtitle != null) {
-                Text(subtitle, style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
+private fun OnlinePage(subtitle: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    ScenePage(Scene.ONLINE, title = tr("Play online", "Jouer en ligne"), subtitle = subtitle, onBack = onBack) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) { content() }
     }
 }
 
 @Composable
 private fun LinkPage(login: LichessLogin, viewModel: OnlineViewModel, onBack: () -> Unit) {
-    PageColumn {
-        PageHeader("Lichess", onBack)
+    OnlinePage("Lichess", onBack) {
         Panel {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(OnlineIcons.Globe)
+                Emblem(Scene.ONLINE.world, size = 48.dp) { globeEmblem() }
                 Text(tr("Link your Lichess account", "Relie ton compte Lichess"), style = ArcadeType.TitleSmall, color = Arcade.Text, modifier = Modifier.weight(1f))
             }
             Text(
@@ -188,14 +176,14 @@ fun LinkControls(login: LichessLogin, extraMessage: String? = null) {
     when (login.step) {
         LichessLogin.Step.LINKING -> LoadingEmblem(tr("Linking…", "Liaison…"), Modifier.fillMaxWidth(), size = 56.dp)
         LichessLogin.Step.BROWSER -> {
-            NoticeLine(tr("Finish in your browser…", "Termine dans ton navigateur…"), Arcade.CobaltLight)
+            NoticeLine(tr("Finish in your browser…", "Termine dans ton navigateur…"), Arcade.CobaltInk)
             ButtonPair(
                 { QuietButton(tr("Cancel", "Annuler"), login::cancel, modifier = Modifier.fillMaxWidth()) },
                 { QuietButton(tr("Open again", "Rouvrir"), login::start, modifier = Modifier.fillMaxWidth()) },
             )
         }
         LichessLogin.Step.IDLE -> {
-            (login.error?.localized() ?: extraMessage)?.let { NoticeLine(it, Arcade.RedLight) }
+            (login.error?.localized() ?: extraMessage)?.let { NoticeLine(it, Arcade.RedInk) }
             ArcadeButton(tr("Link Lichess", "Relier Lichess"), login::start, icon = OnlineIcons.Globe, modifier = Modifier.fillMaxWidth())
         }
     }
@@ -212,8 +200,7 @@ private fun LobbyPage(
     onBack: () -> Unit,
 ) {
     val way = viewModel.way
-    PageColumn {
-        PageHeader(lichessLine(username), onBack)
+    OnlinePage(lichessLine(username), onBack) {
         if (viewModel.broughtBack > 0) {
             val n = viewModel.broughtBack
             NoticeLine(
@@ -221,11 +208,11 @@ private fun LobbyPage(
                     if (n == 1) "1 game from Lichess added to your games." else "$n games from Lichess added to your games.",
                     if (n == 1) "1 partie de Lichess ajoutée à tes parties." else "$n parties de Lichess ajoutées à tes parties.",
                 ),
-                Arcade.GreenLight,
+                Arcade.GreenInk,
             )
         }
         Panel(Modifier.testTag("time-controls")) {
-            Text(tr("Time control", "Cadence"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            Text(tr("Time control", "Cadence"), style = ArcadeType.Label, color = Arcade.CobaltInk)
             for ((speed, choices) in TimeControl.PRESETS) {
                 Text(speedLabel(speed), style = ArcadeType.Caption, color = Arcade.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,7 +230,7 @@ private fun LobbyPage(
             }
         }
         Panel {
-            Text(tr("Opponent", "Adversaire"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+            Text(tr("Opponent", "Adversaire"), style = ArcadeType.Label, color = Arcade.CobaltInk)
             // One full-width row each: the names never get cut, even on a small phone.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (option in OnlineOpponent.entries) {
@@ -291,7 +278,7 @@ private fun LobbyPage(
                     modifier = Modifier.testTag("on-lichess-note"),
                 )
             }
-            viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedLight) }
+            viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
             ArcadeButton(
                 when (way) {
                     PlayWay.SEEK -> tr("Find an opponent", "Trouver un adversaire")
@@ -307,7 +294,7 @@ private fun LobbyPage(
         if (recent.isNotEmpty()) {
             val now = remember(recent) { System.currentTimeMillis() }
             Panel {
-                Text(tr("Your last online games", "Tes dernières parties en ligne"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+                Text(tr("Your last online games", "Tes dernières parties en ligne"), style = ArcadeType.Label, color = Arcade.CobaltInk)
                 for (game in recent) GameRow(game, now, onOpenReport)
             }
         }
@@ -353,8 +340,7 @@ private fun LevelButton(symbol: String, description: String, enabled: Boolean, o
 
 @Composable
 private fun WaitingPage(caption: String, detail: String?, onCancel: (() -> Unit)?, username: String?, onBack: () -> Unit) {
-    PageColumn {
-        PageHeader(lichessLine(username), onBack)
+    OnlinePage(lichessLine(username), onBack) {
         Panel {
             LoadingEmblem(caption, Modifier.fillMaxWidth().padding(vertical = 16.dp), size = 96.dp)
             if (detail != null) {

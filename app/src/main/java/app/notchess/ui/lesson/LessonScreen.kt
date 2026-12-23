@@ -1,6 +1,5 @@
 package app.notchess.ui.lesson
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,8 +103,7 @@ fun LessonScreen(
     var roomPx by remember(stage.id) { mutableIntStateOf(0) }
     Box(
         Modifier
-            .fillMaxSize()
-            .background(Arcade.Background),
+            .fillMaxSize(),
     ) {
         Column(
             Modifier
@@ -270,15 +268,15 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
             is LessonStep.FindMove -> {
                 val hint = step.hint
                 if (viewModel.hintSquare != null && hint != null) {
-                    Text(hint.localized(), style = ArcadeType.Body, color = Arcade.Yellow)
+                    Text(hint.localized(), style = ArcadeType.Body, color = Arcade.YellowInk)
                 }
                 if (ui.found > 0) {
-                    Text(tr("Good. Keep going.", "Bien. Continue."), style = ArcadeType.Body, color = Arcade.GreenLight)
+                    Text(tr("Good. Keep going.", "Bien. Continue."), style = ArcadeType.Body, color = Arcade.GreenInk)
                 }
             }
             is LessonStep.Collect -> {
                 if (viewModel.notice == LessonNotice.NO_CHECKS) {
-                    Text(tr("No checks here: the king stays in peace.", "Pas d'échec ici : le roi reste tranquille."), style = ArcadeType.Body, color = Arcade.Orange)
+                    Text(tr("No checks here: the king stays in peace.", "Pas d'échec ici : le roi reste tranquille."), style = ArcadeType.Body, color = Arcade.OrangeInk)
                 } else {
                     val left = ui.stars.size
                     Text(
@@ -294,7 +292,7 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
             is LessonStep.Show -> Unit
         }
         StepPhase.ENGINE -> {
-            Text(tr("Stockfish thinks…", "Stockfish réfléchit…"), style = ArcadeType.Body, color = Arcade.CobaltLight)
+            Text(tr("Stockfish thinks…", "Stockfish réfléchit…"), style = ArcadeType.Body, color = Arcade.CobaltInk)
         }
         StepPhase.CHECKING -> {
             Text(tr("Let's see that move…", "Voyons ce coup…"), style = ArcadeType.Body, color = Arcade.Muted)
@@ -309,7 +307,7 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
         StepPhase.WRONG -> {
             val hint = (step as? LessonStep.FindMove)?.hint
             Panel {
-                Text(tr("Not that one", "Pas ce coup-là"), style = ArcadeType.TitleSmall, color = Arcade.RedLight)
+                Text(tr("Not that one", "Pas ce coup-là"), style = ArcadeType.TitleSmall, color = Arcade.RedInk)
                 Text(
                     hint?.localized() ?: tr("Look at what your opponent can reply.", "Regarde ce que l'adversaire peut répondre."),
                     style = ArcadeType.Body,
@@ -326,7 +324,7 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
         }
         StepPhase.DONE -> {
             Panel {
-                Text(successTitle(ui), style = ArcadeType.TitleSmall, color = Arcade.GreenLight)
+                Text(successTitle(ui), style = ArcadeType.TitleSmall, color = Arcade.GreenInk)
                 if (step is LessonStep.FindMove) Text(step.explanation.localized(), style = ArcadeType.Body, color = Arcade.Text)
             }
             ArcadeButton(continueLabel, onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
@@ -349,7 +347,7 @@ private fun LessonActions(ui: LessonUi, viewModel: LessonViewModel, onOptions: (
             AppIcons.Bulb,
             viewModel::hint,
             enabled = finding && ui.phase == StepPhase.PLAY,
-            highlight = if (viewModel.hintSquare != null) Arcade.Yellow else null,
+            highlight = if (viewModel.hintSquare != null) Arcade.YellowInk else null,
         )
         BoardAction(
             tr("Solution", "Solution"),

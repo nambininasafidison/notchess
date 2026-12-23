@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,7 +101,7 @@ fun PlayerStrip(
             if (showStatus || showMaterial) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (showMaterial) MaterialLine(material!!, side)
-                    if (showStatus) Text(status!!, style = ArcadeType.Caption, color = Arcade.CobaltLight, maxLines = 1)
+                    if (showStatus) Text(status!!, style = ArcadeType.Caption, color = Arcade.CobaltInk, maxLines = 1)
                 }
             }
         }
@@ -112,7 +111,7 @@ fun PlayerStrip(
 
 /**
  * A player's time, counting down while it runs: minutes and seconds, tenths in the last ten
- * seconds; light while it runs, red when time is short.
+ * seconds; the brightest while it runs, red when time is short.
  */
 @Composable
 fun ClockFace(clock: ClockState, side: Side, active: Boolean, modifier: Modifier = Modifier) {
@@ -129,8 +128,8 @@ fun ClockFace(clock: ClockState, side: Side, active: Boolean, modifier: Modifier
     val low = left < 20_000
     val (background, ink) = when {
         running && low -> Arcade.Red to Color.White
-        running -> Arcade.Text to Arcade.Ink
-        low -> Arcade.Red.copy(alpha = 0.18f) to Arcade.RedLight
+        running -> Arcade.Text to Arcade.Background
+        low -> Arcade.Red.copy(alpha = 0.18f) to Arcade.RedInk
         else -> Arcade.Surface2 to (if (active) Arcade.Text else Arcade.TextSoft)
     }
     val text = clockText(left)

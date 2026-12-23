@@ -25,7 +25,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,7 +63,9 @@ import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.StoredReview
+import app.notchess.ui.art.Scene
 import app.notchess.ui.art.ScoreMedal
+import app.notchess.ui.art.hourglassEmblem
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
@@ -74,10 +75,12 @@ import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
 import app.notchess.ui.components.BoardArea
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.components.appear
 import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
@@ -114,36 +117,30 @@ fun ReviewsScreen(
     val now = remember(profile.reviews, viewModel.stage) { profiles.now() }
     val due = profile.reviewsDueAt(now)
     var page by rememberSaveable { mutableStateOf(0) }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding()
+    val onOpenings = openings != null && page == 1
+    ScenePage(
+        if (onOpenings) Scene.OPENINGS else Scene.REVIEWS,
+        title = tr("Reviews", "Révisions"),
+        subtitle = if (onOpenings) tr("Your openings, by heart", "Tes ouvertures, par cœur") else tr("Your mistakes, at the right time", "Tes erreurs, au bon moment"),
+        modifier = Modifier
             .testTag("reviews")
             .semantics { stateDescription = "${viewModel.stage.name}:${viewModel.number}/${viewModel.total}:due=$due" },
     ) {
         if (openings != null) {
-            Text(
-                tr("Reviews", "Révisions"),
-                style = ArcadeType.Headline,
-                color = Arcade.Text,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp),
-            )
             PageSwitch(
                 listOf(tr("Mistakes", "Erreurs"), tr("Openings", "Ouvertures")),
                 page,
                 onSelect = { page = it },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp),
             )
         }
         Box(Modifier.weight(1f).fillMaxWidth().appear(1)) {
             when {
                 openings != null && page == 1 -> openings()
-                profile.reviews.isEmpty() -> EmptyReviews(onPlay, withTitle = openings == null)
+                profile.reviews.isEmpty() -> EmptyReviews(onPlay)
                 else -> ReviewList(
                     profile,
                     now,
-                    withTitle = openings == null,
                     onStart = {
                         viewModel.start()
                         onOpenDrill()
@@ -207,7 +204,6 @@ fun ReviewDrillScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .testTag("reviews")
             .semantics { stateDescription = "${viewModel.stage.name}:${viewModel.number}/${viewModel.total}:due=$due" },
@@ -231,7 +227,7 @@ private enum class MistakeFilter(val qualities: Set<MoveQuality>?) {
 }
 
 @Composable
-private fun ReviewList(profile: PlayerProfile, now: Long, withTitle: Boolean, onStart: () -> Unit, onPractise: (List<StoredReview>) -> Unit) {
+private fun ReviewList(profile: PlayerProfile, now: Long, onStart: () -> Unit, onPractise: (List<StoredReview>) -> Unit) {
     var filter by rememberSaveable { mutableStateOf(MistakeFilter.ALL) }
     val sorted = remember(profile.reviews, now) {
         profile.reviews.sortedWith(
@@ -244,14 +240,9 @@ private fun ReviewList(profile: PlayerProfile, now: Long, withTitle: Boolean, on
     val learned = sorted.count { it.isLearned }
     LazyColumn(
         Modifier.fillMaxSize().testTag("review-list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (withTitle) 18.dp else 4.dp, bottom = 18.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (withTitle) {
-            item {
-                Text(tr("Reviews", "Révisions"), style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.padding(horizontal = 4.dp))
-            }
-        }
         item {
             if (due > 0) {
                 DuePanel(due, onStart)
@@ -261,9 +252,9 @@ private fun ReviewList(profile: PlayerProfile, now: Long, withTitle: Boolean, on
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CountTile(due, tr("due", "à revoir"), if (due > 0) Arcade.CoralLight else Arcade.Text, Modifier.weight(1f))
-                CountTile(coming, tr("coming back", "à venir"), Arcade.CobaltLight, Modifier.weight(1f))
-                CountTile(learned, tr("learned", "maîtrisées"), Arcade.GreenLight, Modifier.weight(1f))
+                CountTile(due, tr("due", "à revoir"), if (due > 0) Arcade.CoralInk else Arcade.Text, Modifier.weight(1f))
+                CountTile(coming, tr("coming back", "à venir"), Arcade.CobaltInk, Modifier.weight(1f))
+                CountTile(learned, tr("learned", "maîtrisées"), Arcade.GreenInk, Modifier.weight(1f))
             }
         }
         item { RetryPanel(sorted, filter, onFilter = { filter = it }, onRetry = { onPractise(shown.sortedByDescending { it.createdAt }.take(RETRY_MAX)) }) }
@@ -332,7 +323,7 @@ private fun RetryPanel(reviews: List<StoredReview>, filter: MistakeFilter, onFil
 private fun DuePanel(due: Int, onStart: () -> Unit) {
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(formatNumber(due), style = ArcadeType.Display, color = Arcade.CoralLight)
+            Text(formatNumber(due), style = ArcadeType.Display, color = Arcade.CoralInk)
             Column(Modifier.weight(1f)) {
                 Text(
                     if (due == 1) tr("position due today", "position à revoir aujourd'hui") else tr("positions due today", "positions à revoir aujourd'hui"),
@@ -355,15 +346,7 @@ private fun DuePanel(due: Int, onStart: () -> Unit) {
 private fun CaughtUpPanel(nextDue: Long?, now: Long) {
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Arcade.Green),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(AppIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-            }
+            Emblem(Scene.REVIEWS.world) { hourglassEmblem() }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(tr("Nothing due today", "Rien à revoir aujourd'hui"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                 Text(
@@ -444,7 +427,7 @@ private fun ReviewCard(review: StoredReview, now: Long, onClick: () -> Unit) {
                         }
                         if (showBest) {
                             append(bestWas)
-                            withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(best) }
+                            withStyle(SpanStyle(color = Arcade.GreenInk, fontWeight = FontWeight.Bold)) { append(best) }
                             append(".")
                         }
                     },
@@ -459,9 +442,9 @@ private fun ReviewCard(review: StoredReview, now: Long, onClick: () -> Unit) {
 @Composable
 private fun StatusLabel(review: StoredReview, status: ReviewStatus, now: Long) {
     val (text, color) = when (status) {
-        ReviewStatus.DUE -> tr("Due today", "À revoir aujourd'hui") to Arcade.CoralLight
-        ReviewStatus.UPCOMING -> backText(review.schedule.dueAt, now) to Arcade.CobaltLight
-        ReviewStatus.LEARNED -> tr("Learned", "Maîtrisée") to Arcade.GreenLight
+        ReviewStatus.DUE -> tr("Due today", "À revoir aujourd'hui") to Arcade.CoralInk
+        ReviewStatus.UPCOMING -> backText(review.schedule.dueAt, now) to Arcade.CobaltInk
+        ReviewStatus.LEARNED -> tr("Learned", "Maîtrisée") to Arcade.GreenInk
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(color))
@@ -499,7 +482,7 @@ private fun Drill(viewModel: ReviewDrillViewModel) {
                             DrillMode.GAME -> tr("Mistakes of the game", "Erreurs de la partie")
                         },
                         style = ArcadeType.Label,
-                        color = Arcade.CobaltLight,
+                        color = Arcade.CobaltInk,
                         modifier = Modifier.weight(1f),
                     )
                     Text("${viewModel.number} / ${viewModel.total}", style = ArcadeType.Label, color = Arcade.Muted)
@@ -603,7 +586,7 @@ private fun Drill(viewModel: ReviewDrillViewModel) {
                 }
                 else -> {
                     val asking = stage == DrillStage.ASKING
-                    BoardAction(tr("Hint", "Indice"), AppIcons.Bulb, viewModel::hint, enabled = asking && !viewModel.hinted, highlight = if (viewModel.hinted) Arcade.Yellow else null)
+                    BoardAction(tr("Hint", "Indice"), AppIcons.Bulb, viewModel::hint, enabled = asking && !viewModel.hinted, highlight = if (viewModel.hinted) Arcade.YellowInk else null)
                     BoardAction(tr("Why not this move?", "Pourquoi pas ce coup ?"), AppIcons.Help, viewModel::showWhyTry, enabled = asking && viewModel.lastTry != null)
                     BoardAction(tr("Solution", "Solution"), AppIcons.Eye, viewModel::reveal, enabled = asking)
                 }
@@ -627,16 +610,16 @@ private fun DrillPrompt(viewModel: ReviewDrillViewModel, review: StoredReview, p
         when (shownLine.kind) {
             LineKind.WHY -> {
                 title = tr("Why not ${playedSan.orEmpty()}", "Pourquoi pas ${playedSan.orEmpty()}")
-                color = Arcade.RedLight
+                color = Arcade.RedInk
             }
             LineKind.WHY_TRY -> {
                 val tried = viewModel.lastTry?.let { sanOrUci(position, it, notation) }.orEmpty()
                 title = tr("Why not $tried", "Pourquoi pas $tried")
-                color = Arcade.RedLight
+                color = Arcade.RedInk
             }
             LineKind.BEST -> {
                 title = tr("The best line", "La bonne suite")
-                color = Arcade.GreenLight
+                color = Arcade.GreenInk
             }
         }
         detail = AnnotatedString(
@@ -651,7 +634,7 @@ private fun DrillPrompt(viewModel: ReviewDrillViewModel, review: StoredReview, p
         when (stage) {
             DrillStage.CONTEXT -> {
                 title = tr("In your game…", "Dans ta partie…")
-                color = Arcade.CobaltLight
+                color = Arcade.CobaltInk
                 detail = AnnotatedString(tr("Here is how the position came.", "Voici comment la position est arrivée."))
             }
             DrillStage.CHECKING -> {
@@ -661,20 +644,20 @@ private fun DrillPrompt(viewModel: ReviewDrillViewModel, review: StoredReview, p
             }
             DrillStage.RIGHT -> {
                 title = tr("Right!", "Bien vu !")
-                color = Arcade.GreenLight
+                color = Arcade.GreenInk
                 val san = remember(review, viewModel.answer, notation) { sanOrUci(position, viewModel.answer ?: review.best, notation) }
                 detail = buildAnnotatedString {
-                    withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(san) }
+                    withStyle(SpanStyle(color = Arcade.GreenInk, fontWeight = FontWeight.Bold)) { append(san) }
                     append(if (viewModel.alternative) tr(": as good as the best move.", " : aussi bon que le meilleur coup.") else tr(": that's the move.", " : c'est le coup."))
                 }
             }
             DrillStage.WRONG -> {
                 title = tr("The solution", "La solution")
-                color = Arcade.RedLight
+                color = Arcade.RedInk
                 val san = remember(review, notation) { sanOrUci(position, review.best, notation) }
                 detail = buildAnnotatedString {
                     append(tr("The move was ", "Il fallait "))
-                    withStyle(SpanStyle(color = Arcade.GreenLight, fontWeight = FontWeight.Bold)) { append(san) }
+                    withStyle(SpanStyle(color = Arcade.GreenInk, fontWeight = FontWeight.Bold)) { append(san) }
                     append(".")
                 }
             }
@@ -682,7 +665,7 @@ private fun DrillPrompt(viewModel: ReviewDrillViewModel, review: StoredReview, p
                 val turn = if (position.sideToMove == Side.WHITE) tr("White to play", "Aux Blancs de jouer") else tr("Black to play", "Aux Noirs de jouer")
                 if (viewModel.lastTry != null) {
                     title = tr("Not this one", "Pas ce coup-là")
-                    color = Arcade.RedLight
+                    color = Arcade.RedInk
                     val left = viewModel.triesLeft
                     detail = AnnotatedString(
                         if (left == 1) tr("One more try.", "Encore un essai.") else tr("$left more tries.", "Encore $left essais."),
@@ -732,10 +715,9 @@ private fun lineText(start: Position, moves: List<Move>, notation: Notation): St
 private fun DrillEnd(viewModel: ReviewDrillViewModel, profile: PlayerProfile, now: Long) {
     val stillDue = profile.reviewsDueAt(now)
     val nextDue = profile.reviews.filter { !it.isLearned && !it.schedule.isDue(now) }.minOfOrNull { it.schedule.dueAt }
-    Column(Modifier.fillMaxSize().confetti(seed = 5).padding(horizontal = 24.dp, vertical = 18.dp)) {
-        Text(tr("Review done", "Révision terminée"), style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.fillMaxWidth())
+    ScenePage(Scene.REVIEWS, title = tr("Review done", "Révision terminée"), modifier = Modifier.confetti(seed = 5)) {
         // The results sit in the middle of the room left, and scroll on a short screen.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -764,7 +746,7 @@ private fun DrillResults(viewModel: ReviewDrillViewModel, stillDue: Int, nextDue
         Text(
             if (learned == 1) tr("1 position learned", "1 position maîtrisée") else tr("$learned positions learned", "$learned positions maîtrisées"),
             style = ArcadeType.TitleSmall,
-            color = Arcade.GreenLight,
+            color = Arcade.GreenInk,
         )
     }
     Text(
@@ -792,7 +774,7 @@ private fun DrillResults(viewModel: ReviewDrillViewModel, stillDue: Int, nextDue
 }
 
 @Composable
-private fun EmptyReviews(onPlay: () -> Unit, withTitle: Boolean = true) {
+private fun EmptyReviews(onPlay: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -801,7 +783,6 @@ private fun EmptyReviews(onPlay: () -> Unit, withTitle: Boolean = true) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (withTitle) Text(tr("Reviews", "Révisions"), style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.fillMaxWidth())
         ChessBoard(
             position = ExamplePosition,
             movableSide = null,

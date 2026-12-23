@@ -11,6 +11,7 @@ import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.online.speedLabel
 import app.notchess.ui.theme.Arcade
+import app.notchess.ui.theme.SideColors
 
 /** Games against Stockfish, whose opponent is the engine at [GameRecord.opponentElo]. */
 private val ENGINE_KINDS = setOf(GameKind.STOCKFISH, GameKind.JOURNEY, GameKind.LESSON)
@@ -64,13 +65,13 @@ fun resultText(record: GameRecord): Pair<String, Color> = if (record.bothSidesMi
     when (record.result.outcome) {
         Outcome.WHITE_WINS -> tr("White wins", "Les Blancs gagnent") to Arcade.Text
         Outcome.BLACK_WINS -> tr("Black wins", "Les Noirs gagnent") to Arcade.Text
-        Outcome.DRAW -> tr("Draw", "Nulle") to Arcade.CobaltLight
+        Outcome.DRAW -> tr("Draw", "Nulle") to Arcade.CobaltInk
     }
 } else {
     when (record.playerScore) {
-        1.0 -> tr("Victory", "Victoire") to Arcade.GreenLight
-        0.0 -> tr("Defeat", "Défaite") to Arcade.RedLight
-        else -> tr("Draw", "Nulle") to Arcade.CobaltLight
+        1.0 -> tr("Victory", "Victoire") to Arcade.GreenInk
+        0.0 -> tr("Defeat", "Défaite") to Arcade.RedInk
+        else -> tr("Draw", "Nulle") to Arcade.CobaltInk
     }
 }
 
@@ -78,8 +79,8 @@ fun resultText(record: GameRecord): Pair<String, Color> = if (record.bothSidesMi
 @Composable
 fun resultMark(record: GameRecord): Pair<String, Color> = if (record.bothSidesMine) {
     when (record.result.outcome) {
-        Outcome.WHITE_WINS -> "1-0" to Arcade.Surface2
-        Outcome.BLACK_WINS -> "0-1" to Arcade.Surface2
+        Outcome.WHITE_WINS -> "1-0" to SideColors.Black
+        Outcome.BLACK_WINS -> "0-1" to SideColors.Black
         Outcome.DRAW -> "½" to Arcade.Cobalt
     }
 } else {

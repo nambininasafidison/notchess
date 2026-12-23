@@ -182,15 +182,19 @@ fun Panel(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(Arcade.Surface)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = PANEL_SIDE, vertical = PANEL_TOP),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
 }
 
+/** The room around a [Panel]'s content. */
+internal val PANEL_SIDE = 16.dp
+internal val PANEL_TOP = 14.dp
+
 /** Small rounded label. */
 @Composable
-fun Chip(text: String, modifier: Modifier = Modifier, color: Color = Arcade.CobaltDeep, contentColor: Color = Color(0xFFC7D0FF), dot: Color? = null) {
+fun Chip(text: String, modifier: Modifier = Modifier, color: Color = Arcade.CobaltSoft, contentColor: Color = Arcade.Text, dot: Color? = null) {
     Row(
         modifier
             .height(30.dp)

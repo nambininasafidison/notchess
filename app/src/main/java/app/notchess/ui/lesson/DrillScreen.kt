@@ -1,6 +1,5 @@
 package app.notchess.ui.lesson
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,7 +76,6 @@ fun DrillScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding(),
     ) {
         Column(
@@ -105,8 +103,8 @@ fun DrillScreen(
                     Chip(
                         "${score.clean}/${score.passMark}",
                         color = Arcade.Surface2,
-                        contentColor = if (score.clean >= score.passMark) Arcade.GreenLight else Arcade.Text,
-                        dot = Arcade.GreenLight,
+                        contentColor = if (score.clean >= score.passMark) Arcade.GreenInk else Arcade.Text,
+                        dot = Arcade.GreenInk,
                     )
                 } else if (viewModel.item is DrillItem.FromPack) {
                     Chip(
@@ -117,8 +115,8 @@ fun DrillScreen(
                         color = Arcade.Surface2,
                         contentColor = when {
                             change == null || change.delta == 0 -> Arcade.Text
-                            change.delta > 0 -> Arcade.GreenLight
-                            else -> Arcade.RedLight
+                            change.delta > 0 -> Arcade.GreenInk
+                            else -> Arcade.RedInk
                         },
                         dot = Arcade.Yellow,
                     )
@@ -165,7 +163,7 @@ fun DrillScreen(
                             viewModel::hint,
                             // A test is taken without help.
                             enabled = state == DrillStage.SOLVING && viewModel.score.rule != DrillRule.TEST,
-                            highlight = if (viewModel.hintSquare != null) Arcade.Yellow else null,
+                            highlight = if (viewModel.hintSquare != null) Arcade.YellowInk else null,
                         )
                         BoardAction(
                             tr("Solution", "Solution"),
@@ -187,13 +185,13 @@ private fun Prompt(viewModel: DrillViewModel) {
     val (text, color) = when (viewModel.state) {
         DrillStage.REPLYING ->
             if (viewModel.found == 0) tr("Your opponent plays…", "L'adversaire joue…") to Arcade.Muted
-            else tr("Good! Your opponent replies…", "Bien vu ! L'adversaire répond…") to Arcade.GreenLight
+            else tr("Good! Your opponent replies…", "Bien vu ! L'adversaire répond…") to Arcade.GreenInk
         DrillStage.SOLVING -> (if (viewModel.found == 0) toPlay else tr("Good, find the next move", "Bien vu, trouve la suite")) to Arcade.Text
-        DrillStage.WRONG -> tr("Not that one", "Pas ce coup-là") to Arcade.RedLight
+        DrillStage.WRONG -> tr("Not that one", "Pas ce coup-là") to Arcade.RedInk
         DrillStage.SOLVED -> when {
             viewModel.solutionShown -> tr("Here's the solution", "Voilà la solution") to Arcade.Text
             item?.drill?.failed == true -> tr("Found it", "Trouvé") to Arcade.Text
-            else -> tr("Solved!", "Résolu !") to Arcade.GreenLight
+            else -> tr("Solved!", "Résolu !") to Arcade.GreenInk
         }
         else -> tr("Next position…", "Position suivante…") to Arcade.Muted
     }
@@ -203,7 +201,7 @@ private fun Prompt(viewModel: DrillViewModel) {
             Text(
                 if (played != null) tr("From your games: you played $played here", "Tiré de tes parties : tu as joué $played ici") else tr("From your games", "Tiré de tes parties"),
                 style = ArcadeType.Label,
-                color = Arcade.CoralLight,
+                color = Arcade.CoralInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

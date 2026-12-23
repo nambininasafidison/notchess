@@ -10,7 +10,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,9 +50,10 @@ import app.notchess.core.course.History
 import app.notchess.core.course.Stage
 import app.notchess.core.course.StageKind
 import app.notchess.data.AppServices
-import app.notchess.data.Appearance
 import app.notchess.ui.analysis.AnalysisRequest
 import app.notchess.ui.analysis.AnalysisScreen
+import app.notchess.ui.art.Backdrop
+import app.notchess.ui.art.Scene
 import app.notchess.ui.board.LocalBoardCoordinates
 import app.notchess.ui.coach.CoachScreen
 import app.notchess.ui.components.AppIcons
@@ -89,7 +88,6 @@ import app.notchess.ui.settings.NotificationsSection
 import app.notchess.ui.settings.NotificationsSheet
 import app.notchess.ui.settings.SettingsScreen
 import app.notchess.ui.theme.Arcade
-import app.notchess.ui.theme.JourneyPalette
 import app.notchess.ui.update.UpdateBanner
 import app.notchess.ui.update.UpdateSheet
 import app.notchess.ui.update.UpdatesSection
@@ -153,6 +151,26 @@ enum class Overlay {
     CHAPTER,
 }
 
+/** The world whose colours the page behind a screen takes: its scene's, or its stage's. */
+private fun backdropOf(overlay: Overlay, tab: Tab, stageId: String?): Int = when (overlay) {
+    Overlay.NONE -> when (tab) {
+        Tab.JOURNEY, Tab.PLAY -> Scene.PLAY
+        Tab.TACTICS -> Scene.TACTICS
+        Tab.REVIEWS -> Scene.REVIEWS
+        Tab.COACH -> Scene.COACH
+    }.world
+    Overlay.STAGE, Overlay.STAGE_GAME -> stageId?.let(Curriculum::stage)?.let { Curriculum.worldOf(it).number } ?: Scene.PLAY.world
+    Overlay.FREE_BOARD, Overlay.GAME, Overlay.ABOUT -> Scene.PLAY.world
+    Overlay.SETTINGS -> Scene.SETTINGS.world
+    Overlay.REPORT, Overlay.GAMES -> Scene.GAMES.world
+    Overlay.IMPORT -> Scene.IMPORT.world
+    Overlay.ONLINE -> Scene.ONLINE.world
+    Overlay.PUZZLES -> Scene.TACTICS.world
+    Overlay.REVIEW_DRILL -> Scene.REVIEWS.world
+    Overlay.ANALYSIS, Overlay.REPERTOIRE_TRAINING -> Scene.OPENINGS.world
+    Overlay.HISTORY, Overlay.CHAPTER -> Scene.HISTORY.world
+}
+
 /** App root: four tabs, with the free board or the game full screen on top. */
 @Composable
 fun NotchessApp(services: AppServices) {
@@ -164,7 +182,9 @@ fun NotchessApp(services: AppServices) {
         LocalLanguage provides settings.language,
         LocalBoardCoordinates provides settings.showCoordinates,
     ) {
+        PlatformSystemBars(light = Arcade.isLight)
         if (firstLaunch) {
+            Backdrop(world = 1)
             OnboardingScreen(settings, services.puzzles, services.sounds) { placement ->
                 services.profiles.applyPlacement(placement.gameElo)
                 services.puzzles.applyPlacement(placement.puzzleRating)
@@ -235,14 +255,7 @@ private fun AppContent(services: AppServices) {
         }
     }
 
-    // The journey's page: the player's choice, or the phone's setting.
-    val journeyPalette = when (services.settings.appearance) {
-        Appearance.LIGHT -> JourneyPalette.LIGHT
-        Appearance.DARK -> JourneyPalette.DARK
-        Appearance.SYSTEM -> if (isSystemInDarkTheme()) JourneyPalette.DARK else JourneyPalette.LIGHT
-    }
     val journeyWalk = remember { JourneyWalk() }
-    val shownPalette = if (overlay == Overlay.NONE && tab == Tab.JOURNEY) journeyPalette else JourneyPalette.DARK
 
     // New versions are looked for and brought up from the tabs and the settings; a file that
     // finishes downloading during a game waits for the player to come back.
@@ -276,18 +289,19 @@ private fun AppContent(services: AppServices) {
     }
     PlatformBackHandler(enabled = proposingNotifications) { settings.markNotificationsProposed() }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Arcade.Background),
-    ) {
+    Box(Modifier.fillMaxSize()) {
+        // The journey draws its own page, over this one.
+        Backdrop(world = backdropOf(overlay, tab, stageId))
         AnimatedContent(
             targetState = overlay,
             transitionSpec = {
+                // The screens let the page show through: one leaves before the next comes in.
+                val enter = fadeIn(tween(220, delayMillis = 70))
+                val exit = fadeOut(tween(90))
                 if (targetState != Overlay.NONE) {
-                    (slideInHorizontally { it / 3 } + fadeIn()) togetherWith fadeOut()
+                    (slideInHorizontally(tween(320)) { it / 6 } + enter) togetherWith exit
                 } else {
-                    fadeIn() togetherWith (slideOutHorizontally { it / 3 } + fadeOut())
+                    enter togetherWith (slideOutHorizontally(tween(160)) { it / 6 } + exit)
                 }
             },
             label = "screen",
@@ -407,18 +421,14 @@ private fun AppContent(services: AppServices) {
                         LessonScreen(services, champion.stage, onClose = { overlay = Overlay.HISTORY })
                     }
                 }
-                Overlay.NONE -> savedScreens.SaveableStateProvider(TABS_STATE) { Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(if (tab == Tab.JOURNEY) journeyPalette.page else Arcade.Background),
-                ) {
+                Overlay.NONE -> savedScreens.SaveableStateProvider(TABS_STATE) { Column(Modifier.fillMaxSize()) {
                     // A tab comes in softly, rising a touch.
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         transitionSpec = {
                             (fadeIn(tween(240, delayMillis = 60)) + slideInVertically(tween(320)) { it / 28 }) togetherWith
-                                fadeOut(tween(120))
+                                fadeOut(tween(90))
                         },
                         label = "tab",
                     ) { shown ->
@@ -436,7 +446,6 @@ private fun AppContent(services: AppServices) {
                                     }
                                 },
                                 onOpenHistory = { overlay = Overlay.HISTORY },
-                                palette = journeyPalette,
                                 walk = journeyWalk,
                             )
                             Tab.PLAY -> PlayScreen(
@@ -490,24 +499,23 @@ private fun AppContent(services: AppServices) {
                             )
                         }
                     }
-                    UpdateBanner(updates, palette = shownPalette)
-                    BottomNav(selected = tab, onSelect = { tab = it }, palette = journeyPalette.takeIf { tab == Tab.JOURNEY })
+                    UpdateBanner(updates)
+                    BottomNav(selected = tab, onSelect = { tab = it })
                 } }
             }
         }
         // Over the tabs only: a game or a lesson is never interrupted.
-        UpdateSheet(updates, shown = overlay == Overlay.NONE && updates.prompt, palette = shownPalette)
-        NotificationsSheet(proposingNotifications && canPropose, settings, services.reminders, services.notifications, updates, palette = shownPalette)
+        UpdateSheet(updates, shown = overlay == Overlay.NONE && updates.prompt)
+        NotificationsSheet(proposingNotifications && canPropose, settings, services.reminders, services.notifications, updates)
     }
 }
 
 /**
  * The tabs along the bottom: icons alone, grouped in the middle, right on the screen; the
  * current one on a soft rounded pill. Each tab still says its name to screen readers.
- * Under the journey, in the colours of its page ([palette]).
  */
 @Composable
-private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit, palette: JourneyPalette? = null) {
+private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -519,14 +527,7 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit, palette: JourneyPa
         for (tab in Tab.entries) {
             val active = tab == selected
             val label = tab.label.localized()
-            val pill by animateColorAsState(
-                when {
-                    !active -> Color.Transparent
-                    palette != null -> palette.surface
-                    else -> Arcade.Surface2
-                },
-                label = "tab",
-            )
+            val pill by animateColorAsState(if (active) Arcade.Surface2 else Arcade.Surface2.copy(alpha = 0f), label = "tab")
             Box(
                 Modifier
                     .size(width = 60.dp, height = 42.dp)
@@ -539,10 +540,7 @@ private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit, palette: JourneyPa
                 Icon(
                     tab.icon,
                     contentDescription = null,
-                    tint = when {
-                        palette != null -> if (active) palette.ink else palette.muted
-                        else -> if (active) Arcade.Text else Arcade.Inactive
-                    },
+                    tint = if (active) Arcade.Text else Arcade.Muted,
                     modifier = Modifier.size(24.dp).popOn(if (active) tab else null),
                 )
             }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,13 +22,16 @@ import app.notchess.core.online.TimeControl
 import app.notchess.core.play.GameSetup
 import app.notchess.core.play.SessionSnapshot
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.art.Scene
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Appear
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Panel
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.components.appear
 import app.notchess.ui.i18n.tr
+import app.notchess.ui.journey.cast
 import app.notchess.ui.online.OnlineCard
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -50,19 +52,18 @@ fun PlayScreen(
     onOpenFreeBoard: () -> Unit,
     onPlayOnline: () -> Unit = {},
 ) {
-    Column(
+    ScenePage(
+        Scene.PLAY,
+        title = tr("Play", "Jouer"),
+        subtitle = tr("Real games, at your pace.", "De vraies parties, à ton rythme."),
+        cast = profile.cast,
+    ) { Column(
         Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 18.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(Modifier.appear(0).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr("Play", "Jouer"), style = ArcadeType.Headline, color = Arcade.Text)
-            Text(tr("Real games, at your pace.", "De vraies parties, à ton rythme."), style = ArcadeType.BodySmall, color = Arcade.Muted)
-        }
-
         Appear(1) { StockfishCard(profile, savedGame, nextSide, setup, onSetup, onPlay) }
 
         Panel(Modifier.appear(2)) {
@@ -90,5 +91,5 @@ fun PlayScreen(
         }
 
         Appear(3) { OnlineCard(onPlayOnline) }
-    }
+    } }
 }
