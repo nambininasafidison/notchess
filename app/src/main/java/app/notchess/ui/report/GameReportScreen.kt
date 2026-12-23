@@ -2,10 +2,8 @@ package app.notchess.ui.report
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,11 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -1048,43 +1042,7 @@ private fun EvalPanel(record: GameRecord, moments: List<KeyMoment>, select: (Int
             Text(tr("No graph for this game.", "Pas de courbe pour cette partie."), style = ArcadeType.BodySmall, color = Arcade.Muted)
             return@Panel
         }
-        val plies = record.moves.size.coerceAtLeast(1)
-        val white = SideColors.White
-        val mid = SideColors.Even
-        val dots = moments.map { m -> m to QualityStyle.of(m.quality).color }
-        val description = tr("Evaluation graph", "Graphique d'évaluation")
-        Canvas(
-            Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(SideColors.Black)
-                .semantics { contentDescription = description }
-                .pointerInput(plies) {
-                    detectTapGestures { offset ->
-                        select(((offset.x / size.width) * plies).toInt().coerceIn(0, plies - 1))
-                    }
-                },
-        ) {
-            fun x(ply: Int) = (ply + 1f) / plies * size.width
-            fun y(win: Double) = (size.height * (1.0 - win / 100.0)).toFloat().coerceIn(1f, size.height - 1f)
-            // White's share from the bottom, starting level before the first move.
-            val area = Path().apply {
-                moveTo(0f, size.height)
-                lineTo(0f, y(50.0))
-                for ((ply, win) in curve) lineTo(x(ply), y(win))
-                lineTo(size.width, y(curve.last().second))
-                lineTo(size.width, size.height)
-                close()
-            }
-            drawPath(area, white)
-            drawLine(mid, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-            for ((moment, color) in dots) {
-                val win = curve.firstOrNull { it.first == moment.ply }?.second ?: continue
-                drawCircle(SideColors.OnWhite, radius = 6.dp.toPx(), center = Offset(x(moment.ply), y(win)))
-                drawCircle(color, radius = 4.5.dp.toPx(), center = Offset(x(moment.ply), y(win)))
-            }
-        }
+        EvalGraph(curve, plies = record.moves.size.coerceAtLeast(1), moments, select)
     }
 }
 
