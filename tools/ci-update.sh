@@ -66,6 +66,25 @@ requests_left() {
   curl -fsS https://api.github.com/rate_limit | tr -d ' \n' | sed -n 's/.*"core":{[^}]*"remaining":\([0-9]*\).*/\1/p' || true
 }
 
+# What GitHub answers to the phone, then to the app's own user, whose network Android can hold back.
+github_for_the_phone() {
+  local url="https://api.github.com/repos/nambininasafidison/notchess/releases/latest" uid ask
+  uid=$(adb shell stat -c %u "/data/data/$PKG" | tr -d '\r')
+  ask="curl -sS -m 20 -o /dev/null -D - -A Notchess-CI $url 2>&1"
+  echo "GitHub, asked by the phone:"
+  adb shell "$ask" | tr -d '\r' | grep -iE "^HTTP|ratelimit-(remaining|reset)|curl|not found" || true
+  echo "GitHub, asked as the app (user $uid):"
+  adb shell "su $uid sh -c '$ask'" | tr -d '\r' | grep -iE "^HTTP|ratelimit-(remaining|reset)|curl|not found|su:" || true
+  echo "The network rules for the app:"
+  adb shell dumpsys netpolicy | tr -d '\r' | grep -E "UID=$uid|uid=$uid|Restrict|Device idle|Restrict background" | head -12 || true
+  echo "The app's process:"
+  adb shell dumpsys activity processes "$PKG" | tr -d '\r' | grep -iE "frozen|curProcState|procState|lastActivity|standby" | head -12 || true
+  echo "The app's jobs, as Android ran them:"
+  adb shell dumpsys jobscheduler | tr -d '\r' | grep -E "(START|STOP).*$PKG" | tail -20 || true
+  echo "Its log:"
+  adb logcat -d | tr -d '\r' | grep -E " $(adb shell pidof "$PKG" | tr -d '\r' | awk '{print $1}') " | tail -60 || true
+}
+
 # Waits until something with exactly this text (any case) is on screen, $2 seconds at most.
 wait_for() {
   local end=$((SECONDS + $2))
@@ -174,6 +193,7 @@ fi
 if [ -z "$announced" ]; then
   echo "Requests left at GitHub: $(requests_left)"
   adb shell ping -c 1 -W 2 api.github.com 2>&1 | head -3 || true
+  github_for_the_phone
   echo "What the app knows:"
   adb shell cat "$PREFS" | grep -E 'name="update_(checked_at|announced|automatic|notifies)"' || echo "  no look at GitHub went through"
   echo "Its notifications:"
