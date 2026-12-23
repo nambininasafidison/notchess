@@ -46,10 +46,15 @@ screen() {
 # Waits until the emulator finds GitHub's address, two minutes at most: its network can come
 # up late, or not at all until it is turned off and on again.
 wait_for_network() {
-  local try
+  local try found
   for try in $(seq 24); do
     # The address is what counts: emulators often lose the answer to the ping itself.
-    if { adb shell ping -c 1 -W 2 api.github.com 2>&1 || true; } | contains "PING "; then return 0; fi
+    found=$(adb shell ping -c 1 -W 2 api.github.com 2>&1 | head -1 | tr -d '\r' || true)
+    case "$found" in
+      # The phone itself, not GitHub (see "The phone's name server" in the workflow).
+      *"(127."*) echo "A wrong address for GitHub: $found" ;;
+      *"PING "*) return 0 ;;
+    esac
     if [ "$try" = 10 ]; then
       echo "No network yet: turned off and on again."
       adb shell svc wifi disable || true; adb shell svc data disable || true
@@ -66,11 +71,32 @@ requests_left() {
   curl -fsS https://api.github.com/rate_limit | tr -d ' \n' | sed -n 's/.*"core":{[^}]*"remaining":\([0-9]*\).*/\1/p' || true
 }
 
+# Keeps what is on screen, and says it.
+keep_screen() {
+  screen >"$OUT/screen.xml"
+  echo "On screen:"
+  grep -oE '(text|content-desc)="[^"]+"' "$OUT/screen.xml" | head -30 || echo "  nothing to read"
+}
+
+# On a slow machine, another app (the launcher, most often) stops answering and Android covers
+# the screen with its window: closed, if it is in $1. Notchess itself has no such excuse.
+clear_the_way() {
+  local stuck
+  stuck=$(grep -oE 'text="[^"]*(t responding|keeps stopping|has stopped)"' <<<"$1" | head -1 || true)
+  if [[ "$stuck" == *Notchess* ]]; then fail "the app is stuck: $stuck"; fi
+  if [ -n "$stuck" ]; then
+    echo "Another app's window is closed: $stuck"
+    tap "Wait" || tap "Close app" || true
+  fi
+}
+
 # Waits until something with exactly this text (any case) is on screen, $2 seconds at most.
 wait_for() {
-  local end=$((SECONDS + $2))
+  local end=$((SECONDS + $2)) shown
   while [ $SECONDS -lt $end ]; do
-    if [ "$(screen | grep -ciE "(text|content-desc)=\"$1\"" || true)" -gt 0 ]; then return 0; fi
+    shown=$(screen)
+    if [ "$(grep -ciE "(text|content-desc)=\"$1\"" <<<"$shown" || true)" -gt 0 ]; then return 0; fi
+    clear_the_way "$shown"
     sleep 1
   done
   return 1
@@ -90,10 +116,11 @@ start() {
   adb logcat -c || true
   adb shell am force-stop "$PKG"
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-  wait_for "$1" 60 || { screen >"$OUT/screen.xml"; fail "the app does not show \"$1\""; }
+  wait_for "$1" 60 || { keep_screen; fail "the app does not show \"$1\""; }
   sleep 3
   [ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] || fail "the app stopped"
   if adb logcat -d | grep -A 20 "FATAL EXCEPTION"; then fail "the app crashed"; fi
+  if adb logcat -d | grep -A 20 "ANR in $PKG"; then fail "the app does not respond"; fi
 }
 
 # A player past the welcome screen, with a mark to find again after the update.
@@ -157,6 +184,9 @@ if [ -z "$latest" ]; then
 fi
 wait_for_network || fail "the emulator has no network"
 [ "$SDK" -lt 33 ] || adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+# Installed again a moment ago, the app may pass for one that is never used: Android then
+# says that its job runs, and does not start it.
+adb shell am set-standby-bucket "$PKG" active 2>/dev/null || true
 adb shell input keyevent KEYCODE_HOME
 # What Android tells an app it has just updated: the daily look is set up without opening it.
 adb shell am broadcast -f 32 -a android.intent.action.MY_PACKAGE_REPLACED -n "$PKG/app.notchess.platform.NoticeReceiver" >/dev/null
@@ -179,31 +209,44 @@ if [ -z "$announced" ]; then
   echo "Its notifications:"
   adb shell dumpsys notification --noredact | grep -A 12 "NotificationRecord.*$PKG" || echo "  none"
   echo "Its job:"
-  adb shell dumpsys jobscheduler "$PKG" | tail -60 || true
+  adb shell dumpsys jobscheduler "$PKG" | tr -d '\r' >"$OUT/job.txt" || true
+  sed -n '/JOB #u/,/^ *$/p' "$OUT/job.txt" | head -60
+  grep -E "(START|STOP).*$PKG" "$OUT/job.txt" | tail -12 || echo "  Android never started it"
   fail "the new version is not announced"
 fi
 adb shell cmd statusbar expand-notifications
-wait_for "Notchess $latest is available" 30 || { screen >"$OUT/screen.xml"; fail "the notification is not shown"; }
+wait_for "Notchess $latest is available" 30 || { keep_screen; fail "the notification is not shown"; }
 sleep 1
 adb exec-out screencap -p >"$OUT/notification.png"
 tap "Notchess $latest is available" || fail "the notification cannot be tapped"
-wait_for "Update" 60 || { screen >"$OUT/screen.xml"; fail "the notification does not open the new version"; }
+wait_for "Update" 60 || { keep_screen; fail "the notification does not open the new version"; }
 echo "Announced once closed, and opened by a tap."
 
 step "The app updates itself from GitHub"
 start "Update"
 adb exec-out screencap -p >"$OUT/sheet.png"
 tap "Update" || fail "no button to update"
-# Android's own screen, once the file is downloaded and checked.
+# Android's own screen, once the file is downloaded and checked. Meanwhile, as a player would:
+# a button that did not feel the touch is touched again, and a download cut short goes on.
 installer=""
-for _ in $(seq 150); do
-  if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity" | contains packageinstaller; then installer=yes; break; fi
+again=0
+end=$((SECONDS + 300))
+while [ $SECONDS -lt $end ]; do
   sleep 2
+  if adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity" | contains packageinstaller; then installer=yes; break; fi
+  shown=$(screen)
+  clear_the_way "$shown"
+  button=$(sed 's/>/>\n/g' <<<"$shown" | grep -F "package=\"$PKG\"" | grep -oE 'text="(Update|Try again|Install)"' | head -1 | cut -d'"' -f2 || true)
+  if [ -n "$button" ] && [ $again -lt 3 ]; then
+    again=$((again + 1))
+    echo "\"$button\" is touched again"
+    tap "$button" || true
+  fi
 done
-[ -n "$installer" ] || { screen >"$OUT/screen.xml"; fail "Android's installation screen does not open"; }
+[ -n "$installer" ] || { keep_screen; fail "Android's installation screen does not open"; }
 sleep 2
 adb exec-out screencap -p >"$OUT/installer.png"
-tap "Update" || tap "Install" || { screen >"$OUT/screen.xml"; fail "no button on Android's installation screen"; }
+tap "Update" || tap "Install" || { keep_screen; fail "no button on Android's installation screen"; }
 for _ in $(seq 60); do
   [ "$(version)" = "$before" ] || break
   sleep 2
