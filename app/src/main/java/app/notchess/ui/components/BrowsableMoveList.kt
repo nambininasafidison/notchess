@@ -168,7 +168,7 @@ fun BrowsableMoveList(
                 style = ArcadeType.BodySmall.copy(fontWeight = if (current) FontWeight.Bold else FontWeight.Normal),
                 color = when {
                     !current -> Arcade.TextSoft
-                    shown == null -> Arcade.Text
+                    shown == null -> Arcade.OnCobalt
                     else -> Arcade.OnYellow
                 },
                 modifier = Modifier

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -58,13 +57,14 @@ import app.notchess.core.review.PositionExplorer
 import app.notchess.data.AppServices
 import app.notchess.data.NetException
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.ActionIcon
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.ChessBoard
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
 import app.notchess.ui.components.BoardArea
 import app.notchess.ui.components.BoardPrimaryAction
+import app.notchess.ui.components.PictureNote
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
@@ -74,6 +74,7 @@ import app.notchess.ui.i18n.tr
 import app.notchess.ui.reviews.PageSwitch
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import app.notchess.ui.theme.SideColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -170,7 +171,6 @@ fun AnalysisScreen(services: AppServices, request: AnalysisRequest, onBack: () -
     Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .testTag("analysis")
             .semantics { stateDescription = "moves=$shown/${line.moves.size}:page=${page.name}" },
@@ -182,7 +182,7 @@ fun AnalysisScreen(services: AppServices, request: AnalysisRequest, onBack: () -
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+            RoundIconButton(ActionIcon.PREVIOUS, tr("Back", "Retour"), onBack)
             Column(Modifier.weight(1f)) {
                 Text(
                     when (request.repertoireSide) {
@@ -228,9 +228,9 @@ fun AnalysisScreen(services: AppServices, request: AnalysisRequest, onBack: () -
             )
         }
         BoardActionBar {
-            BoardAction(tr("Previous", "Précédent"), AppIcons.Back, { cursor = shown - 1 }, enabled = shown > 0)
-            BoardAction(tr("Next", "Suivant"), AppIcons.ChevronRight, { cursor = shown + 1 }, enabled = shown < line.moves.size)
-            BoardAction(tr("Flip the board", "Tourner l'échiquier"), AppIcons.Flip, { orientation = orientation.opposite })
+            BoardAction(tr("Previous", "Précédent"), ActionIcon.PREVIOUS, { cursor = shown - 1 }, enabled = shown > 0)
+            BoardAction(tr("Next", "Suivant"), ActionIcon.NEXT, { cursor = shown + 1 }, enabled = shown < line.moves.size)
+            BoardAction(tr("Flip the board", "Tourner l'échiquier"), ActionIcon.FLIP, { orientation = orientation.opposite })
             val canSave = shown > 0 && start.toFen() == Position.START.toFen()
             BoardPrimaryAction(
                 when (saved) {
@@ -366,9 +366,9 @@ private fun EnginePage(services: AppServices, position: Position, onPlay: (Move)
     }
     val fresh = result?.takeIf { it.fen == fen }
     when {
-        failed -> Note(tr("Stockfish could not start. Try again later.", "Stockfish n'a pas pu démarrer. Réessaie plus tard."))
-        fresh == null -> Note(tr("Stockfish is thinking…", "Stockfish réfléchit…"))
-        fresh.over -> Note(tr("The game is over in this position.", "La partie est finie dans cette position."))
+        failed -> Note(tr("Stockfish could not start. Try again later.", "Stockfish n'a pas pu démarrer. Réessaie plus tard."), ActionIcon.WARNING)
+        fresh == null -> Note(tr("Stockfish is thinking…", "Stockfish réfléchit…"), ActionIcon.ANALYSIS)
+        fresh.over -> Note(tr("The game is over in this position.", "La partie est finie dans cette position."), ActionIcon.BOARD)
         else -> for (suggestion in fresh.lines) {
             val first = suggestion.move ?: continue
             val words = remember(suggestion, language) { lineWords(position, suggestion.moves, language.notation, 8) }
@@ -389,14 +389,14 @@ private fun EnginePage(services: AppServices, position: Position, onPlay: (Move)
                     Modifier
                         .width(56.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (whiteAhead) Color(0xFFEDEFF4) else Color(0xFF2A2D35))
+                        .background(if (whiteAhead) SideColors.White else SideColors.Black)
                         .padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         score?.display(language) ?: "…",
                         style = ArcadeType.Label,
-                        color = if (whiteAhead) Color(0xFF15171C) else Color.White,
+                        color = if (whiteAhead) SideColors.OnWhite else Color.White,
                         maxLines = 1,
                     )
                 }
@@ -435,17 +435,18 @@ private fun MastersPage(services: AppServices, position: Position, onPlay: (Move
                     "The masters' games come from the Lichess opening explorer, which needs a Lichess account: link yours in the settings.",
                     "Les parties de maîtres viennent de l'explorateur d'ouvertures de Lichess, qui demande un compte Lichess : relie le tien dans les réglages.",
                 ),
+                ActionIcon.GLOBE,
             )
             TheoryMoves(position, onPlay)
         }
         error != null -> {
-            Note(error!!.error.text.localized())
-            QuietButton(tr("Try again", "Réessayer"), { attempt++ }, modifier = Modifier.fillMaxWidth())
+            Note(error!!.error.text.localized(), ActionIcon.WARNING)
+            QuietButton(tr("Try again", "Réessayer"), { attempt++ }, icon = ActionIcon.RESTART, modifier = Modifier.fillMaxWidth())
             TheoryMoves(position, onPlay)
         }
-        fresh == null -> Note(tr("Looking in the masters' games…", "Recherche dans les parties de maîtres…"))
+        fresh == null -> Note(tr("Looking in the masters' games…", "Recherche dans les parties de maîtres…"), ActionIcon.ANALYSIS)
         fresh.isEmpty -> {
-            Note(tr("No master game reached this position.", "Aucune partie de maîtres n'est passée par cette position."))
+            Note(tr("No master game reached this position.", "Aucune partie de maîtres n'est passée par cette position."), ActionIcon.CROWN)
             TheoryMoves(position, onPlay)
         }
         else -> StatsRows(position, fresh, onPlay)
@@ -459,7 +460,7 @@ private fun MinePage(services: AppServices, position: Position, onPlay: (Move) -
     val own = remember(games) { OwnGames(games) }
     val stats = remember(own, position) { own.stats(position) }
     if (stats.isEmpty) {
-        Note(tr("None of your games went through this position.", "Aucune de tes parties n'est passée par cette position."))
+        Note(tr("None of your games went through this position.", "Aucune de tes parties n'est passée par cette position."), ActionIcon.BOARD)
     } else {
         StatsRows(position, stats, onPlay)
     }
@@ -549,9 +550,9 @@ fun ResultsBar(results: Results, modifier: Modifier = Modifier, language: Langua
             .semantics { contentDescription = described },
     ) {
         if (results.total > 0) {
-            Segment(white, Color(0xFFEDEFF4), Color(0xFF15171C), language)
-            Segment(draws, Color(0xFF8A8F9C), Color.White, language)
-            Segment(black, Color(0xFF2A2D35), Color.White, language)
+            Segment(white, SideColors.White, SideColors.OnWhite, language)
+            Segment(draws, SideColors.Even, Color.White, language)
+            Segment(black, SideColors.Black, Color.White, language)
         }
     }
 }
@@ -571,9 +572,7 @@ private fun androidx.compose.foundation.layout.RowScope.Segment(percent: Int, co
 }
 
 @Composable
-private fun Note(text: String) {
-    Text(text, style = ArcadeType.BodySmall, color = Arcade.Muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
-}
+private fun Note(text: String, icon: ActionIcon) = PictureNote(icon, text, Modifier.padding(vertical = 4.dp))
 
 /** "1.e4 e5 2.Nf3": the first [max] moves of [moves] from [start], with their numbers. */
 private fun lineWords(start: Position, moves: List<Move>, notation: Notation, max: Int): String {

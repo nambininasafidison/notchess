@@ -107,10 +107,17 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   parties. Nulle et reprise de coup proposées ou répondues, victoire réclamée
   quand l'adversaire est parti. Coach éteint pendant la partie (fair-play),
   bilan à la fin.
-- Sons, notifications (rappel quotidien, nouvelles versions), coordonnées de l'échiquier, **anglais ou français**
-  (anglais par défaut) dans les Réglages.
+- **Notifications illustrées**, chacune avec son interrupteur : rappel quotidien à
+  l'heure choisie, série de jours, révisions, défis et encouragements, bilan de la
+  semaine, nouvelles versions. Jamais plus de deux rappels par jour.
+- Sons, coordonnées de l'échiquier, **anglais ou français** (anglais par défaut)
+  dans les Réglages.
 - Une partie est **classée** seulement si tu n'as pris aucune aide. Tout est
   enregistré sur le téléphone ; la partie en cours se reprend après fermeture.
+- **Clair ou sombre dans toute l'app**, au choix ou selon le téléphone : une
+  scène animée propre à chaque écran, un décor vivant derrière tous, et chaque
+  fin de partie mise en scène. Tout est dessiné par l'app, sans image à
+  télécharger.
 
 ## Installer l'app
 

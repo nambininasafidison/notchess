@@ -2,7 +2,7 @@ package app.notchess.ui.art
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import app.notchess.ui.theme.JourneyPalette
+import app.notchess.ui.theme.PagePalette
 import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.cos
@@ -16,14 +16,17 @@ import kotlin.random.Random
  */
 
 /** The landscape of world [number], in [colors], for an area of [width] by [height] pixels. */
-internal fun landscape(number: Int, colors: WorldColors, width: Float, height: Float, palette: JourneyPalette): Art {
+internal fun landscape(number: Int, colors: WorldColors, width: Float, height: Float, palette: PagePalette): Art {
     val unit = height / 100f
     val tones = ArtTones.of(colors, palette)
     return ArtBuilder(unit, width / unit, 100f, tones).apply {
-        Landscapes[(number - 1).mod(Landscapes.size)]()
+        place(number)
         mist()
     }.build()
 }
+
+/** The place of world [number], without the mist at its foot. */
+internal fun ArtBuilder.place(number: Int) = Landscapes[(number - 1).mod(Landscapes.size)]()
 
 private val Landscapes: List<ArtBuilder.() -> Unit> = listOf(
     ArtBuilder::village, ArtBuilder::castle, ArtBuilder::forest, ArtBuilder::harbour, ArtBuilder::desert,
@@ -367,7 +370,7 @@ private fun ArtBuilder.valley() {
     balloon(cx + 100f, 40f, 16f, 0.7f)
 }
 
-private fun ArtBuilder.balloon(x: Float, y: Float, s: Float, phase: Float) = group(x, y + s * 0.5f, depth = 0.05f, motion = { t ->
+internal fun ArtBuilder.balloon(x: Float, y: Float, s: Float, phase: Float) = group(x, y + s * 0.5f, depth = 0.05f, motion = { t ->
     dy = u(s * 0.12f) * wave(t, 2, phase)
     dx = u(s * 0.16f) * wave(t, 1, phase + 0.2f)
     turn = 2f * wave(t, 2, phase + 0.3f)

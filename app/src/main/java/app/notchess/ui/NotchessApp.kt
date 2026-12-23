@@ -2,6 +2,8 @@ package app.notchess.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,8 +11,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +26,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -36,8 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -51,14 +52,16 @@ import app.notchess.core.course.Curriculum
 import app.notchess.core.course.History
 import app.notchess.core.course.Stage
 import app.notchess.core.course.StageKind
+import app.notchess.core.notice.NoticeTarget
 import app.notchess.data.AppServices
-import app.notchess.data.Appearance
 import app.notchess.ui.analysis.AnalysisRequest
 import app.notchess.ui.analysis.AnalysisScreen
+import app.notchess.ui.art.Backdrop
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.TabIcon
+import app.notchess.ui.art.TabPicture
 import app.notchess.ui.board.LocalBoardCoordinates
 import app.notchess.ui.coach.CoachScreen
-import app.notchess.ui.components.AppIcons
-import app.notchess.ui.components.popOn
 import app.notchess.ui.game.GameScreen
 import app.notchess.ui.game.StageGame
 import app.notchess.ui.history.HistoryScreen
@@ -89,18 +92,18 @@ import app.notchess.ui.settings.NotificationsSection
 import app.notchess.ui.settings.NotificationsSheet
 import app.notchess.ui.settings.SettingsScreen
 import app.notchess.ui.theme.Arcade
-import app.notchess.ui.theme.JourneyPalette
+import app.notchess.ui.theme.WorldColors
 import app.notchess.ui.update.UpdateBanner
 import app.notchess.ui.update.UpdateSheet
 import app.notchess.ui.update.UpdatesSection
 import kotlinx.coroutines.delay
 
-enum class Tab(val label: LocalizedText, val icon: ImageVector) {
-    JOURNEY(LocalizedText("Journey", "Parcours"), AppIcons.Map),
-    PLAY(LocalizedText("Play", "Jouer"), AppIcons.Board),
-    TACTICS(LocalizedText("Tactics", "Tactiques"), AppIcons.Target),
-    REVIEWS(LocalizedText("Reviews", "Révisions"), AppIcons.Review),
-    COACH(LocalizedText("Coach", "Coach"), AppIcons.Trend),
+internal enum class Tab(val label: LocalizedText, val icon: TabIcon) {
+    JOURNEY(LocalizedText("Journey", "Parcours"), TabIcon.JOURNEY),
+    PLAY(LocalizedText("Play", "Jouer"), TabIcon.PLAY),
+    TACTICS(LocalizedText("Tactics", "Tactiques"), TabIcon.TACTICS),
+    REVIEWS(LocalizedText("Reviews", "Révisions"), TabIcon.REVIEWS),
+    COACH(LocalizedText("Coach", "Coach"), TabIcon.COACH),
 }
 
 /** The key of the report's saved state ([Overlay.REPORT]). */
@@ -153,6 +156,32 @@ enum class Overlay {
     CHAPTER,
 }
 
+/** The screens a notification does not take the player out of. */
+private val InProgress = setOf(
+    Overlay.FREE_BOARD, Overlay.GAME, Overlay.STAGE, Overlay.STAGE_GAME, Overlay.IMPORT, Overlay.ONLINE,
+    Overlay.PUZZLES, Overlay.REVIEW_DRILL, Overlay.REPERTOIRE_TRAINING, Overlay.CHAPTER,
+)
+
+/** The world whose colours the page behind a screen takes: its scene's, or its stage's. */
+private fun backdropOf(overlay: Overlay, tab: Tab, stageId: String?): Int = when (overlay) {
+    Overlay.NONE -> when (tab) {
+        Tab.JOURNEY, Tab.PLAY -> Scene.PLAY
+        Tab.TACTICS -> Scene.TACTICS
+        Tab.REVIEWS -> Scene.REVIEWS
+        Tab.COACH -> Scene.COACH
+    }.world
+    Overlay.STAGE, Overlay.STAGE_GAME -> stageId?.let(Curriculum::stage)?.let { Curriculum.worldOf(it).number } ?: Scene.PLAY.world
+    Overlay.FREE_BOARD, Overlay.GAME, Overlay.ABOUT -> Scene.PLAY.world
+    Overlay.SETTINGS -> Scene.SETTINGS.world
+    Overlay.REPORT, Overlay.GAMES -> Scene.GAMES.world
+    Overlay.IMPORT -> Scene.IMPORT.world
+    Overlay.ONLINE -> Scene.ONLINE.world
+    Overlay.PUZZLES -> Scene.TACTICS.world
+    Overlay.REVIEW_DRILL -> Scene.REVIEWS.world
+    Overlay.ANALYSIS, Overlay.REPERTOIRE_TRAINING -> Scene.OPENINGS.world
+    Overlay.HISTORY, Overlay.CHAPTER -> Scene.HISTORY.world
+}
+
 /** App root: four tabs, with the free board or the game full screen on top. */
 @Composable
 fun NotchessApp(services: AppServices) {
@@ -164,7 +193,9 @@ fun NotchessApp(services: AppServices) {
         LocalLanguage provides settings.language,
         LocalBoardCoordinates provides settings.showCoordinates,
     ) {
+        PlatformSystemBars(light = Arcade.isLight)
         if (firstLaunch) {
+            Backdrop(world = 1)
             OnboardingScreen(settings, services.puzzles, services.sounds) { placement ->
                 services.profiles.applyPlacement(placement.gameElo)
                 services.puzzles.applyPlacement(placement.puzzleRating)
@@ -235,14 +266,7 @@ private fun AppContent(services: AppServices) {
         }
     }
 
-    // The journey's page: the player's choice, or the phone's setting.
-    val journeyPalette = when (services.settings.appearance) {
-        Appearance.LIGHT -> JourneyPalette.LIGHT
-        Appearance.DARK -> JourneyPalette.DARK
-        Appearance.SYSTEM -> if (isSystemInDarkTheme()) JourneyPalette.DARK else JourneyPalette.LIGHT
-    }
     val journeyWalk = remember { JourneyWalk() }
-    val shownPalette = if (overlay == Overlay.NONE && tab == Tab.JOURNEY) journeyPalette else JourneyPalette.DARK
 
     // New versions are looked for and brought up from the tabs and the settings; a file that
     // finishes downloading during a game waits for the player to come back.
@@ -274,20 +298,37 @@ private fun AppContent(services: AppServices) {
         delay(PROPOSAL_DELAY_MS)
         proposingNotifications = true
     }
+    // A tapped notification opens its screen, but never takes the player out of what they are doing.
+    val notices = services.notices
+    LaunchedEffect(notices.request) {
+        val target = notices.request ?: return@LaunchedEffect
+        if (overlay !in InProgress) {
+            overlay = if (target == NoticeTarget.HISTORY) Overlay.HISTORY else Overlay.NONE
+            tab = when (target) {
+                NoticeTarget.JOURNEY, NoticeTarget.HISTORY -> Tab.JOURNEY
+                NoticeTarget.PLAY -> Tab.PLAY
+                NoticeTarget.TACTICS -> Tab.TACTICS
+                NoticeTarget.REVIEWS -> Tab.REVIEWS
+                NoticeTarget.COACH -> Tab.COACH
+            }
+        }
+        notices.opened()
+    }
     PlatformBackHandler(enabled = proposingNotifications) { settings.markNotificationsProposed() }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Arcade.Background),
-    ) {
+    Box(Modifier.fillMaxSize()) {
+        // The journey draws its own page, over this one.
+        Backdrop(world = backdropOf(overlay, tab, stageId))
         AnimatedContent(
             targetState = overlay,
             transitionSpec = {
+                // The screens let the page show through: one leaves before the next comes in.
+                val enter = fadeIn(tween(220, delayMillis = 70))
+                val exit = fadeOut(tween(90))
                 if (targetState != Overlay.NONE) {
-                    (slideInHorizontally { it / 3 } + fadeIn()) togetherWith fadeOut()
+                    (slideInHorizontally(tween(320)) { it / 6 } + enter) togetherWith exit
                 } else {
-                    fadeIn() togetherWith (slideOutHorizontally { it / 3 } + fadeOut())
+                    enter togetherWith (slideOutHorizontally(tween(160)) { it / 6 } + exit)
                 }
             },
             label = "screen",
@@ -343,7 +384,7 @@ private fun AppContent(services: AppServices) {
                     settings,
                     onBack = { overlay = Overlay.NONE },
                     onOpenAbout = { overlay = Overlay.ABOUT },
-                    notifications = { NotificationsSection(settings, services.reminders, services.notifications, updates) },
+                    notifications = { NotificationsSection(services.notices, services.notifications, updates) },
                     accounts = {
                         AccountsSection(services.accounts, services.lichessLogin) {
                             importFromSettings = true
@@ -407,18 +448,14 @@ private fun AppContent(services: AppServices) {
                         LessonScreen(services, champion.stage, onClose = { overlay = Overlay.HISTORY })
                     }
                 }
-                Overlay.NONE -> savedScreens.SaveableStateProvider(TABS_STATE) { Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(if (tab == Tab.JOURNEY) journeyPalette.page else Arcade.Background),
-                ) {
+                Overlay.NONE -> savedScreens.SaveableStateProvider(TABS_STATE) { Column(Modifier.fillMaxSize()) {
                     // A tab comes in softly, rising a touch.
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         transitionSpec = {
                             (fadeIn(tween(240, delayMillis = 60)) + slideInVertically(tween(320)) { it / 28 }) togetherWith
-                                fadeOut(tween(120))
+                                fadeOut(tween(90))
                         },
                         label = "tab",
                     ) { shown ->
@@ -436,7 +473,6 @@ private fun AppContent(services: AppServices) {
                                     }
                                 },
                                 onOpenHistory = { overlay = Overlay.HISTORY },
-                                palette = journeyPalette,
                                 walk = journeyWalk,
                             )
                             Tab.PLAY -> PlayScreen(
@@ -480,6 +516,7 @@ private fun AppContent(services: AppServices) {
                                 profile,
                                 onOpenJourney = { tab = Tab.JOURNEY },
                                 onOpenSettings = { overlay = Overlay.SETTINGS },
+                                days = remember(services.history.games, services.activity.day) { services.notices.days() },
                                 recentGames = services.history.games,
                                 onOpenGame = openReport,
                                 onShowAllGames = { overlay = Overlay.GAMES },
@@ -490,60 +527,55 @@ private fun AppContent(services: AppServices) {
                             )
                         }
                     }
-                    UpdateBanner(updates, palette = shownPalette)
-                    BottomNav(selected = tab, onSelect = { tab = it }, palette = journeyPalette.takeIf { tab == Tab.JOURNEY })
+                    UpdateBanner(updates)
+                    BottomNav(selected = tab, onSelect = { tab = it })
                 } }
             }
         }
         // Over the tabs only: a game or a lesson is never interrupted.
-        UpdateSheet(updates, shown = overlay == Overlay.NONE && updates.prompt, palette = shownPalette)
-        NotificationsSheet(proposingNotifications && canPropose, settings, services.reminders, services.notifications, updates, palette = shownPalette)
+        UpdateSheet(updates, shown = overlay == Overlay.NONE && updates.prompt)
+        NotificationsSheet(proposingNotifications && canPropose, settings, services.notices, services.notifications, updates)
     }
 }
 
 /**
- * The tabs along the bottom: icons alone, grouped in the middle, right on the screen; the
- * current one on a soft rounded pill. Each tab still says its name to screen readers.
- * Under the journey, in the colours of its page ([palette]).
+ * The tabs along the bottom: a small picture each, grouped in the middle, right on the
+ * screen; the current one larger, on a soft pill of its colour, and it moves when chosen.
+ * Each tab still says its name to screen readers.
  */
 @Composable
-private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit, palette: JourneyPalette? = null) {
+private fun BottomNav(selected: Tab, onSelect: (Tab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .height(64.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (tab in Tab.entries) {
             val active = tab == selected
             val label = tab.label.localized()
-            val pill by animateColorAsState(
-                when {
-                    !active -> Color.Transparent
-                    palette != null -> palette.surface
-                    else -> Arcade.Surface2
-                },
-                label = "tab",
-            )
+            val tint = Arcade.palette.tint(WorldColors.of(tab.icon.world))
+            val pill by animateColorAsState(if (active) tint else tint.copy(alpha = 0f), label = "tab")
+            val scale by animateFloatAsState(if (active) 1f else 0.84f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "size")
+            val touches = remember { MutableInteractionSource() }
             Box(
                 Modifier
-                    .size(width = 60.dp, height = 42.dp)
-                    .clip(CircleShape)
-                    .background(pill)
-                    .selectable(selected = active, role = Role.Tab) { onSelect(tab) }
+                    .size(width = 62.dp, height = 48.dp)
+                    .selectable(selected = active, interactionSource = touches, indication = null, role = Role.Tab) { onSelect(tab) }
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
+                // The touch shows on the pill, behind the picture, whose colours stay clean.
+                Box(Modifier.matchParentSize().clip(CircleShape).background(pill).indication(touches, LocalIndication.current))
+                TabPicture(
                     tab.icon,
-                    contentDescription = null,
-                    tint = when {
-                        palette != null -> if (active) palette.ink else palette.muted
-                        else -> if (active) Arcade.Text else Arcade.Inactive
+                    Modifier.size(36.dp).graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
                     },
-                    modifier = Modifier.size(24.dp).popOn(if (active) tab else null),
+                    active = active,
                 )
             }
         }

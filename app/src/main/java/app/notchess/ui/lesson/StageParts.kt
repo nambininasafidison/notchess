@@ -15,13 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,11 +31,18 @@ import androidx.compose.ui.unit.dp
 import app.notchess.core.Side
 import app.notchess.core.Squares
 import app.notchess.core.course.Curriculum
+import app.notchess.core.course.History
 import app.notchess.core.course.Stage
-import app.notchess.ui.art.ArtPiece
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ArtPicture
+import app.notchess.ui.art.ArtTones
+import app.notchess.ui.art.StagePicture
 import app.notchess.ui.art.WorldMedal
-import app.notchess.ui.components.AppIcons
+import app.notchess.ui.art.championEmblem
+import app.notchess.ui.art.championWorld
+import app.notchess.ui.art.setback
 import app.notchess.ui.components.ArcadeButton
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
@@ -47,8 +51,10 @@ import app.notchess.ui.components.confetti
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.journey.kindLabel
+import app.notchess.ui.journey.walker
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -63,7 +69,7 @@ internal fun StageTopBar(stage: Stage, progress: Float, count: String, onClose: 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RoundIconButton(AppIcons.Close, tr("Close", "Fermer"), onClose)
+        RoundIconButton(ActionIcon.CLOSE, tr("Close", "Fermer"), onClose)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -108,8 +114,8 @@ private fun starPath(center: Offset, outer: Float, inner: Float): Path = Path().
     close()
 }
 
-/** What comes after a cleared stage: its kind and place ("Lesson 4"), and its title. */
-internal data class UpNext(val label: String, val title: String)
+/** What comes after a cleared stage: its kind and place ("Lesson 4"), its title, and its [picture] in its world's colours. */
+internal class UpNext(val label: String, val title: String, val world: Int, val picture: @Composable () -> Unit)
 
 /** The journey's next stage, as [StageCleared] names it. */
 @Composable
@@ -117,11 +123,12 @@ internal fun journeyNext(stage: Stage?): UpNext? {
     stage ?: return null
     val language = LocalLanguage.current
     val world = Curriculum.worldOf(stage)
-    return UpNext("${kindLabel(stage.kind, language)} ${world.stages.indexOf(stage) + 1}", stage.title(language))
+    return UpNext("${kindLabel(stage.kind, language)} ${world.stages.indexOf(stage) + 1}", stage.title(language), world.number) {
+        StagePicture(stage.kind, WorldColors.of(world.number), Modifier.size(36.dp), moves = true)
+    }
 }
 
 /** The world whose medal a champion's chapter gives. */
-private const val HISTORY_WORLD = 1
 
 /** The end of a stage: cleared, a word on how it went, and what comes next. */
 @Composable
@@ -135,7 +142,6 @@ internal fun StageCleared(
     Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("stage-cleared")
@@ -151,12 +157,16 @@ internal fun StageCleared(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         ) {
-            // The player's piece on the world's island; a champion's chapter has the king's.
-            val world = Curriculum.worlds.firstOrNull { stage in it.stages }?.number
-            val medal = Modifier.size(width = 230.dp, height = 190.dp)
-            if (world != null) WorldMedal(world, medal) else WorldMedal(HISTORY_WORLD, medal, ArtPiece.KING)
+            // The player's piece on the world's island; a champion's chapter has their emblem.
+            val champion = History.champion(stage.id)
+            if (champion != null) {
+                Emblem(championWorld(champion.number), size = 168.dp) { championEmblem(champion.number) }
+            } else {
+                val world = Curriculum.worlds.firstOrNull { stage in it.stages }?.number ?: 1
+                WorldMedal(world, Modifier.size(width = 230.dp, height = 190.dp))
+            }
             Text(headline, style = ArcadeType.Headline, color = Arcade.Text, textAlign = TextAlign.Center, modifier = Modifier.appear(1))
-            Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltLight, textAlign = TextAlign.Center, modifier = Modifier.appear(2))
+            Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltInk, textAlign = TextAlign.Center, modifier = Modifier.appear(2))
             if (stats.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (stat in stats) {
@@ -179,11 +189,17 @@ internal fun StageCleared(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .background(Arcade.Surface)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(Arcade.Coral))
+                    Box(
+                        Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(ArtTones.sky(WorldColors.of(next.world), Arcade.palette)),
+                        contentAlignment = Alignment.Center,
+                    ) { next.picture() }
                     Column(Modifier.weight(1f)) {
                         val label = next.label
                         Text(tr("Next · $label", "Ensuite · $label"), style = ArcadeType.Label, color = Arcade.Muted)
@@ -192,7 +208,7 @@ internal fun StageCleared(
                 }
             }
         }
-        ArcadeButton(tr("Continue", "Continuer"), onClick = onContinue, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+        ArcadeButton(tr("Continue", "Continuer"), onClick = onContinue, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -202,7 +218,6 @@ internal fun TestFailed(stage: Stage, clean: Int, passMark: Int, played: Int, on
     Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("test-failed")
@@ -217,17 +232,16 @@ internal fun TestFailed(stage: Stage, clean: Int, passMark: Int, played: Int, on
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         ) {
+            val world = Curriculum.worldOf(stage).number
             Box(
                 Modifier
-                    .size(96.dp)
-                    .clip(CircleShape)
-                    .background(Arcade.Surface2),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(AppIcons.Restart, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(40.dp))
-            }
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(ArtTones.sky(WorldColors.of(world), Arcade.palette)),
+            ) { ArtPicture(WorldColors.of(world), Arcade.palette, Modifier.fillMaxSize()) { setback(walker(world)) } }
             Text(tr("Not this time", "Pas cette fois"), style = ArcadeType.Headline, color = Arcade.Text, textAlign = TextAlign.Center)
-            Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltLight, textAlign = TextAlign.Center)
+            Text(stage.title(LocalLanguage.current), style = ArcadeType.Title, color = Arcade.CobaltInk, textAlign = TextAlign.Center)
             Text(
                 tr("$clean first try out of $played", "$clean du premier coup sur $played"),
                 style = ArcadeType.Label,
@@ -247,7 +261,7 @@ internal fun TestFailed(stage: Stage, clean: Int, passMark: Int, played: Int, on
                 textAlign = TextAlign.Center,
             )
         }
-        ArcadeButton(tr("Try again", "Réessayer"), onClick = onRetry, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth())
+        ArcadeButton(tr("Try again", "Réessayer"), onClick = onRetry, icon = ActionIcon.RESTART, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         QuietButton(tr("Back", "Retour"), onClick = onClose, modifier = Modifier.fillMaxWidth(), height = 46.dp)
     }

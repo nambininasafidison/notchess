@@ -1,6 +1,5 @@
 package app.notchess.ui.lesson
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +24,12 @@ import app.notchess.core.Side
 import app.notchess.core.course.DrillRule
 import app.notchess.core.course.Stage
 import app.notchess.data.AppServices
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.MoveMark
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.SquareTint
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
@@ -77,7 +77,6 @@ fun DrillScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding(),
     ) {
         Column(
@@ -105,8 +104,8 @@ fun DrillScreen(
                     Chip(
                         "${score.clean}/${score.passMark}",
                         color = Arcade.Surface2,
-                        contentColor = if (score.clean >= score.passMark) Arcade.GreenLight else Arcade.Text,
-                        dot = Arcade.GreenLight,
+                        contentColor = if (score.clean >= score.passMark) Arcade.GreenInk else Arcade.Text,
+                        dot = Arcade.GreenInk,
                     )
                 } else if (viewModel.item is DrillItem.FromPack) {
                     Chip(
@@ -117,8 +116,8 @@ fun DrillScreen(
                         color = Arcade.Surface2,
                         contentColor = when {
                             change == null || change.delta == 0 -> Arcade.Text
-                            change.delta > 0 -> Arcade.GreenLight
-                            else -> Arcade.RedLight
+                            change.delta > 0 -> Arcade.GreenInk
+                            else -> Arcade.RedInk
                         },
                         dot = Arcade.Yellow,
                     )
@@ -133,7 +132,7 @@ fun DrillScreen(
                             color = Arcade.TextSoft,
                         )
                     }
-                    ArcadeButton(tr("Skip this stage", "Passer cette étape"), onClick = viewModel::skip, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+                    ArcadeButton(tr("Skip this stage", "Passer cette étape"), onClick = viewModel::skip, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth())
                 }
                 viewModel.item == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     LoadingEmblem(tr("Loading puzzles…", "Chargement des puzzles…"))
@@ -161,15 +160,15 @@ fun DrillScreen(
                     BoardActionBar {
                         BoardAction(
                             tr("Hint", "Indice"),
-                            AppIcons.Bulb,
+                            ActionIcon.HINT,
                             viewModel::hint,
                             // A test is taken without help.
                             enabled = state == DrillStage.SOLVING && viewModel.score.rule != DrillRule.TEST,
-                            highlight = if (viewModel.hintSquare != null) Arcade.Yellow else null,
+                            lit = viewModel.hintSquare != null,
                         )
                         BoardAction(
                             tr("Solution", "Solution"),
-                            AppIcons.Eye,
+                            ActionIcon.SOLUTION,
                             viewModel::showSolution,
                             enabled = state == DrillStage.SOLVING || state == DrillStage.WRONG,
                         )
@@ -187,13 +186,13 @@ private fun Prompt(viewModel: DrillViewModel) {
     val (text, color) = when (viewModel.state) {
         DrillStage.REPLYING ->
             if (viewModel.found == 0) tr("Your opponent plays…", "L'adversaire joue…") to Arcade.Muted
-            else tr("Good! Your opponent replies…", "Bien vu ! L'adversaire répond…") to Arcade.GreenLight
+            else tr("Good! Your opponent replies…", "Bien vu ! L'adversaire répond…") to Arcade.GreenInk
         DrillStage.SOLVING -> (if (viewModel.found == 0) toPlay else tr("Good, find the next move", "Bien vu, trouve la suite")) to Arcade.Text
-        DrillStage.WRONG -> tr("Not that one", "Pas ce coup-là") to Arcade.RedLight
+        DrillStage.WRONG -> tr("Not that one", "Pas ce coup-là") to Arcade.RedInk
         DrillStage.SOLVED -> when {
             viewModel.solutionShown -> tr("Here's the solution", "Voilà la solution") to Arcade.Text
             item?.drill?.failed == true -> tr("Found it", "Trouvé") to Arcade.Text
-            else -> tr("Solved!", "Résolu !") to Arcade.GreenLight
+            else -> tr("Solved!", "Résolu !") to Arcade.GreenInk
         }
         else -> tr("Next position…", "Position suivante…") to Arcade.Muted
     }
@@ -203,7 +202,7 @@ private fun Prompt(viewModel: DrillViewModel) {
             Text(
                 if (played != null) tr("From your games: you played $played here", "Tiré de tes parties : tu as joué $played ici") else tr("From your games", "Tiré de tes parties"),
                 style = ArcadeType.Label,
-                color = Arcade.CoralLight,
+                color = Arcade.CoralInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -226,8 +225,8 @@ private fun badges(viewModel: DrillViewModel): List<BoardBadge> {
     val last = viewModel.lastMove
     val wrong = viewModel.wrongMove
     return when {
-        viewModel.state == DrillStage.SOLVED && last != null && !viewModel.solutionShown -> listOf(BoardBadge(last.to, "✓", Arcade.Green))
-        viewModel.state == DrillStage.WRONG && wrong != null -> listOf(BoardBadge(wrong.to, "✗", Arcade.Red))
+        viewModel.state == DrillStage.SOLVED && last != null && !viewModel.solutionShown -> listOf(BoardBadge(last.to, MoveMark.RIGHT))
+        viewModel.state == DrillStage.WRONG && wrong != null -> listOf(BoardBadge(wrong.to, MoveMark.WRONG))
         else -> emptyList()
     }
 }
@@ -245,11 +244,11 @@ private fun MainButton(viewModel: DrillViewModel) {
             DrillStage.SOLVED -> ArcadeButton(
                 if (viewModel.score.isComplete) tr("Finish", "Terminer") else tr("Next", "Suivante"),
                 onClick = viewModel::next,
-                icon = AppIcons.ArrowRight,
+                icon = ActionIcon.CONTINUE,
                 modifier = Modifier.fillMaxWidth(),
             )
             DrillStage.WRONG ->
-                ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.fillMaxWidth())
+                ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = ActionIcon.UNDO, modifier = Modifier.fillMaxWidth())
             else -> Unit
         }
     }

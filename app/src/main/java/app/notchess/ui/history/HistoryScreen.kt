@@ -6,18 +6,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,53 +26,44 @@ import androidx.compose.ui.unit.dp
 import app.notchess.core.Language
 import app.notchess.core.course.History
 import app.notchess.ui.PlayerProfile
-import app.notchess.ui.components.AppIcons
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.championEmblem
+import app.notchess.ui.art.championWorld
 import app.notchess.ui.components.ArcadeSurface
 import app.notchess.ui.components.Chip
-import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.Emblem
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 
 /**
- * The History section: the world champions in order, each with their years, what they
- * brought to chess and the game of their chapter. A chapter opens on the board.
+ * The History section: the world champions in order, each with an emblem of how they
+ * played, their years, what they brought to chess and the game of their chapter. A chapter
+ * opens on the board.
  */
 @Composable
 fun HistoryScreen(profile: PlayerProfile, onBack: () -> Unit, onOpen: (History.Champion) -> Unit) {
     val champions = History.champions
     val next = History.nextToRead(profile.historyDone)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = next?.let { champions.indexOf(it) }?.coerceAtLeast(0) ?: 0)
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding()
-            .testTag("history"),
+    val count = champions.size
+    val done = champions.count { it.id in profile.historyDone }
+    ScenePage(
+        Scene.HISTORY,
+        title = tr("History", "Histoire"),
+        subtitle = tr("The $count world champions, one game each", "Les $count champions du monde, une partie chacun"),
+        modifier = Modifier.testTag("history"),
+        onBack = onBack,
+        action = { if (done > 0) Chip("$done/$count", color = Arcade.Surface, contentColor = Arcade.Text) },
     ) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
-            Column(Modifier.weight(1f)) {
-                Text(tr("History", "Histoire"), style = ArcadeType.Headline, color = Arcade.Text)
-                val count = champions.size
-                Text(
-                    tr("The $count world champions, one game each", "Les $count champions du monde, une partie chacun"),
-                    style = ArcadeType.Caption,
-                    color = Arcade.Muted,
-                )
-            }
-            val done = champions.count { it.id in profile.historyDone }
-            if (done > 0) Chip("$done/${champions.size}", color = Arcade.Surface, contentColor = Arcade.Text)
-        }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(champions, key = { it.id }) { champion ->
@@ -109,23 +98,20 @@ private fun ChampionCard(champion: History.Champion, done: Boolean, isNext: Bool
                 .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            done -> Arcade.Coral
-                            isNext -> Arcade.CobaltShadow
-                            else -> Arcade.Surface2
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box {
+                Emblem(championWorld(champion.number), size = 72.dp) { championEmblem(champion.number) }
                 if (done) {
-                    Icon(AppIcons.Check, contentDescription = null, tint = Arcade.OnCoral, modifier = Modifier.size(20.dp))
-                } else {
-                    Text(champion.number.toString(), style = ArcadeType.Number, color = Arcade.Text)
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(6.dp, 6.dp)
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(Arcade.Coral),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ActionPicture(ActionIcon.CHECK, Modifier.size(15.dp))
+                    }
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -133,22 +119,17 @@ private fun ChampionCard(champion: History.Champion, done: Boolean, isNext: Bool
                     // A word joiner on each side of a dash: a reign wraps after its comma, never inside "1927–1935".
                     "${championLabel(champion.number)} · ${champion.reign.replace("–", "\u2060–\u2060")}",
                     style = ArcadeType.Label,
-                    color = if (isNext) Arcade.CobaltTint else Arcade.CobaltLight,
+                    color = if (isNext) Arcade.OnCobaltSoft else Arcade.CobaltInk,
                 )
-                Text(name, style = ArcadeType.Title, color = Arcade.Text)
-                Text(champion.idea.get(language), style = ArcadeType.BodySmall, color = if (isNext) Arcade.CobaltTint else Arcade.TextSoft)
+                Text(name, style = ArcadeType.Title, color = if (isNext) Arcade.OnCobalt else Arcade.Text)
+                Text(champion.idea.get(language), style = ArcadeType.BodySmall, color = if (isNext) Arcade.OnCobaltSoft else Arcade.TextSoft)
                 Row(
                     Modifier.padding(top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(
-                        AppIcons.Board,
-                        contentDescription = null,
-                        tint = if (isNext) Arcade.CobaltTint else Arcade.Muted,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(champion.game.get(language), style = ArcadeType.Caption, color = if (isNext) Arcade.CobaltTint else Arcade.Muted)
+                    ActionPicture(ActionIcon.BOARD, Modifier.size(20.dp), on = Arcade.Cobalt.takeIf { isNext })
+                    Text(champion.game.get(language), style = ArcadeType.Caption, color = if (isNext) Arcade.OnCobaltSoft else Arcade.Muted)
                 }
             }
         }

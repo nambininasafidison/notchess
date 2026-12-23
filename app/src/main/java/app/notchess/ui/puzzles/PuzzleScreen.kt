@@ -1,6 +1,5 @@
 package app.notchess.ui.puzzles
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,7 +43,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.notchess.core.Language
 import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.puzzle.PuzzleThemes
@@ -55,12 +51,19 @@ import app.notchess.data.PuzzleRepository
 import app.notchess.data.PuzzleRun
 import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
+import app.notchess.ui.art.ArtBuilder
+import app.notchess.ui.art.MoveMark
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.ThemeDiagram
+import app.notchess.ui.art.heartEmblem
+import app.notchess.ui.art.stopwatchEmblem
+import app.notchess.ui.art.themesEmblem
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
-import app.notchess.ui.board.PieceVectors
 import app.notchess.ui.board.SquareTint
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Appear
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
@@ -70,9 +73,11 @@ import app.notchess.ui.components.BoardTextAction
 import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.BrowseActions
 import app.notchess.ui.components.Chip
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.moveAt
 import app.notchess.ui.components.positionAfter
@@ -96,10 +101,7 @@ fun TacticsHome(
     viewModel: PuzzleViewModel = viewModel { PuzzleViewModel(puzzles, profiles, sounds) },
 ) {
     Box(
-        Modifier
-            .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding(),
+        Modifier.fillMaxSize(),
     ) {
         // "By theme" opens its own page in the tab; Back comes back here.
         var themesOpen by rememberSaveable { mutableStateOf(false) }
@@ -120,15 +122,19 @@ fun TacticsHome(
             return@Box
         }
         val available = viewModel.stage != PuzzleStage.UNAVAILABLE
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .testTag("tactics"),
+        val solved = puzzles.solvedToday
+        ScenePage(
+            Scene.TACTICS,
+            title = tr("Tactics", "Tactiques"),
+            subtitle = if (solved > 0) tr("$solved solved today", "$solved résolus aujourd'hui") else tr("Find the winning move", "Trouve le coup qui gagne"),
+            action = { RatingChip(viewModel, puzzles) },
         ) {
-            Header(viewModel, puzzles)
             Column(
-                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .testTag("tactics")
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!available) {
@@ -137,23 +143,26 @@ fun TacticsHome(
                 }
                 Appear(0) { RatedCard(viewModel, onStart = { start(null) }) }
                 Appear(1) { ModeRow(
-                    AppIcons.Themes,
-                    Arcade.CobaltLight,
+                    1,
+                    { themesEmblem() },
+                    Arcade.CobaltInk,
                     tr("By theme", "Par thème"),
                     tr("Forks, pins, mates in 2… pick what to work on.", "Fourchettes, clouages, mats en 2… choisis quoi travailler."),
                     onClick = { themesOpen = true },
                 ) }
                 Appear(2) { ModeRow(
-                    AppIcons.Heart,
-                    Arcade.CoralLight,
+                    2,
+                    { heartEmblem() },
+                    Arcade.CoralInk,
                     tr("Survival", "Survie"),
                     tr("Harder and harder. One mistake and it's over.", "De plus en plus dur. Une erreur et c'est fini."),
                     best = puzzles.bestSurvival,
                     onClick = { start(PuzzleRun.SURVIVAL) },
                 ) }
                 Appear(3) { ModeRow(
-                    AppIcons.Timer,
-                    Arcade.Yellow,
+                    5,
+                    { stopwatchEmblem() },
+                    Arcade.OrangeInk,
                     tr("Against the clock", "Contre la montre"),
                     tr("3 minutes to solve as many as you can.", "3 minutes pour en résoudre un maximum."),
                     best = puzzles.bestRush,
@@ -166,7 +175,7 @@ fun TacticsHome(
 
 /**
  * The themes to train one at a time, as a page of the tab (not a window over it), as on
- * Lichess: a search, then the families, each folding open, with every theme's icon, what
+ * Lichess: a search, then the families, each folding open, with every theme's diagram, what
  * it is about and how many puzzles the pack has. Rated puzzles and the runs take every theme.
  */
 @Composable
@@ -176,26 +185,12 @@ private fun ThemesPage(puzzles: PuzzleRepository, onBack: () -> Unit, onTheme: (
     var query by rememberSaveable { mutableStateOf("") }
     // Folded families, by index; the first is open.
     var open by rememberSaveable { mutableStateOf(setOf(0)) }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .testTag("themes"),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
-            Text(tr("Puzzle themes", "Thèmes de puzzles"), style = ArcadeType.Title, color = Arcade.Text, modifier = Modifier.weight(1f))
-        }
+    ScenePage(Scene.TACTICS, title = tr("Puzzle themes", "Thèmes de puzzles"), modifier = Modifier.testTag("themes"), onBack = onBack) {
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             SearchField(query, onChange = { query = it }, placeholder = tr("Search", "Rechercher"))
@@ -242,16 +237,11 @@ private fun FamilyHeader(name: String, expanded: Boolean, onToggle: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, style = ArcadeType.TitleSmall, color = Arcade.Text, modifier = Modifier.weight(1f))
-        Icon(
-            AppIcons.ChevronRight,
-            contentDescription = null,
-            tint = if (expanded) Arcade.CobaltLight else Arcade.Muted,
-            modifier = Modifier.size(20.dp).rotate(if (expanded) -90f else 90f),
-        )
+        ActionPicture(ActionIcon.NEXT, Modifier.size(22.dp).rotate(if (expanded) -90f else 90f))
     }
 }
 
-/** One theme: its icon, its name, what it is about, how many puzzles. */
+/** One theme: its diagram, its name, what it is about, how many puzzles. */
 @Composable
 private fun ThemeRow(theme: String, count: Int?, onClick: () -> Unit) {
     val language = LocalLanguage.current
@@ -260,43 +250,17 @@ private fun ThemeRow(theme: String, count: Int?, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-            when (val icon = themeIcon(theme)) {
-                is ThemeIcon.Piece -> Image(icon.vector, contentDescription = null, modifier = Modifier.size(28.dp))
-                is ThemeIcon.Line -> Icon(icon.vector, contentDescription = null, tint = Arcade.CobaltLight, modifier = Modifier.size(24.dp))
-            }
-        }
+        ThemeDiagram(theme)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = ArcadeType.Strong, color = Arcade.Text)
             PuzzleThemes.description(theme, language)?.let { Text(it, style = ArcadeType.Caption, color = Arcade.Muted) }
         }
         if (count != null) Text(formatNumber(count), style = ArcadeType.Label, color = Arcade.TextSoft, maxLines = 1)
     }
-}
-
-private sealed interface ThemeIcon {
-    class Piece(val vector: ImageVector) : ThemeIcon
-    class Line(val vector: ImageVector) : ThemeIcon
-}
-
-private fun themeIcon(theme: String): ThemeIcon = when (theme) {
-    "opening" -> ThemeIcon.Line(AppIcons.Book)
-    "middlegame" -> ThemeIcon.Line(AppIcons.Board)
-    "endgame" -> ThemeIcon.Line(AppIcons.Flag)
-    "rookEndgame" -> ThemeIcon.Piece(PieceVectors.WhiteRook)
-    "bishopEndgame" -> ThemeIcon.Piece(PieceVectors.WhiteBishop)
-    "pawnEndgame", "promotion", "underPromotion", "enPassant", "advancedPawn" -> ThemeIcon.Piece(PieceVectors.WhitePawn)
-    "knightEndgame", "fork", "smotheredMate" -> ThemeIcon.Piece(PieceVectors.WhiteKnight)
-    "queenEndgame", "queenRookEndgame" -> ThemeIcon.Piece(PieceVectors.WhiteQueen)
-    "castling", "exposedKing" -> ThemeIcon.Piece(PieceVectors.WhiteKing)
-    in PuzzleThemes.families.first { it.name.get(Language.ENGLISH) == "Checkmates" }.themes -> ThemeIcon.Line(AppIcons.Crown)
-    "sacrifice", "attraction", "deflection" -> ThemeIcon.Line(AppIcons.Target)
-    "quietMove", "defensiveMove", "zugzwang", "intermezzo", "clearance", "interference", "xRayAttack" -> ThemeIcon.Line(AppIcons.Bulb)
-    else -> ThemeIcon.Line(AppIcons.Target)
 }
 
 /** Lower case, without accents: "Échec" matches "echec". */
@@ -328,18 +292,21 @@ private fun SearchField(value: String, onChange: (String) -> Unit, placeholder: 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(AppIcons.Search, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+                ActionPicture(ActionIcon.ANALYSIS, Modifier.size(26.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Text(placeholder, style = ArcadeType.Body, color = Arcade.Faint, maxLines = 1)
                     inner()
                 }
                 if (value.isNotEmpty()) {
-                    Icon(
-                        AppIcons.Close,
-                        contentDescription = tr("Clear", "Effacer"),
-                        tint = Arcade.Muted,
-                        modifier = Modifier.size(20.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") },
-                    )
+                    val clear = tr("Clear", "Effacer")
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) { onChange("") }
+                            .semantics { contentDescription = clear },
+                        contentAlignment = Alignment.Center,
+                    ) { ActionPicture(ActionIcon.CLOSE, Modifier.size(20.dp)) }
                 }
             }
         },
@@ -400,7 +367,9 @@ private fun RatedCard(viewModel: PuzzleViewModel, onStart: () -> Unit) {
 /** A way to train: its icon, what it is, the best score if it keeps one. */
 @Composable
 private fun ModeRow(
-    icon: ImageVector,
+    /** The world whose colours its [emblem] takes. */
+    world: Int,
+    emblem: ArtBuilder.() -> Unit,
     color: Color,
     title: String,
     subtitle: String,
@@ -417,15 +386,7 @@ private fun ModeRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(
-            Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(15.dp))
-                .background(color.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-        }
+        Emblem(world, picture = emblem)
         Column(Modifier.weight(1f)) {
             Text(title, style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1)
             Text(subtitle, style = ArcadeType.Caption, color = Arcade.Muted, maxLines = 2)
@@ -436,7 +397,7 @@ private fun ModeRow(
                 Text(tr("Best", "Record"), style = ArcadeType.Caption, color = Arcade.Faint)
             }
         }
-        Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Faint, modifier = Modifier.size(18.dp))
+        ActionPicture(ActionIcon.NEXT, Modifier.size(18.dp))
     }
 }
 
@@ -461,8 +422,7 @@ fun PuzzleScreen(
     PlatformBackHandler(enabled = true, onBack = back)
     Box(
         Modifier
-            .fillMaxSize()
-            .background(Arcade.Background),
+            .fillMaxSize(),
     ) {
         val run = viewModel.run
         Column(
@@ -526,17 +486,17 @@ private fun ColumnScope.RatedBoard(viewModel: PuzzleViewModel) {
     BoardActionBar {
         BoardAction(
             tr("Hint", "Indice"),
-            AppIcons.Bulb,
+            ActionIcon.HINT,
             onClick = {
                 browsing.live()
                 viewModel.hint()
             },
             enabled = stage == PuzzleStage.SOLVING,
-            highlight = if (viewModel.hintSquare != null) Arcade.Yellow else null,
+            lit = viewModel.hintSquare != null,
         )
         BoardAction(
             tr("Solution", "Solution"),
-            AppIcons.Eye,
+            ActionIcon.SOLUTION,
             onClick = {
                 browsing.live()
                 viewModel.showSolution()
@@ -579,7 +539,7 @@ private fun ColumnScope.RunBoard(viewModel: PuzzleViewModel, puzzles: PuzzleRepo
                 ArcadeButton(
                     tr("Play again", "Rejouer"),
                     onClick = { viewModel.start(run) },
-                    icon = AppIcons.Restart,
+                    icon = ActionIcon.RESTART,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -596,27 +556,6 @@ private fun ColumnScope.RunBoard(viewModel: PuzzleViewModel, puzzles: PuzzleRepo
     }
 }
 
-@Composable
-private fun Header(viewModel: PuzzleViewModel, puzzles: PuzzleRepository) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 16.dp, top = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(tr("Tactics", "Tactiques"), style = ArcadeType.Headline, color = Arcade.Text)
-            val solved = puzzles.solvedToday
-            Text(
-                if (solved > 0) tr("$solved solved today", "$solved résolus aujourd'hui") else tr("Find the winning move", "Trouve le coup qui gagne"),
-                style = ArcadeType.BodySmall,
-                color = Arcade.Muted,
-            )
-        }
-        RatingChip(viewModel, puzzles)
-    }
-}
-
 /** The puzzle rating, with its last change. */
 @Composable
 private fun RatingChip(viewModel: PuzzleViewModel, puzzles: PuzzleRepository) {
@@ -629,8 +568,8 @@ private fun RatingChip(viewModel: PuzzleViewModel, puzzles: PuzzleRepository) {
         color = Arcade.Surface2,
         contentColor = when {
             change == null || change.delta == 0 -> Arcade.Text
-            change.delta > 0 -> Arcade.GreenLight
-            else -> Arcade.RedLight
+            change.delta > 0 -> Arcade.GreenInk
+            else -> Arcade.RedInk
         },
         dot = Arcade.Yellow,
     )
@@ -647,7 +586,7 @@ private fun SolvingHeader(viewModel: PuzzleViewModel, puzzles: PuzzleRepository,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+        RoundIconButton(ActionIcon.PREVIOUS, tr("Back", "Retour"), onBack)
         if (run != null) {
             Text(
                 when (run) {
@@ -669,7 +608,7 @@ private fun SolvingHeader(viewModel: PuzzleViewModel, puzzles: PuzzleRepository,
             Text(
                 theme?.let { PuzzleThemes.label(it, LocalLanguage.current) } ?: tr("Rated", "Classés"),
                 style = ArcadeType.Caption,
-                color = Arcade.CobaltLight,
+                color = Arcade.CobaltInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -685,7 +624,7 @@ private fun ClockChip(timeLeftMs: Long) {
     Chip(
         "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}",
         color = if (seconds <= 30) Arcade.Red.copy(alpha = 0.2f) else Arcade.Surface2,
-        contentColor = if (seconds <= 30) Arcade.RedLight else Arcade.Text,
+        contentColor = if (seconds <= 30) Arcade.RedInk else Arcade.Text,
     )
 }
 
@@ -706,20 +645,20 @@ private fun Prompt(viewModel: PuzzleViewModel, best: Int?) {
             if (viewModel.found == 0) {
                 tr("Your opponent plays…", "L'adversaire joue…") to Arcade.Muted
             } else {
-                tr("Good! Your opponent replies…", "Bien vu ! L'adversaire répond…") to Arcade.GreenLight
+                tr("Good! Your opponent replies…", "Bien vu ! L'adversaire répond…") to Arcade.GreenInk
             }
         PuzzleStage.SOLVING ->
             (if (viewModel.found == 0) toPlay else tr("Good, find the next move", "Bien vu, trouve la suite")) to Arcade.Text
-        PuzzleStage.WRONG -> tr("Not that one", "Pas ce coup-là") to Arcade.RedLight
+        PuzzleStage.WRONG -> tr("Not that one", "Pas ce coup-là") to Arcade.RedInk
         PuzzleStage.SOLVED -> when {
-            run != null -> tr("Solved!", "Résolu !") to Arcade.GreenLight
+            run != null -> tr("Solved!", "Résolu !") to Arcade.GreenInk
             viewModel.solutionShown -> tr("Here's the solution", "Voilà la solution") to Arcade.Text
             viewModel.failed -> tr("Found it, on the second try", "Trouvé, au deuxième essai") to Arcade.Text
-            else -> tr("Solved!", "Résolu !") to Arcade.GreenLight
+            else -> tr("Solved!", "Résolu !") to Arcade.GreenInk
         }
         PuzzleStage.OVER ->
             (if (score == 1) tr("1 puzzle solved", "1 puzzle résolu") else tr("$score puzzles solved", "$score puzzles résolus")) to
-                (if (viewModel.newBest) Arcade.GreenLight else Arcade.Text)
+                (if (viewModel.newBest) Arcade.GreenInk else Arcade.Text)
         PuzzleStage.UNAVAILABLE -> "" to Arcade.Muted
     }
     val detail = when {
@@ -746,13 +685,21 @@ private fun Prompt(viewModel: PuzzleViewModel, best: Int?) {
         }
         else -> ""
     }
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
             .padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(title, style = ArcadeType.Title, color = color, maxLines = 1)
-        Text(detail, style = ArcadeType.BodySmall, color = Arcade.Muted, maxLines = 2)
+        // The end of a run is told with its picture.
+        if (viewModel.stage == PuzzleStage.OVER) {
+            if (run == PuzzleRun.SURVIVAL) Emblem(2) { heartEmblem() } else Emblem(5) { stopwatchEmblem() }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ArcadeType.Title, color = color, maxLines = 1)
+            Text(detail, style = ArcadeType.BodySmall, color = Arcade.Muted, maxLines = 2)
+        }
     }
 }
 
@@ -766,9 +713,9 @@ private fun badges(viewModel: PuzzleViewModel): List<BoardBadge> {
     val wrong = viewModel.wrongMove
     return when {
         viewModel.stage == PuzzleStage.SOLVED && last != null && !viewModel.failed ->
-            listOf(BoardBadge(last.to, "✓", Arcade.Green))
+            listOf(BoardBadge(last.to, MoveMark.RIGHT))
         (viewModel.stage == PuzzleStage.WRONG || viewModel.stage == PuzzleStage.OVER) && wrong != null ->
-            listOf(BoardBadge(wrong.to, "✗", Arcade.Red))
+            listOf(BoardBadge(wrong.to, MoveMark.WRONG))
         else -> emptyList()
     }
 }
@@ -788,7 +735,7 @@ private fun MainButton(viewModel: PuzzleViewModel, onLive: () -> Unit) {
     ) {
         when (viewModel.stage) {
             PuzzleStage.SOLVED ->
-                ArcadeButton(tr("Next puzzle", "Puzzle suivant"), onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+                ArcadeButton(tr("Next puzzle", "Puzzle suivant"), onClick = viewModel::next, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth())
             PuzzleStage.WRONG ->
                 ArcadeButton(
                     tr("Try again", "Réessayer"),
@@ -796,7 +743,7 @@ private fun MainButton(viewModel: PuzzleViewModel, onLive: () -> Unit) {
                         onLive()
                         viewModel.retry()
                     },
-                    icon = AppIcons.Undo,
+                    icon = ActionIcon.UNDO,
                     modifier = Modifier.fillMaxWidth(),
                 )
             else -> Unit

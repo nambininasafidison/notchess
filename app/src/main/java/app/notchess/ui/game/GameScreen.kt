@@ -1,6 +1,5 @@
 package app.notchess.ui.game
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,21 +36,23 @@ import app.notchess.core.play.Premoves
 import app.notchess.core.play.SessionState
 import app.notchess.data.AppServices
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.interlude
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.SquareTint
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
 import app.notchess.ui.components.BoardArea
-import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BoardOption
+import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.BrowseActions
-import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.OptionsAction
 import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.PLAYER_STRIP_HEIGHT
+import app.notchess.ui.components.Panel
+import app.notchess.ui.components.PanelPicture
 import app.notchess.ui.components.PlayerStrip
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.formatNumber
@@ -107,7 +109,6 @@ fun GameScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .background(Arcade.Background)
                 .statusBarsPadding()
                 .testTag("game")
                 .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" + hintState(state) + premoveState(viewModel.premoves) },
@@ -163,19 +164,19 @@ fun GameScreen(
                 val reportId = viewModel.reportId
                 if (over && endClosed) {
                     if (onOpenReport != null && reportId != null) {
-                        BoardAction(tr("Game report", "Bilan de la partie"), AppIcons.Trend, onClick = { onOpenReport(reportId) })
+                        BoardAction(tr("Game report", "Bilan de la partie"), ActionIcon.REPORT, onClick = { onOpenReport(reportId) })
                     }
-                    BoardAction(tr("New game", "Nouvelle partie"), AppIcons.Restart, onClick = viewModel::newGame)
+                    BoardAction(tr("New game", "Nouvelle partie"), ActionIcon.RESTART, onClick = viewModel::newGame)
                 } else {
                     BoardAction(
                         tr("Hint", "Indice"),
-                        AppIcons.Bulb,
+                        ActionIcon.HINT,
                         onClick = {
                             browsing.live()
                             viewModel.hint()
                         },
                         enabled = state.isPlayerTurn,
-                        highlight = if (state.hint != null || state.hintPending) Arcade.Yellow else null,
+                        lit = state.hint != null || state.hintPending,
                     )
                 }
                 BrowseActions(browsing)
@@ -184,8 +185,15 @@ fun GameScreen(
         when {
             // The engine is starting (the first time, its network is unpacked too).
             state.phase == Phase.STARTING -> BoardOverlay(onDismiss = null) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    LoadingEmblem(tr("Getting the game ready…", "Préparation de la partie…"), size = 72.dp)
+                Panel {
+                    PanelPicture(1, 128.dp, { interlude(cx) })
+                    Text(
+                        tr("Getting the game ready…", "Préparation de la partie…"),
+                        style = ArcadeType.TitleSmall,
+                        color = Arcade.Text,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
             resigning -> BoardOverlay(onDismiss = viewModel::cancelResign) {
@@ -217,12 +225,16 @@ fun GameScreen(
         if (optionsOpen) {
             OptionsSheet(
                 listOf(
-                    BoardOption(tr("Take back", "Reprendre le coup"), {
+                    BoardOption(tr("Take back", "Reprendre le coup"), ActionIcon.UNDO, {
                         browsing.live()
                         viewModel.undo()
                     }, enabled = state.canUndo && !over && state.config.timeControl == null),
-                    BoardOption(tr("Flip the board", "Tourner l'échiquier"), viewModel::flip),
-                    BoardOption(tr("Resign", "Abandonner"), viewModel::askResign, enabled = playing, danger = true),
+                    BoardOption(tr("Flip the board", "Tourner l'échiquier"), ActionIcon.FLIP, viewModel::flip),
+                    if (state.canAbort) {
+                        BoardOption(tr("Abort the game", "Annuler la partie"), ActionIcon.ABORT, { if (viewModel.abort()) onBack() })
+                    } else {
+                        BoardOption(tr("Resign", "Abandonner"), ActionIcon.RESIGN, viewModel::askResign, enabled = playing, danger = true)
+                    },
                 ),
                 onDismiss = { optionsOpen = false },
             )
@@ -252,7 +264,7 @@ private fun TopBar(state: SessionState, stageGame: StageGame?, matchGame: Int, o
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (onBack != null) RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+        if (onBack != null) RoundIconButton(ActionIcon.PREVIOUS, tr("Back", "Retour"), onBack)
         Column(Modifier.weight(1f)) {
             Text(title, style = ArcadeType.Strong, color = Arcade.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(

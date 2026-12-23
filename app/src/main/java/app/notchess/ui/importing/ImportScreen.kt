@@ -1,6 +1,5 @@
 package app.notchess.ui.importing
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,13 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -25,13 +22,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.online.GameSource
 import app.notchess.data.AppServices
 import app.notchess.data.ImportSummary
-import app.notchess.ui.components.AppIcons
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.inspection
 import app.notchess.ui.components.ArcadeButton
-import app.notchess.ui.components.LoadingEmblem
+import app.notchess.ui.components.MomentHeader
 import app.notchess.ui.components.Panel
+import app.notchess.ui.components.PanelPicture
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
-import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.ScenePage
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.i18n.tr
@@ -52,36 +53,38 @@ fun ImportScreen(
 ) {
     LaunchedEffect(Unit) { viewModel.onShown() }
     val stage = viewModel.stage
-    Column(
+    ScenePage(
+        Scene.IMPORT,
+        title = tr("Import games", "Import de parties"),
+        subtitle = tr("Your mistakes become reviews.", "Tes erreurs deviennent des révisions."),
+        onBack = onBack,
+    ) { Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
-            .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
             .testTag("import")
             .semantics { stateDescription = importState(viewModel) },
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
-            Column {
-                Text(tr("Import games", "Importer des parties"), style = ArcadeType.Headline, color = Arcade.Text)
-                Text(tr("Your mistakes become reviews.", "Tes erreurs deviennent des révisions."), style = ArcadeType.Caption, color = Arcade.Muted)
-            }
-        }
-
         when (stage) {
             ImportViewModel.Stage.FETCHING -> Panel {
-                LoadingEmblem(tr("Fetching your games…", "Je récupère tes parties…"), Modifier.fillMaxWidth().padding(vertical = 12.dp), size = 72.dp)
+                PanelPicture(Scene.IMPORT.world, 150.dp, { inspection() })
+                Text(
+                    tr("Fetching your games…", "Je récupère tes parties…"),
+                    style = ArcadeType.Title,
+                    color = Arcade.Text,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 QuietButton(tr("Cancel", "Annuler"), viewModel::stop, modifier = Modifier.fillMaxWidth())
             }
             ImportViewModel.Stage.ANALYSING -> AnalysingPanel(viewModel)
             ImportViewModel.Stage.DONE -> ResultPanel(viewModel, onOpenReviews, onBack)
             else -> FormPanel(viewModel)
         }
-    }
+    } }
 }
 
 private fun importState(viewModel: ImportViewModel): String = when (viewModel.stage) {
@@ -93,13 +96,13 @@ private fun importState(viewModel: ImportViewModel): String = when (viewModel.st
 @Composable
 private fun FormPanel(viewModel: ImportViewModel) {
     Panel {
-        Text(tr("From", "Depuis"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+        SectionLabel(ActionIcon.IMPORT, tr("From", "Depuis"))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (source in listOf(GameSource.LICHESS, GameSource.CHESS_COM)) {
                 ChoiceTile(source.displayName, viewModel.source == source, { viewModel.selectSource(source) }, Modifier.weight(1f))
             }
         }
-        Text(tr("Username", "Nom d'utilisateur"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+        SectionLabel(ActionIcon.FRIEND, tr("Username", "Nom d'utilisateur"))
         UsernameField(
             value = viewModel.username,
             onValueChange = viewModel::editUsername,
@@ -110,11 +113,11 @@ private fun FormPanel(viewModel: ImportViewModel) {
             },
             onDone = viewModel::start,
         )
-        viewModel.error?.let { NoticeLine(it.localized(), Arcade.RedLight) }
+        viewModel.error?.let { NoticeLine(it.localized(), Arcade.RedInk, icon = ActionIcon.WARNING) }
         ArcadeButton(
             tr("Import and analyse", "Importer et analyser"),
             onClick = viewModel::start,
-            icon = AppIcons.ArrowRight,
+            icon = ActionIcon.CONTINUE,
             enabled = viewModel.username.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -135,7 +138,7 @@ private fun AnalysingPanel(viewModel: ImportViewModel) {
     val games = progress?.games ?: 0
     val current = ((progress?.game ?: 0) + 1).coerceAtMost(games.coerceAtLeast(1))
     Panel {
-        LoadingEmblem(null, Modifier.fillMaxWidth().padding(top = 8.dp), size = 72.dp)
+        PanelPicture(Scene.IMPORT.world, 150.dp, { inspection() })
         Text(
             tr("Game ${formatNumber(current)} of ${formatNumber(games)}", "Partie ${formatNumber(current)} sur ${formatNumber(games)}"),
             style = ArcadeType.Title,
@@ -160,24 +163,24 @@ private fun ResultPanel(viewModel: ImportViewModel, onOpenReviews: () -> Unit, o
     val summary = viewModel.summary
     Panel {
         if (summary.games == 0 && !viewModel.stopped) {
-            Text(
+            MomentHeader(
+                ActionIcon.ANALYSIS,
                 if (viewModel.found == 0) {
                     tr("No recent games found.", "Aucune partie récente trouvée.")
                 } else {
                     tr("No new games since your last import.", "Aucune nouvelle partie depuis ton dernier import.")
                 },
-                style = ArcadeType.Title,
-                color = Arcade.Text,
             )
         } else {
-            Text(resultLine(summary), style = ArcadeType.Title, color = Arcade.Text)
-            if (viewModel.stopped) {
-                Text(tr("Stopped. The games analysed are kept.", "Arrêté. Les parties analysées sont gardées."), style = ArcadeType.Caption, color = Arcade.Muted)
-            }
+            MomentHeader(
+                if (summary.toReview > 0) ActionIcon.REVIEW else ActionIcon.VICTORY,
+                resultLine(summary),
+                if (viewModel.stopped) tr("Stopped. The games analysed are kept.", "Arrêté. Les parties analysées sont gardées.") else null,
+            )
         }
-        viewModel.error?.let { NoticeLine(it.localized(), Arcade.RedLight) }
+        viewModel.error?.let { NoticeLine(it.localized(), Arcade.RedInk, icon = ActionIcon.WARNING) }
         if (summary.toReview > 0) {
-            ArcadeButton(tr("See my reviews", "Voir mes révisions"), onOpenReviews, icon = AppIcons.Review, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(tr("See my reviews", "Voir mes révisions"), onOpenReviews, icon = ActionIcon.REVIEW, modifier = Modifier.fillMaxWidth())
         }
         ButtonPair(
             { QuietButton(tr("Import more", "Importer encore"), viewModel::onShown, modifier = Modifier.fillMaxWidth()) },

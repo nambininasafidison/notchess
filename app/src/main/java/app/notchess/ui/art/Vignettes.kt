@@ -3,7 +3,7 @@ package app.notchess.ui.art
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import app.notchess.ui.theme.JourneyPalette
+import app.notchess.ui.theme.PagePalette
 import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.cos
@@ -19,7 +19,7 @@ import kotlin.random.Random
  * An island of world [number] carrying [piece], drawn around the middle of its ground:
  * about 120 units wide, from 85 above it to 45 below, [unit] pixels each.
  */
-internal fun vignette(number: Int, piece: ArtPiece, colors: WorldColors, unit: Float, palette: JourneyPalette): Art =
+internal fun vignette(number: Int, piece: ArtPiece, colors: WorldColors, unit: Float, palette: PagePalette): Art =
     ArtBuilder(unit, 0f, 0f, ArtTones.of(colors, palette)).apply {
         val haze = tones.sky
         group(motion = { t -> dx = u(4f) * wave(t, 1) }) {
@@ -40,7 +40,7 @@ private fun ArtBuilder.islandOf(number: Int, piece: ArtPiece, colors: PieceTones
 }
 
 /** The rock under the ground, and the grass over it. */
-private fun ArtBuilder.island() {
+internal fun ArtBuilder.island() {
     val lit = if (tones.isNight) lerp(tones.mid, tones.base, 0.3f) else tones.mid
     val shaded = if (tones.isNight) lerp(tones.near, tones.shade, 0.35f) else tones.near
     poly(lit, -46f, 2f, 46f, 2f, 33f, 15f, 20f, 18f, 11f, 33f, 3f, 25f, -6f, 38f, -16f, 22f, -29f, 18f)
@@ -87,7 +87,7 @@ private fun ArtBuilder.pyramidStone(x: Float, y: Float) {
     poly(tones.shade, x + 1f, y - 18f, x + 13f, y, x + 4f, y)
 }
 
-private fun ArtBuilder.brazier(x: Float, y: Float) {
+internal fun ArtBuilder.brazier(x: Float, y: Float) {
     box(tones.dark, x, y, 3f, 12f)
     box(tones.dark, x, y, 10f, 2.4f, 1f)
     poly(tones.shade, x - 8f, y - 17f, x + 8f, y - 17f, x + 4f, y - 10f, x - 4f, y - 10f)
@@ -138,7 +138,7 @@ private fun ArtBuilder.iceTooth(x: Float, y: Float, cw: Float, ch: Float) {
     poly(tones.light, x, y - ch, x + cw * 0.34f, y - ch * 0.4f, x + cw / 2, y, x + cw * 0.12f, y, x + cw * 0.1f, y - ch * 0.4f)
 }
 
-private fun ArtBuilder.bookPile(x: Float, y: Float) {
+internal fun ArtBuilder.bookPile(x: Float, y: Float) {
     for ((i, book) in listOf(Triple(0f, 24f, tones.shade), Triple(-1.6f, 20f, tones.base), Triple(1f, 17f, tones.light)).withIndex()) {
         val (dx, bw, tone) = book
         val top = y - i * 6f
@@ -151,7 +151,7 @@ private fun ArtBuilder.bookPile(x: Float, y: Float) {
  * What floats behind the path over an area of [w] by [h] units: stars by night, clouds,
  * squares of the board where nothing is [taken]; at the foot, the clouds of [nextSky].
  */
-internal fun mapSky(number: Int, colors: WorldColors, unit: Float, w: Float, h: Float, palette: JourneyPalette, nextSky: Color?, taken: (Offset) -> Boolean): Art =
+internal fun mapSky(number: Int, colors: WorldColors, unit: Float, w: Float, h: Float, palette: PagePalette, nextSky: Color?, taken: (Offset) -> Boolean): Art =
     ArtBuilder(unit, w, h, ArtTones.of(colors, palette)).apply {
         val random = Random(number * 31)
         if (tones.isNight) {
@@ -198,7 +198,7 @@ internal fun mapSky(number: Int, colors: WorldColors, unit: Float, w: Float, h: 
     }.build()
 
 /** Rays around ([x], [y]), [from] one radius [to] another, in [colors] by turns. */
-private fun ArtBuilder.rays(x: Float, y: Float, from: Float, to: Float, count: Int, colors: List<Color>) {
+internal fun ArtBuilder.rays(x: Float, y: Float, from: Float, to: Float, count: Int, colors: List<Color>) {
     for (i in 0 until count) {
         val a = 2 * PI * i / count
         val b = PI / count * 0.46

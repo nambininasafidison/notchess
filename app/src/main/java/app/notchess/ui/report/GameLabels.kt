@@ -7,6 +7,7 @@ import app.notchess.core.Side
 import app.notchess.core.coach.EngineSettings
 import app.notchess.core.review.GameKind
 import app.notchess.core.review.GameRecord
+import app.notchess.ui.art.ActionIcon
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.online.speedLabel
@@ -64,28 +65,23 @@ fun resultText(record: GameRecord): Pair<String, Color> = if (record.bothSidesMi
     when (record.result.outcome) {
         Outcome.WHITE_WINS -> tr("White wins", "Les Blancs gagnent") to Arcade.Text
         Outcome.BLACK_WINS -> tr("Black wins", "Les Noirs gagnent") to Arcade.Text
-        Outcome.DRAW -> tr("Draw", "Nulle") to Arcade.CobaltLight
+        Outcome.DRAW -> tr("Draw", "Nulle") to Arcade.CobaltInk
     }
 } else {
     when (record.playerScore) {
-        1.0 -> tr("Victory", "Victoire") to Arcade.GreenLight
-        0.0 -> tr("Defeat", "Défaite") to Arcade.RedLight
-        else -> tr("Draw", "Nulle") to Arcade.CobaltLight
+        1.0 -> tr("Victory", "Victoire") to Arcade.GreenInk
+        0.0 -> tr("Defeat", "Défaite") to Arcade.RedInk
+        else -> tr("Draw", "Nulle") to Arcade.CobaltInk
     }
 }
 
-/** The result in a short mark for the lists: W/L/D for the player, 1-0/0-1/½ on the free board. */
-@Composable
-fun resultMark(record: GameRecord): Pair<String, Color> = if (record.bothSidesMine) {
-    when (record.result.outcome) {
-        Outcome.WHITE_WINS -> "1-0" to Arcade.Surface2
-        Outcome.BLACK_WINS -> "0-1" to Arcade.Surface2
-        Outcome.DRAW -> "½" to Arcade.Cobalt
-    }
+/** The result as a picture for the lists, and the colour behind it: a cup, a shower or scales; a board when both sides were the player's. */
+fun resultMark(record: GameRecord): Pair<ActionIcon, Color> = if (record.bothSidesMine) {
+    ActionIcon.BOARD to Arcade.Cobalt
 } else {
     when (record.playerScore) {
-        1.0 -> tr("W", "V") to Arcade.Green
-        0.0 -> tr("L", "D") to Arcade.Red
-        else -> tr("D", "N") to Arcade.Cobalt
+        1.0 -> ActionIcon.VICTORY to Arcade.Green
+        0.0 -> ActionIcon.LOSS to Arcade.Red
+        else -> ActionIcon.AGREE to Arcade.Cobalt
     }
 }

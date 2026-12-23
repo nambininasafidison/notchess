@@ -10,22 +10,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.notchess.core.review.GameRecord
-import app.notchess.ui.components.AppIcons
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
@@ -39,7 +40,7 @@ fun RecentGames(games: List<GameRecord>, onOpen: (Long) -> Unit, onShowAll: () -
     val now = remember(games) { System.currentTimeMillis() }
     Panel(Modifier.testTag("recent-games")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Recent games", "Dernières parties"), style = ArcadeType.Label, color = Arcade.CobaltLight, modifier = Modifier.weight(1f))
+            SectionLabel(ActionIcon.REPORT, tr("Recent games", "Dernières parties"), Modifier.weight(1f))
             Text(formatNumber(games.size), style = ArcadeType.Caption, color = Arcade.Muted)
         }
         for (game in games.take(SHOWN)) GameRow(game, now, onOpen)
@@ -72,12 +73,12 @@ internal fun GameRow(game: GameRecord, now: Long, onOpen: (Long) -> Unit) {
     ) {
         Box(
             Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(color),
+                .size(42.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(lerp(Arcade.Surface2, color, 0.2f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(mark, style = ArcadeType.Number, color = Color.White, maxLines = 1)
+            ActionPicture(mark, Modifier.size(32.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -99,6 +100,6 @@ internal fun GameRow(game: GameRecord, now: Long, onOpen: (Long) -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Faint, modifier = Modifier.size(18.dp))
+        ActionPicture(ActionIcon.NEXT, Modifier.size(18.dp))
     }
 }

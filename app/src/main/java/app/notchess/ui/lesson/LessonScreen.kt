@@ -1,6 +1,5 @@
 package app.notchess.ui.lesson
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,17 +38,21 @@ import app.notchess.core.course.PlayOutReason
 import app.notchess.core.course.Stage
 import app.notchess.core.course.StepPhase
 import app.notchess.data.AppServices
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.MoveMark
+import app.notchess.ui.art.championEmblem
+import app.notchess.ui.art.championWorld
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.SquareTint
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
 import app.notchess.ui.components.BoardArea
 import app.notchess.ui.components.BoardOption
 import app.notchess.ui.components.Chip
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.OptionsAction
 import app.notchess.ui.components.OptionsSheet
@@ -91,7 +94,11 @@ fun LessonScreen(
             next = if (chapter == null) {
                 journeyNext(progress.currentStage)
             } else {
-                History.next(chapter.id)?.let { UpNext(championLabel(it.number), it.name.get(language)) }
+                History.next(chapter.id)?.let {
+                    UpNext(championLabel(it.number), it.name.get(language), championWorld(it.number)) {
+                        Emblem(championWorld(it.number), size = 52.dp) { championEmblem(it.number) }
+                    }
+                }
             },
             onContinue = onClose,
             headline = if (chapter == null) tr("Stage cleared!", "Étape validée !") else tr("Chapter read!", "Chapitre lu !"),
@@ -104,8 +111,7 @@ fun LessonScreen(
     var roomPx by remember(stage.id) { mutableIntStateOf(0) }
     Box(
         Modifier
-            .fillMaxSize()
-            .background(Arcade.Background),
+            .fillMaxSize(),
     ) {
         Column(
             Modifier
@@ -182,6 +188,7 @@ fun LessonScreen(
                 listOf(
                     BoardOption(
                         tr("Give up", "Abandonner"),
+                        ActionIcon.RESIGN,
                         viewModel::resign,
                         enabled = ui.step is LessonStep.PlayOut && ui.phase == StepPhase.PLAY,
                         danger = true,
@@ -254,7 +261,7 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
                 color = Arcade.TextSoft,
             )
         }
-        ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retryEngine, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth())
+        ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retryEngine, icon = ActionIcon.RESTART, modifier = Modifier.fillMaxWidth())
         return
     }
     val continueLabel = if (ui.isLastStep) tr("Finish", "Terminer") else tr("Continue", "Continuer")
@@ -264,21 +271,21 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
             Panel {
                 Text(show.text.localized(), style = ArcadeType.Body, color = Arcade.Text)
             }
-            ArcadeButton(continueLabel, onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(continueLabel, onClick = viewModel::next, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth())
         }
         StepPhase.PLAY -> when (step) {
             is LessonStep.FindMove -> {
                 val hint = step.hint
                 if (viewModel.hintSquare != null && hint != null) {
-                    Text(hint.localized(), style = ArcadeType.Body, color = Arcade.Yellow)
+                    Text(hint.localized(), style = ArcadeType.Body, color = Arcade.YellowInk)
                 }
                 if (ui.found > 0) {
-                    Text(tr("Good. Keep going.", "Bien. Continue."), style = ArcadeType.Body, color = Arcade.GreenLight)
+                    Text(tr("Good. Keep going.", "Bien. Continue."), style = ArcadeType.Body, color = Arcade.GreenInk)
                 }
             }
             is LessonStep.Collect -> {
                 if (viewModel.notice == LessonNotice.NO_CHECKS) {
-                    Text(tr("No checks here: the king stays in peace.", "Pas d'échec ici : le roi reste tranquille."), style = ArcadeType.Body, color = Arcade.Orange)
+                    Text(tr("No checks here: the king stays in peace.", "Pas d'échec ici : le roi reste tranquille."), style = ArcadeType.Body, color = Arcade.OrangeInk)
                 } else {
                     val left = ui.stars.size
                     Text(
@@ -294,7 +301,7 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
             is LessonStep.Show -> Unit
         }
         StepPhase.ENGINE -> {
-            Text(tr("Stockfish thinks…", "Stockfish réfléchit…"), style = ArcadeType.Body, color = Arcade.CobaltLight)
+            Text(tr("Stockfish thinks…", "Stockfish réfléchit…"), style = ArcadeType.Body, color = Arcade.CobaltInk)
         }
         StepPhase.CHECKING -> {
             Text(tr("Let's see that move…", "Voyons ce coup…"), style = ArcadeType.Body, color = Arcade.Muted)
@@ -309,27 +316,27 @@ private fun BottomPanel(ui: LessonUi, viewModel: LessonViewModel) {
         StepPhase.WRONG -> {
             val hint = (step as? LessonStep.FindMove)?.hint
             Panel {
-                Text(tr("Not that one", "Pas ce coup-là"), style = ArcadeType.TitleSmall, color = Arcade.RedLight)
+                Text(tr("Not that one", "Pas ce coup-là"), style = ArcadeType.TitleSmall, color = Arcade.RedInk)
                 Text(
                     hint?.localized() ?: tr("Look at what your opponent can reply.", "Regarde ce que l'adversaire peut répondre."),
                     style = ArcadeType.Body,
                     color = Arcade.TextSoft,
                 )
             }
-            ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Undo, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = ActionIcon.UNDO, modifier = Modifier.fillMaxWidth())
         }
         StepPhase.FAILED -> {
             Panel {
                 Text(failureText(ui), style = ArcadeType.Body, color = Arcade.Text)
             }
-            ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(tr("Try again", "Réessayer"), onClick = viewModel::retry, icon = ActionIcon.RESTART, modifier = Modifier.fillMaxWidth())
         }
         StepPhase.DONE -> {
             Panel {
-                Text(successTitle(ui), style = ArcadeType.TitleSmall, color = Arcade.GreenLight)
+                Text(successTitle(ui), style = ArcadeType.TitleSmall, color = Arcade.GreenInk)
                 if (step is LessonStep.FindMove) Text(step.explanation.localized(), style = ArcadeType.Body, color = Arcade.Text)
             }
-            ArcadeButton(continueLabel, onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(continueLabel, onClick = viewModel::next, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -346,14 +353,14 @@ private fun LessonActions(ui: LessonUi, viewModel: LessonViewModel, onOptions: (
         val finding = step is LessonStep.FindMove
         BoardAction(
             tr("Hint", "Indice"),
-            AppIcons.Bulb,
+            ActionIcon.HINT,
             viewModel::hint,
             enabled = finding && ui.phase == StepPhase.PLAY,
-            highlight = if (viewModel.hintSquare != null) Arcade.Yellow else null,
+            lit = viewModel.hintSquare != null,
         )
         BoardAction(
             tr("Solution", "Solution"),
-            AppIcons.Eye,
+            ActionIcon.SOLUTION,
             viewModel::showSolution,
             enabled = finding && ui.phase == StepPhase.WRONG && ui.stepMistakes >= 2,
         )
@@ -413,8 +420,8 @@ private fun arrows(ui: LessonUi): List<BoardArrow> {
 private fun badges(ui: LessonUi): List<BoardBadge> {
     val last: Move? = ui.lastMove
     return when {
-        ui.phase == StepPhase.WRONG && ui.rejectedMove != null -> listOf(BoardBadge(ui.rejectedMove.to, "✗", Arcade.Red))
-        ui.phase == StepPhase.DONE && last != null && ui.step !is LessonStep.Show -> listOf(BoardBadge(last.to, "✓", Arcade.Green))
+        ui.phase == StepPhase.WRONG && ui.rejectedMove != null -> listOf(BoardBadge(ui.rejectedMove.to, MoveMark.WRONG))
+        ui.phase == StepPhase.DONE && last != null && ui.step !is LessonStep.Show -> listOf(BoardBadge(last.to, MoveMark.RIGHT))
         else -> emptyList()
     }
 }

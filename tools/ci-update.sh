@@ -159,7 +159,7 @@ wait_for_network || fail "the emulator has no network"
 [ "$SDK" -lt 33 ] || adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb shell input keyevent KEYCODE_HOME
 # What Android tells an app it has just updated: the daily look is set up without opening it.
-adb shell am broadcast -f 32 -a android.intent.action.MY_PACKAGE_REPLACED -n "$PKG/app.notchess.platform.ReminderReceiver" >/dev/null
+adb shell am broadcast -f 32 -a android.intent.action.MY_PACKAGE_REPLACED -n "$PKG/app.notchess.platform.NoticeReceiver" >/dev/null
 announced=""
 for _ in $(seq 30); do
   # Android's answer is an error as long as the job is not there.

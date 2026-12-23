@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,10 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -38,40 +34,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
-
-/** Icons of the online screens, drawn like [app.notchess.ui.components.AppIcons]. */
-object OnlineIcons {
-    /** A globe: playing online. */
-    val Globe by lazy {
-        stroke(
-            "globe",
-            "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z",
-            "M3 12h18",
-            "M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9s1.2-6.4 3.8-9z",
-        )
-    }
-
-    /** An arrow into a tray: importing games. */
-    val Import by lazy { stroke("import", "M12 3v12", "M7 10l5 5 5-5", "M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4") }
-
-    /** Half a disc: a draw. */
-    val Draw by lazy { stroke("draw", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z", "M12 3v18", "M7.5 7.5v9M5 10v4") }
-
-    private fun stroke(name: String, vararg paths: String): ImageVector =
-        ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
-            for (d in paths) {
-                addPath(
-                    pathData = addPathNodes(d),
-                    stroke = SolidColor(Color.Black),
-                    strokeLineWidth = 2f,
-                    strokeLineCap = StrokeCap.Round,
-                    strokeLineJoin = StrokeJoin.Round,
-                )
-            }
-        }.build()
-}
 
 /** A one-line text field for a chess.com or Lichess username. */
 @Composable
@@ -117,7 +83,7 @@ fun UsernameField(
     )
 }
 
-/** A choice among a few, as a large tile (source of the games, time control, rated or casual). */
+/** A choice among a few, as a large tile (source of the games, time control, opponent with its picture). */
 @Composable
 fun ChoiceTile(
     title: String,
@@ -126,45 +92,41 @@ fun ChoiceTile(
     modifier: Modifier = Modifier,
     detail: String? = null,
     enabled: Boolean = true,
+    icon: ActionIcon? = null,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    Column(
+    Row(
         modifier
-            .height(if (detail != null) 60.dp else 48.dp)
-            .clip(shape)
-            .background(if (selected) Arcade.CobaltDeep else Arcade.Surface2)
+            .heightIn(min = if (detail != null) 64.dp else 48.dp)
+            .clip(RoundedCornerShape(if (detail != null) 18.dp else 14.dp))
+            .background(if (selected) Arcade.CobaltSoft else Arcade.Surface2)
             .semantics { this.selected = selected }
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .padding(horizontal = if (icon != null) 14.dp else 6.dp, vertical = if (detail != null) 8.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
     ) {
-        Text(title, style = ArcadeType.TitleSmall, color = if (selected) Arcade.Text else Arcade.TextSoft, maxLines = 1)
-        if (detail != null) {
-            Text(detail, style = ArcadeType.Caption, color = if (selected) Arcade.CobaltLight else Arcade.Muted, maxLines = 1)
+        if (icon != null) ActionPicture(icon, Modifier.size(38.dp), moves = selected)
+        Column(
+            if (icon != null) Modifier.weight(1f) else Modifier,
+            horizontalAlignment = if (icon != null) Alignment.Start else Alignment.CenterHorizontally,
+        ) {
+            Text(title, style = ArcadeType.TitleSmall, color = if (selected) Arcade.Text else Arcade.TextSoft, maxLines = 1)
+            if (detail != null) {
+                Text(detail, style = ArcadeType.Caption, color = if (selected) Arcade.CobaltInk else Arcade.Muted, maxLines = 2)
+            }
         }
     }
 }
 
-/** Square icon badge, as on the "Play" cards. */
+/** A short line of text after its picture, in a row: how things stand, or what went wrong. */
 @Composable
-fun IconBadge(icon: ImageVector, tint: Color = Arcade.CobaltLight, background: Color = Arcade.Surface2) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(background),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-    }
-}
-
-/** A short line of text with an icon, in a row (status lines, errors). */
-@Composable
-fun NoticeLine(text: String, color: Color, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+fun NoticeLine(text: String, color: Color, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, icon: ActionIcon? = null) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            ActionPicture(icon, Modifier.size(24.dp), moves = true)
+        } else {
+            Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+        }
         Text(text, style = ArcadeType.BodySmall, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     }
 }

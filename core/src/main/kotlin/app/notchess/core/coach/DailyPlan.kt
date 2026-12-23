@@ -66,8 +66,8 @@ object DailyPlanner {
     /** Days of history looked at. */
     const val WINDOW_DAYS = 14
 
-    /** Days kept in the saved history. */
-    const val KEEP_DAYS = 28
+    /** Days kept in the saved history: more than a year of them, for the streak. */
+    const val KEEP_DAYS = 400
 
     const val MAX_STAGES = 3
     const val MAX_PUZZLES = 25

@@ -19,11 +19,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,19 +58,25 @@ import app.notchess.core.review.GameRecord
 import app.notchess.data.RepertoireRepository
 import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
+import app.notchess.ui.art.MoveMark
+import app.notchess.ui.art.Scene
 import app.notchess.ui.art.ScoreMedal
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
 import app.notchess.ui.components.BoardArea
+import app.notchess.ui.components.MomentHeader
 import app.notchess.ui.components.Panel
+import app.notchess.ui.components.PictureNote
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.RoundIconButton
+import app.notchess.ui.components.ScenePage
 import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
@@ -122,15 +128,21 @@ fun OpeningsPage(
     val suggestions = remember(games, rep, side, suggesting) {
         if (suggesting) RepertoireBuilder.fromGames(games, side, now, rep) else emptyList()
     }
+    // The suggestions open under their button: the page goes down to them.
+    val list = rememberLazyListState()
+    LaunchedEffect(suggesting) {
+        if (suggesting) list.animateScrollToItem(HEADER_ITEMS + maxOf(lines.size, 1))
+    }
     LazyColumn(
         Modifier.fillMaxSize().testTag("openings").semantics { stateDescription = "lines=${rep.lines.size}:due=$due" },
+        state = list,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Panel {
                 if (rep.isEmpty) {
-                    Text(tr("Your opening repertoire", "Ton répertoire d'ouvertures"), style = ArcadeType.TitleSmall, color = Arcade.Text)
+                    MomentHeader(ActionIcon.BOARD, tr("Your opening repertoire", "Ton répertoire d'ouvertures"), height = 100.dp)
                     Text(
                         tr(
                             "Save the moves you play with White and with Black; Notchess has you replay them until you know them by heart.",
@@ -141,7 +153,7 @@ fun OpeningsPage(
                     )
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(formatNumber(due), style = ArcadeType.Display, color = if (due > 0) Arcade.CoralLight else Arcade.GreenLight)
+                        Text(formatNumber(due), style = ArcadeType.Display, color = if (due > 0) Arcade.CoralInk else Arcade.GreenInk)
                         Column(Modifier.weight(1f)) {
                             Text(
                                 if (due == 1) tr("move to review", "coup à réviser") else tr("moves to review", "coups à réviser"),
@@ -160,7 +172,7 @@ fun OpeningsPage(
                         }
                     }
                     if (due > 0) {
-                        ArcadeButton(tr("Train", "S'entraîner"), { onTrain(null, false) }, icon = AppIcons.Play, modifier = Modifier.fillMaxWidth())
+                        ArcadeButton(tr("Train", "S'entraîner"), { onTrain(null, false) }, icon = ActionIcon.PLAY, modifier = Modifier.fillMaxWidth())
                     } else {
                         QuietButton(tr("Train anyway", "S'entraîner quand même"), { onTrain(null, true) }, modifier = Modifier.fillMaxWidth())
                     }
@@ -178,11 +190,9 @@ fun OpeningsPage(
         }
         if (lines.isEmpty()) {
             item {
-                Text(
+                PictureNote(
+                    ActionIcon.BOARD,
                     if (side == Side.WHITE) tr("No line with White yet.", "Aucune ligne avec les Blancs pour l'instant.") else tr("No line with Black yet.", "Aucune ligne avec les Noirs pour l'instant."),
-                    style = ArcadeType.BodySmall,
-                    color = Arcade.Muted,
-                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
         }
@@ -191,26 +201,25 @@ fun OpeningsPage(
                 ArcadeButton(
                     tr("New line", "Nouvelle ligne"),
                     { onEdit(side, emptyList()) },
-                    icon = AppIcons.Board,
+                    icon = ActionIcon.BOARD,
                     color = Arcade.Cobalt,
                     shadow = Arcade.CobaltShadow,
                     contentColor = Color.White,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                QuietButton(tr("From my games", "Depuis mes parties"), { suggesting = !suggesting }, modifier = Modifier.fillMaxWidth())
+                QuietButton(tr("From my games", "Depuis mes parties"), { suggesting = !suggesting }, icon = ActionIcon.ANALYSIS, modifier = Modifier.fillMaxWidth())
             }
         }
         if (suggesting) {
             if (suggestions.isEmpty()) {
                 item {
-                    Text(
+                    PictureNote(
+                        ActionIcon.ANALYSIS,
                         tr(
                             "No habit found yet: play a few more games with this colour.",
                             "Pas encore d'habitude trouvée : joue quelques parties de plus avec cette couleur.",
                         ),
-                        style = ArcadeType.BodySmall,
-                        color = Arcade.Muted,
-                        modifier = Modifier.padding(horizontal = 4.dp).testTag("no-suggestion"),
+                        Modifier.testTag("no-suggestion"),
                     )
                 }
             } else {
@@ -220,7 +229,7 @@ fun OpeningsPage(
                         Text(
                             tr("Add all", "Tout ajouter"),
                             style = ArcadeType.Label,
-                            color = Arcade.CobaltLight,
+                            color = Arcade.CobaltInk,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable(role = Role.Button) { suggestions.forEach { repertoire.add(it.side, it.moves) } }
@@ -236,10 +245,14 @@ fun OpeningsPage(
     }
 }
 
+/** The summary and the choice of a side, above the lines. */
+private const val HEADER_ITEMS = 2
+
 @Composable
 private fun LineCard(line: RepertoireLine, notation: Notation, onOpen: () -> Unit, onRemove: () -> Unit) {
     val opening = remember(line) { line.opening() }
     val text = remember(line, notation) { lineText(line.moves, notation) }
+    val remove = tr("Remove the line", "Retirer la ligne")
     Row(
         Modifier
             .fillMaxWidth()
@@ -261,7 +274,7 @@ private fun LineCard(line: RepertoireLine, notation: Notation, onOpen: () -> Uni
                 .clickable(role = Role.Button, onClick = onRemove),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(AppIcons.Close, contentDescription = tr("Remove the line", "Retirer la ligne"), tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+            ActionPicture(ActionIcon.CLOSE, Modifier.size(20.dp).semantics { contentDescription = remove })
         }
     }
 }
@@ -286,7 +299,7 @@ private fun SuggestedLine(line: RepertoireLine, notation: Notation, onAdd: () ->
         Text(
             tr("Add", "Ajouter"),
             style = ArcadeType.Label,
-            color = Arcade.CobaltLight,
+            color = Arcade.CobaltInk,
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onAdd)
@@ -472,7 +485,6 @@ fun RepertoireTrainingScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(Arcade.Background)
             .statusBarsPadding()
             .testTag("repertoire-training")
             .semantics { stateDescription = "${trainer.stage.name}:line=${trainer.lineIndex}/${trainer.lines.size}:ply=${trainer.ply}" },
@@ -489,13 +501,13 @@ fun RepertoireTrainingScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RoundIconButton(AppIcons.Close, tr("Stop the training", "Arrêter l'entraînement"), onClose)
+            RoundIconButton(ActionIcon.CLOSE, tr("Stop the training", "Arrêter l'entraînement"), onClose)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row {
                     Text(
                         remember(line) { line.opening()?.name } ?: tr("Your repertoire", "Ton répertoire"),
                         style = ArcadeType.Label,
-                        color = Arcade.CobaltLight,
+                        color = Arcade.CobaltInk,
                         modifier = Modifier.weight(1f),
                     )
                     Text("${trainer.lineIndex + 1} / ${trainer.lines.size}", style = ArcadeType.Label, color = Arcade.Muted)
@@ -508,8 +520,8 @@ fun RepertoireTrainingScreen(
         BoardArea(reserve = 150.dp) { slot ->
             val (title, color) = when (trainer.stage) {
                 TrainingStage.ASKING -> (if (trainer.isNew) tr("New move: play it", "Nouveau coup : joue-le") else tr("Your move", "Ton coup")) to Arcade.Text
-                TrainingStage.WRONG -> tr("Not this one", "Pas ce coup-là") to Arcade.RedLight
-                TrainingStage.LINE_DONE -> tr("Line done", "Ligne terminée") to Arcade.GreenLight
+                TrainingStage.WRONG -> tr("Not this one", "Pas ce coup-là") to Arcade.RedInk
+                TrainingStage.LINE_DONE -> tr("Line done", "Ligne terminée") to Arcade.GreenInk
                 else -> tr("Your opponent plays…", "Ton adversaire joue…") to Arcade.TextSoft
             }
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -547,7 +559,7 @@ fun RepertoireTrainingScreen(
                     if (trainer.showMove && card != null) card.moves.forEach { add(BoardArrow(it.from, it.to, Arcade.Green)) }
                     if (wrong != null) add(BoardArrow(wrong.from, wrong.to, Arcade.Red))
                 },
-                badges = listOfNotNull(wrong?.let { BoardBadge(it.to, "✗", Arcade.Red) }),
+                badges = listOfNotNull(wrong?.let { BoardBadge(it.to, MoveMark.WRONG) }),
                 movableSide = if (trainer.stage == TrainingStage.ASKING) line.side else null,
                 cornerRadius = slot.corner,
                 onMove = trainer::play,
@@ -561,13 +573,13 @@ fun RepertoireTrainingScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 when (trainer.stage) {
-                    TrainingStage.WRONG -> ArcadeButton(tr("Continue", "Continuer"), trainer::continueLine, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+                    TrainingStage.WRONG -> ArcadeButton(tr("Continue", "Continuer"), trainer::continueLine, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth())
                     TrainingStage.LINE_DONE -> {
                         val last = trainer.lineIndex >= trainer.lines.size - 1
                         ArcadeButton(
                             if (last) tr("See the results", "Voir le bilan") else tr("Next line", "Ligne suivante"),
                             trainer::nextLine,
-                            icon = AppIcons.ArrowRight,
+                            icon = ActionIcon.CONTINUE,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -576,16 +588,15 @@ fun RepertoireTrainingScreen(
             }
         }
         BoardActionBar {
-            BoardAction(tr("Hint", "Indice"), AppIcons.Bulb, trainer::hint, enabled = trainer.stage == TrainingStage.ASKING && !trainer.showMove)
+            BoardAction(tr("Hint", "Indice"), ActionIcon.HINT, trainer::hint, enabled = trainer.stage == TrainingStage.ASKING && !trainer.showMove)
         }
     }
 }
 
 @Composable
 private fun TrainingEnd(trainer: RepertoireTrainer, onClose: () -> Unit) {
-    Column(Modifier.fillMaxSize().navigationBarsPadding().confetti(seed = 9).padding(horizontal = 24.dp, vertical = 18.dp)) {
-        Text(tr("Training done", "Entraînement terminé"), style = ArcadeType.Headline, color = Arcade.Text, modifier = Modifier.fillMaxWidth())
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+    ScenePage(Scene.OPENINGS, title = tr("Training done", "Entraînement terminé"), modifier = Modifier.navigationBarsPadding().confetti(seed = 9)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -595,10 +606,10 @@ private fun TrainingEnd(trainer: RepertoireTrainer, onClose: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
             ) {
-                ScoreMedal("${trainer.found}/${trainer.asked}", perfect = trainer.found == trainer.asked)
+                ScoreMedal(trainer.found, trainer.asked)
                 Text(tr("moves found", "coups trouvés"), style = ArcadeType.BodySmall, color = Arcade.Muted, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(4.dp))
-                ArcadeButton(tr("Done", "Terminé"), onClose, icon = AppIcons.Check, modifier = Modifier.fillMaxWidth())
+                ArcadeButton(tr("Done", "Terminé"), onClose, icon = ActionIcon.CHECK, modifier = Modifier.fillMaxWidth())
             }
         }
     }

@@ -32,19 +32,16 @@ fun PlatformResumeEffect(onResume: () -> Unit) {
     }
 }
 
-/** While shown (a light screen), the status and navigation bars draw dark icons. */
+/** The icons of the status and navigation bars: dark over a [light] page, light over a dark one. */
 @Composable
-fun PlatformLightSystemBars() {
+fun PlatformSystemBars(light: Boolean) {
     val view = LocalView.current
-    DisposableEffect(view) {
+    DisposableEffect(view, light) {
         val window = view.context.activity()?.window
         val bars = window?.let { WindowCompat.getInsetsController(it, view) }
-        bars?.isAppearanceLightStatusBars = true
-        bars?.isAppearanceLightNavigationBars = true
-        onDispose {
-            bars?.isAppearanceLightStatusBars = false
-            bars?.isAppearanceLightNavigationBars = false
-        }
+        bars?.isAppearanceLightStatusBars = light
+        bars?.isAppearanceLightNavigationBars = light
+        onDispose {}
     }
 }
 

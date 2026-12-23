@@ -6,14 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import app.notchess.ui.components.AppIcons
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
+import app.notchess.ui.art.Scene
+import app.notchess.ui.art.balloonEmblem
+import app.notchess.ui.art.globeEmblem
+import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.i18n.tr
@@ -31,7 +35,7 @@ fun OnlineCard(onPlayOnline: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBadge(OnlineIcons.Globe)
+            Emblem(Scene.ONLINE.world) { globeEmblem() }
             Column(Modifier.weight(1f)) {
                 Text(tr("Play online on Lichess", "Jouer en ligne sur Lichess"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                 Text(
@@ -40,7 +44,7 @@ fun OnlineCard(onPlayOnline: () -> Unit) {
                     color = Arcade.Muted,
                 )
             }
-            Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+            ActionPicture(ActionIcon.NEXT, Modifier.size(20.dp))
         }
     }
 }
@@ -50,7 +54,7 @@ fun OnlineCard(onPlayOnline: () -> Unit) {
 fun ImportGamesCard(onImport: () -> Unit) {
     Panel {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(OnlineIcons.Import)
+            Emblem(Scene.IMPORT.world) { balloonEmblem() }
             Column(Modifier.weight(1f)) {
                 Text(tr("Your games elsewhere", "Tes parties ailleurs"), style = ArcadeType.TitleSmall, color = Arcade.Text)
                 Text(
@@ -60,6 +64,6 @@ fun ImportGamesCard(onImport: () -> Unit) {
                 )
             }
         }
-        QuietButton(tr("Import my games", "Importer mes parties"), onImport, icon = OnlineIcons.Import, modifier = Modifier.fillMaxWidth())
+        QuietButton(tr("Import my games", "Importer mes parties"), onImport, icon = ActionIcon.IMPORT, modifier = Modifier.fillMaxWidth())
     }
 }

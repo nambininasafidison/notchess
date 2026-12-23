@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -558,8 +559,9 @@ private fun ArtBuilder.leaf(color: Color, x: Float, y: Float, length: Float, ang
     close()
 }
 
-/** Two laurel branches around ([x], [y]), open at the top. */
-internal fun ArtBuilder.laurel(x: Float, y: Float, r: Float, leaf: PieceTones) {
+/** Two laurel branches around ([x], [y]), open at the top; from the bottom up, their leaves are [leaf] for the [gilded] share, then [rest]. */
+internal fun ArtBuilder.laurel(x: Float, y: Float, r: Float, leaf: PieceTones, gilded: Float = 1f, rest: PieceTones = leaf) {
+    val gold = (gilded * 2 * LAUREL_LEAVES).roundToInt()
     for (side in listOf(-1.0, 1.0)) {
         group(x, y + r, motion = { t -> turn = side.toFloat() * 1.6f * wave(t, 4) }) {
             for (i in 0 until LAUREL_LEAVES) {
@@ -569,8 +571,9 @@ internal fun ArtBuilder.laurel(x: Float, y: Float, r: Float, leaf: PieceTones) {
                 val ly = y + (sin(a) * r).toFloat()
                 val along = a + side * PI / 2
                 val length = r * (0.36f - 0.018f * i)
-                leaf(if (side < 0) leaf.base else leaf.shade, lx, ly, length, along - side * 0.62)
-                leaf(if (side < 0) leaf.light else leaf.base, lx, ly, length, along + side * 0.5)
+                val tones = if (2 * i + (if (side < 0) 0 else 1) < gold) leaf else rest
+                leaf(if (side < 0) tones.base else tones.shade, lx, ly, length, along - side * 0.62)
+                leaf(if (side < 0) tones.light else tones.base, lx, ly, length, along + side * 0.5)
             }
         }
     }

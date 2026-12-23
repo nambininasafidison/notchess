@@ -33,13 +33,14 @@ import app.notchess.core.update.AppRelease
 import app.notchess.data.UpdateCheck
 import app.notchess.data.UpdateRepository
 import app.notchess.data.UpdateStage
+import app.notchess.ui.art.ActionIcon
 import app.notchess.ui.art.launch
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ArtSheet
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.components.SheetActions
 import app.notchess.ui.components.SheetPoints
 import app.notchess.ui.components.SheetTitle
@@ -48,28 +49,26 @@ import app.notchess.ui.i18n.tr
 import app.notchess.ui.settings.ToggleRow
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
-import app.notchess.ui.theme.JourneyPalette
 
 /** A new version of the app, at the bottom of the screen: what is new, and the player's choice. */
 @Composable
-fun UpdateSheet(updates: UpdateRepository, shown: Boolean, palette: JourneyPalette) {
+fun UpdateSheet(updates: UpdateRepository, shown: Boolean) {
     // Kept while the sheet slides away.
     var last by remember { mutableStateOf<AppRelease?>(null) }
     updates.release?.let { last = it }
     val visible = shown && updates.release != null
     LaunchedEffect(visible, updates.release) { if (visible) updates.seen() }
-    ArtSheet(visible, palette, tag = "update-sheet", onDismiss = updates::later, picture = { launch() }) {
+    ArtSheet(visible, tag = "update-sheet", onDismiss = updates::later, picture = { launch() }) {
         val release = last ?: return@ArtSheet
-        SheetTitle(tr("New version", "Nouvelle version"), "Notchess ${release.version}", palette)
-        SheetPoints(release.highlights[LocalLanguage.current].orEmpty(), palette)
-        Text(downloadNote(updates), style = ArcadeType.Caption, color = palette.muted)
+        SheetTitle(tr("New version", "Nouvelle version"), "Notchess ${release.version}")
+        SheetPoints(release.highlights[LocalLanguage.current].orEmpty())
+        Text(downloadNote(updates), style = ArcadeType.Caption, color = Arcade.Muted)
         SheetActions(
             accept = if (updates.stage == UpdateStage.READY) tr("Install", "Installer") else tr("Update", "Mettre à jour"),
-            icon = AppIcons.Download,
+            icon = ActionIcon.DOWNLOAD,
             onAccept = updates::update,
             dismiss = tr("Later", "Plus tard"),
             onDismiss = updates::later,
-            palette = palette,
         )
     }
 }
@@ -85,7 +84,7 @@ private fun downloadNote(updates: UpdateRepository): String {
 
 /** How the accepted update goes, over the tabs: downloading, ready to install, or stopped by the network. */
 @Composable
-fun UpdateBanner(updates: UpdateRepository, palette: JourneyPalette) {
+fun UpdateBanner(updates: UpdateRepository) {
     val stage = updates.stage
     val visible = updates.active && !updates.prompt && stage != UpdateStage.NONE && stage != UpdateStage.AVAILABLE
     AnimatedVisibility(visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -95,7 +94,7 @@ fun UpdateBanner(updates: UpdateRepository, palette: JourneyPalette) {
                 .fillMaxWidth()
                 .testTag("update-banner")
                 .clip(RoundedCornerShape(18.dp))
-                .background(palette.surface)
+                .background(Arcade.palette.raised)
                 .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -108,28 +107,28 @@ fun UpdateBanner(updates: UpdateRepository, palette: JourneyPalette) {
                         else -> tr("Downloading the update", "Téléchargement de la mise à jour")
                     },
                     style = ArcadeType.Label,
-                    color = palette.ink,
+                    color = Arcade.Text,
                 )
-                if (stage == UpdateStage.DOWNLOADING) DownloadBar(updates, palette)
+                if (stage == UpdateStage.DOWNLOADING) DownloadBar(updates)
             }
             when (stage) {
-                UpdateStage.READY -> BannerAction(tr("Install", "Installer"), palette, updates::install)
-                UpdateStage.FAILED -> BannerAction(tr("Try again", "Réessayer"), palette, updates::update)
-                else -> BannerAction(tr("Stop", "Arrêter"), palette, updates::stop)
+                UpdateStage.READY -> BannerAction(tr("Install", "Installer"), updates::install)
+                UpdateStage.FAILED -> BannerAction(tr("Try again", "Réessayer"), updates::update)
+                else -> BannerAction(tr("Stop", "Arrêter"), updates::stop)
             }
         }
     }
 }
 
 @Composable
-private fun BannerAction(text: String, palette: JourneyPalette, onClick: () -> Unit) {
-    QuietButton(text, onClick, height = 40.dp, color = palette.raised, contentColor = palette.ink)
+private fun BannerAction(text: String, onClick: () -> Unit) {
+    QuietButton(text, onClick, height = 40.dp, color = Arcade.Surface2, contentColor = Arcade.Text)
 }
 
 @Composable
-private fun DownloadBar(updates: UpdateRepository, palette: JourneyPalette) {
+private fun DownloadBar(updates: UpdateRepository) {
     val fraction by animateFloatAsState(updates.progress, label = "download")
-    ProgressBar(fraction, color = Arcade.Coral, track = palette.locked)
+    ProgressBar(fraction, color = Arcade.Coral, track = Arcade.palette.locked)
 }
 
 /** The settings' "Updates": the version, a look for a newer one, and whether the app looks by itself. */
@@ -138,7 +137,7 @@ fun UpdatesSection(updates: UpdateRepository, version: String) {
     val language = LocalLanguage.current
     val release = updates.release
     Panel {
-        Text(tr("Updates", "Mises à jour"), style = ArcadeType.Label, color = Arcade.CobaltLight)
+        SectionLabel(ActionIcon.DOWNLOAD, tr("Updates", "Mises à jour"))
         Row(
             Modifier.fillMaxWidth().padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -159,7 +158,7 @@ fun UpdatesSection(updates: UpdateRepository, version: String) {
                         else -> tr("Installed version", "Version installée")
                     },
                     style = ArcadeType.Caption,
-                    color = if (updates.check == UpdateCheck.UP_TO_DATE && release == null) Arcade.GreenLight else Arcade.Muted,
+                    color = if (updates.check == UpdateCheck.UP_TO_DATE && release == null) Arcade.GreenInk else Arcade.Muted,
                 )
             }
             if (release != null && updates.stage != UpdateStage.DOWNLOADING) {
@@ -170,11 +169,11 @@ fun UpdatesSection(updates: UpdateRepository, version: String) {
             UpdateStage.NONE -> QuietButton(
                 tr("Check for updates", "Rechercher une mise à jour"),
                 onClick = updates::checkNow,
-                icon = AppIcons.Restart,
+                icon = ActionIcon.RESTART,
                 modifier = Modifier.fillMaxWidth(),
             )
             UpdateStage.DOWNLOADING -> {
-                DownloadBar(updates, JourneyPalette.DARK)
+                DownloadBar(updates)
                 QuietButton(tr("Stop", "Arrêter"), onClick = updates::stop, modifier = Modifier.fillMaxWidth())
             }
             else -> ArcadeButton(
@@ -184,7 +183,7 @@ fun UpdatesSection(updates: UpdateRepository, version: String) {
                     else -> tr("Update", "Mettre à jour")
                 },
                 onClick = updates::update,
-                icon = AppIcons.Download,
+                icon = ActionIcon.DOWNLOAD,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -193,6 +192,7 @@ fun UpdatesSection(updates: UpdateRepository, version: String) {
             detail = tr("Once a day, without sending any data about you.", "Une fois par jour, sans envoyer de données sur toi."),
             checked = updates.automatic,
             onChange = updates::changeAutomatic,
+            icon = ActionIcon.RESTART,
         )
     }
 }

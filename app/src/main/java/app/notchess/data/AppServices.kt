@@ -12,7 +12,6 @@ class AppServices(
     val puzzles: PuzzleRepository,
     val settings: SettingsRepository,
     val sounds: SoundPlayer = SoundPlayer.SILENT,
-    val reminders: Reminders = Reminders.NONE,
     /** Whether the player wants notifications at all. */
     val notifications: NotificationAccess = NotificationAccess.NONE,
     /** Version shown in "About". */
@@ -21,6 +20,8 @@ class AppServices(
     val history: GameHistoryRepository = GameHistoryRepository(InMemoryStore()),
     /** What the player did today and on the last days, for the daily plan (persist it with the app's store). */
     val activity: ActivityRepository = ActivityRepository(InMemoryStore()),
+    /** The reminders, goals and encouragements shown while the app is closed. */
+    val notices: NoticeRepository = NoticeRepository(InMemoryStore(), profiles, activity, history),
     /** The content of lesson stages, by stage id. */
     val lessons: (String) -> Lesson? = Lessons::forStage,
     /** The network (chess.com, Lichess); offline by default. */

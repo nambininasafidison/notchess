@@ -2,17 +2,18 @@ package app.notchess.platform
 
 import android.content.Context
 import android.content.SharedPreferences
-import app.notchess.data.ActivityRepository
+import app.notchess.core.puzzle.PuzzleLibrary
 import app.notchess.data.AccountsRepository
+import app.notchess.data.ActivityRepository
 import app.notchess.data.AppServices
 import app.notchess.data.GameHistoryRepository
 import app.notchess.data.KeyValueStore
+import app.notchess.data.NoticeRepository
 import app.notchess.data.ProfileRepository
 import app.notchess.data.PuzzleRepository
 import app.notchess.data.RepertoireRepository
 import app.notchess.data.SettingsRepository
 import app.notchess.data.UpdateRepository
-import app.notchess.core.puzzle.PuzzleLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.withContext
@@ -29,20 +30,23 @@ object AndroidServices {
             val settings = SettingsRepository(store)
             val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
             val http = AndroidHttp(userAgent = "Notchess/$version (Android chess coach)")
+            val profiles = ProfileRepository(store)
+            val history = GameHistoryRepository(store)
+            val activity = ActivityRepository(store)
             AppServices(
                 engines = AndroidStockfish(app),
-                profiles = ProfileRepository(store),
+                profiles = profiles,
                 puzzles = PuzzleRepository(store, loadPack = { loadPuzzles(app) }),
                 settings = settings,
                 sounds = AndroidSounds(settings),
-                reminders = AndroidReminders(app),
                 notifications = AndroidNotifications(app),
                 version = version,
                 http = http,
                 accounts = AccountsRepository(store),
                 browser = AndroidUrlOpener(app),
-                history = GameHistoryRepository(store),
-                activity = ActivityRepository(store),
+                history = history,
+                activity = activity,
+                notices = NoticeRepository(store, profiles, activity, history, AndroidNotices(app) { settings.language }),
                 repertoire = RepertoireRepository(store),
                 updates = UpdateRepository(
                     store,

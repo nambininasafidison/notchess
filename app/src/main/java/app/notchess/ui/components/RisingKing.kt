@@ -25,8 +25,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.notchess.ui.art.ArtPicture
+import app.notchess.ui.art.promotion
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -51,7 +54,7 @@ fun RisingKing(modifier: Modifier = Modifier, animated: Boolean = true) {
     Canvas(modifier) { drawRisingKing(phase) }
 }
 
-/** The emblem with a short caption under it, centered: the app's loading view. */
+/** A pawn on its way to the last square, with a short caption under it, centered: the app's loading view. */
 @Composable
 fun LoadingEmblem(caption: String?, modifier: Modifier = Modifier, size: Dp = 88.dp) {
     Column(
@@ -59,15 +62,16 @@ fun LoadingEmblem(caption: String?, modifier: Modifier = Modifier, size: Dp = 88
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        RisingKing(Modifier.size(size))
+        ArtPicture(WorldColors.of(1), Arcade.palette, Modifier.size(width = size * 1.3f, height = size)) { promotion() }
         if (caption != null) {
             Text(caption, style = ArcadeType.BodySmall, color = Arcade.Muted, textAlign = TextAlign.Center)
         }
     }
 }
 
-private val Light = Color(0xFFEEF0F4)
-private val Shade = Color(0xFFA9B0BE)
+/** The king's two sides: pale by night, navy on a light page. */
+private val Light: Color get() = if (Arcade.isLight) Color(0xFF3A4270) else Color(0xFFEEF0F4)
+private val Shade: Color get() = if (Arcade.isLight) Color(0xFF1E2240) else Color(0xFFA9B0BE)
 
 /** Same coordinates as the launcher icon (a 108 grid). */
 private val KingPath = polygon(
