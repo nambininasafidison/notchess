@@ -138,9 +138,9 @@ class NoticeTest {
     private fun alarms(): Set<String> {
         val dump = instrumentation.uiAutomation.executeShellCommand("dumpsys alarm")
         val text = android.os.ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader().use { it.readText() }
-        // The alarms removed lately are listed too, between brackets.
-        val pending = Regex("""(?<!\[)tag=\*walarm\*:${Regex.escape(AndroidNotices.ACTION_WAKE)}([A-Z]+)""")
-        return pending.findAll(text).map { it.groupValues[1] }.toSet()
+        // The alarms removed lately are listed after those still to come, in the same words.
+        val pending = Regex("""tag=\*walarm\*:${Regex.escape(AndroidNotices.ACTION_WAKE)}([A-Z]+)""")
+        return pending.findAll(text.substringBefore("Removal history:")).map { it.groupValues[1] }.toSet()
     }
 
     @Test

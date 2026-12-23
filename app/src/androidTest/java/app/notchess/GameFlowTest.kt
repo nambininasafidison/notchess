@@ -173,7 +173,7 @@ class GameFlowTest {
                 }
                 if (puzzle.solution.any { it.promotion != null }) {
                     // Promotions go through a piece picker: let the app play this one.
-                    while (waitStage("SOLVING", "SOLVED").startsWith("SOLVING")) press("Solution")
+                    while (waitStage("SOLVING", "SOLVED").startsWith("SOLVING")) action("Solution")
                 } else {
                     val wrong = puzzle.start.legalMoves.firstOrNull {
                         it != puzzle.solution.first() && it.promotion == null && !puzzle.start.play(it).isCheckmate
