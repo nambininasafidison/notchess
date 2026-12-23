@@ -6,17 +6,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.Scene
 import app.notchess.ui.art.balloonEmblem
 import app.notchess.ui.art.globeEmblem
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
@@ -44,7 +44,7 @@ fun OnlineCard(onPlayOnline: () -> Unit) {
                     color = Arcade.Muted,
                 )
             }
-            Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+            ActionPicture(ActionIcon.NEXT, Modifier.size(20.dp))
         }
     }
 }
@@ -64,6 +64,6 @@ fun ImportGamesCard(onImport: () -> Unit) {
                 )
             }
         }
-        QuietButton(tr("Import my games", "Importer mes parties"), onImport, icon = OnlineIcons.Import, modifier = Modifier.fillMaxWidth())
+        QuietButton(tr("Import my games", "Importer mes parties"), onImport, icon = ActionIcon.IMPORT, modifier = Modifier.fillMaxWidth())
     }
 }

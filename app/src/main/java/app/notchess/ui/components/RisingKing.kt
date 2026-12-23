@@ -25,8 +25,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.notchess.ui.art.ArtPicture
+import app.notchess.ui.art.promotion
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
+import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -51,7 +54,7 @@ fun RisingKing(modifier: Modifier = Modifier, animated: Boolean = true) {
     Canvas(modifier) { drawRisingKing(phase) }
 }
 
-/** The emblem with a short caption under it, centered: the app's loading view. */
+/** A pawn on its way to the last square, with a short caption under it, centered: the app's loading view. */
 @Composable
 fun LoadingEmblem(caption: String?, modifier: Modifier = Modifier, size: Dp = 88.dp) {
     Column(
@@ -59,7 +62,7 @@ fun LoadingEmblem(caption: String?, modifier: Modifier = Modifier, size: Dp = 88
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        RisingKing(Modifier.size(size))
+        ArtPicture(WorldColors.of(1), Arcade.palette, Modifier.size(width = size * 1.3f, height = size)) { promotion() }
         if (caption != null) {
             Text(caption, style = ArcadeType.BodySmall, color = Arcade.Muted, textAlign = TextAlign.Center)
         }

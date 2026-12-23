@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,15 +43,18 @@ import app.notchess.core.play.GameSetup
 import app.notchess.core.play.SessionSnapshot
 import app.notchess.core.play.SideChoice
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.Scene
 import app.notchess.ui.art.engineEmblem
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ArcadeSurface
 import app.notchess.ui.components.Chip
 import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.tr
+import app.notchess.ui.online.SpeedLabel
+import app.notchess.ui.online.speedIcon
 import app.notchess.ui.online.speedLabel
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -102,7 +104,7 @@ internal fun StockfishCard(
             ArcadeButton(
                 if (savedGame != null) tr("Resume game", "Reprendre la partie") else tr("Play", "Jouer"),
                 onClick = onPlay,
-                icon = AppIcons.Play,
+                icon = ActionIcon.PLAY,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -193,10 +195,12 @@ internal class SetupColors(
     /** The choice made, and its text. */
     val picked: Color,
     val onPicked: Color,
+    /** The colour of the card, null for a panel of the page. */
+    val face: Color? = null,
 ) {
     companion object {
         /** On the cobalt Stockfish card. */
-        val OnCobalt = SetupColors(Arcade.CobaltShadow, Arcade.OnCobalt, Arcade.OnCobaltSoft, Arcade.OnCobalt, Arcade.Ink)
+        val OnCobalt = SetupColors(Arcade.CobaltShadow, Arcade.OnCobalt, Arcade.OnCobaltSoft, Arcade.OnCobalt, Arcade.Ink, face = Arcade.CobaltShadow)
 
         /** On a panel of the page. */
         val OnPanel get() = SetupColors(Arcade.Surface2, Arcade.Text, Arcade.Muted, Arcade.Cobalt, Arcade.OnCobalt)
@@ -220,6 +224,7 @@ internal fun ClockPicker(current: TimeControl?, onPick: (TimeControl?) -> Unit, 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SetupLabel(tr("Time control", "Cadence"))
         SetupValue(
+            icon = speedIcon(current?.speed),
             text = current?.let { "${speedLabel(it.speed)} · ${clockLabel(it)}" } ?: tr("No clock", "Sans pendule"),
             open = open,
             onClick = { open = !open },
@@ -234,7 +239,7 @@ internal fun ClockPicker(current: TimeControl?, onPick: (TimeControl?) -> Unit, 
 }
 
 @Composable
-private fun SetupValue(text: String, open: Boolean, onClick: () -> Unit) {
+private fun SetupValue(icon: ActionIcon, text: String, open: Boolean, onClick: () -> Unit) {
     val colors = LocalSetupColors.current
     Row(
         Modifier
@@ -247,15 +252,9 @@ private fun SetupValue(text: String, open: Boolean, onClick: () -> Unit) {
             .testTag("clock-choice"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = ArcadeType.Strong, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Icon(
-            AppIcons.ChevronRight,
-            contentDescription = null,
-            tint = colors.caption,
-            modifier = Modifier
-                .size(18.dp)
-                .rotate(if (open) 270f else 90f),
-        )
+        ActionPicture(icon, Modifier.size(24.dp), moves = true)
+        Text(text, style = ArcadeType.Strong, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
+        ActionPicture(ActionIcon.NEXT, Modifier.size(20.dp).rotate(if (open) 270f else 90f), on = colors.face)
     }
 }
 
@@ -266,7 +265,7 @@ private fun ClockChoices(current: TimeControl?, onPick: (TimeControl?) -> Unit) 
         Row { Choice(tr("No clock", "Sans pendule"), selected = current == null) { onPick(null) } }
         val columns = TimeControl.PRESETS.values.maxOf { it.size }
         for ((speed, controls) in TimeControl.PRESETS) {
-            SetupLabel(speedLabel(speed))
+            SpeedLabel(speed, LocalSetupColors.current.caption)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (control in controls) Choice(clockLabel(control), selected = control == current) { onPick(control) }
                 repeat(columns - controls.size) { Spacer(Modifier.weight(1f)) }
@@ -322,7 +321,8 @@ private fun Stepper(value: String, fixed: Boolean, onLess: (() -> Unit)?, onMore
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val ink = if (fixed) colors.onPicked else colors.text
-        StepButton("−", tr("Weaker", "Moins fort"), ink, onLess)
+        val on = colors.face.takeIf { !fixed }
+        StepButton(ActionIcon.LESS, tr("Weaker", "Moins fort"), on, onLess)
         Text(
             value,
             style = ArcadeType.Strong,
@@ -333,12 +333,12 @@ private fun Stepper(value: String, fixed: Boolean, onLess: (() -> Unit)?, onMore
                 .weight(1f)
                 .testTag("strength"),
         )
-        StepButton("+", tr("Stronger", "Plus fort"), ink, onMore)
+        StepButton(ActionIcon.MORE, tr("Stronger", "Plus fort"), on, onMore)
     }
 }
 
 @Composable
-private fun StepButton(symbol: String, description: String, ink: Color, onClick: (() -> Unit)?) {
+private fun StepButton(icon: ActionIcon, description: String, on: Color?, onClick: (() -> Unit)?) {
     Box(
         Modifier
             .size(36.dp)
@@ -347,6 +347,6 @@ private fun StepButton(symbol: String, description: String, ink: Color, onClick:
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(symbol, style = ArcadeType.Title, color = if (onClick != null) ink else ink.copy(alpha = 0.3f))
+        ActionPicture(icon, Modifier.size(18.dp), enabled = onClick != null, on = on)
     }
 }

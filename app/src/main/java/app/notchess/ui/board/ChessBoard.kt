@@ -2,6 +2,7 @@ package app.notchess.ui.board
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -34,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -65,13 +67,13 @@ import app.notchess.core.Position
 import app.notchess.core.Side
 import app.notchess.core.Squares
 import app.notchess.core.play.Premoves
+import app.notchess.ui.art.Art
+import app.notchess.ui.art.MoveMark
+import app.notchess.ui.art.drawMoveMark
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.Inter
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Arrow drawn on the board (move idea, threat…). */
@@ -80,8 +82,8 @@ data class BoardArrow(val from: Int, val to: Int, val color: Color)
 /** Squares of the moves queued in advance. */
 private val PremoveColor = Color(0xFFB0413E)
 
-/** Badge in the corner of a square ("??", "!", "★"). */
-data class BoardBadge(val square: Int, val symbol: String, val color: Color, val ink: Color = Color.White)
+/** What the move to a square is worth, in the corner of the square that is free. */
+data class BoardBadge(val square: Int, val mark: MoveMark)
 
 /** Tint blended into a square's color. */
 data class SquareTint(val square: Int, val color: Color, val amount: Float)
@@ -157,6 +159,12 @@ fun ChessBoard(
         if (slideMove != null) slide.animateTo(1f, tween(durationMillis = 170, easing = FastOutSlowInEasing))
     }
 
+    // New arrows fly to their square, then what the move is worth springs up.
+    val shot = remember(arrows) { Animatable(if (arrows.isEmpty()) 1f else 0f) }
+    val popped = remember(badges) { Animatable(if (badges.isEmpty()) 1f else 0f) }
+    LaunchedEffect(shot) { shot.animateTo(1f, tween(durationMillis = 240, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(popped) { popped.animateTo(1f, tween(durationMillis = 380, delayMillis = if (arrows.isEmpty()) 60 else 180, easing = LinearEasing)) }
+
     val currentPosition by rememberUpdatedState(position)
     val currentOnMove by rememberUpdatedState(onMove)
     val currentMovable by rememberUpdatedState(movableSide)
@@ -210,6 +218,8 @@ fun ChessBoard(
         val boardPx = with(density) { maxWidth.toPx() }
         val sq = boardPx / 8f
         val labels = remember(sq, density) { coordinateLabels(textMeasurer, sq, density) }
+        val marks = remember(sq) { mutableMapOf<MoveMark, Art>() }
+        fun markArt(mark: MoveMark) = marks.getOrPut(mark) { mark.picture(sq * BADGE_SIZE, rim = true) }
 
         fun squareAt(p: Offset): Int? {
             val col = (p.x / sq).toInt()
@@ -328,8 +338,16 @@ fun ChessBoard(
                 }
             }
 
-            arrows.forEach { drawArrow(it, origin(it.from), origin(it.to), sq) }
-            badges.forEach { drawBadge(it, origin(it.square), sq, boardPx, textMeasurer) }
+            val half = Offset(sq / 2, sq / 2)
+            val tracks = arrows.map { ArrowTrack(origin(it.from) + half, origin(it.to) + half, sq) }
+            arrows.forEachIndexed { i, arrow -> drawArrow(arrow.color, tracks[i], sq, shot.value) }
+            // Each badge in the corner of its square that the arrows leave free.
+            val placed = mutableListOf<Offset>()
+            for (badge in badges) {
+                val center = badgeCenter(origin(badge.square), sq, boardPx, tracks, placed)
+                placed += center
+                drawMoveMark(markArt(badge.mark), center, sq * BADGE_SIZE, popped.value)
+            }
 
             // Piece being dragged, slightly enlarged and above the finger.
             dragFrom?.let { from ->
@@ -486,50 +504,33 @@ private fun DrawScope.drawCoordinates(labels: CoordinateLabels, sq: Float, orien
     }
 }
 
-private fun DrawScope.drawArrow(arrow: BoardArrow, fromOrigin: Offset, toOrigin: Offset, sq: Float) {
-    val a = fromOrigin + Offset(sq / 2, sq / 2)
-    val b = toOrigin + Offset(sq / 2, sq / 2)
-    val dx = b.x - a.x
-    val dy = b.y - a.y
-    val len = hypot(dx, dy)
-    if (len < 1f) return
-    val ux = dx / len
-    val uy = dy / len
-    val nx = -uy
-    val ny = ux
-    val tip = Offset(b.x - ux * sq * 0.176f, b.y - uy * sq * 0.176f)
-    val headLen = sq * 0.52f
-    val headHalf = sq * 0.29f
-    val shaftHalf = sq * 0.128f
-    val start = Offset(a.x + ux * sq * 0.12f, a.y + uy * sq * 0.12f)
-    val neck = Offset(tip.x - ux * headLen, tip.y - uy * headLen)
-    val path = Path().apply {
-        moveTo(start.x + nx * shaftHalf, start.y + ny * shaftHalf)
-        lineTo(neck.x + nx * shaftHalf, neck.y + ny * shaftHalf)
-        lineTo(neck.x + nx * headHalf, neck.y + ny * headHalf)
-        lineTo(tip.x, tip.y)
-        lineTo(neck.x - nx * headHalf, neck.y - ny * headHalf)
-        lineTo(neck.x - nx * shaftHalf, neck.y - ny * shaftHalf)
-        lineTo(start.x - nx * shaftHalf, start.y - ny * shaftHalf)
+/**
+ * An arrow from the edge of a piece to the square it goes to: thin where it leaves, wider
+ * and wider up to a swept head, one side in the light and the other in the shade. [shown]
+ * is how much of its way it has flown.
+ */
+private fun DrawScope.drawArrow(color: Color, track: ArrowTrack, sq: Float, shown: Float) {
+    val tip = track.length * shown
+    if (tip <= 0f) return
+    val head = track.head(tip)
+    val wing = head * ArrowTrack.WING
+    val neck = sq * 0.115f * (head / (sq * 0.5f))
+    val edge = listOf(0f to sq * 0.03f, tip - head * 0.74f to neck, tip - head to wing, tip to 0f)
+
+    /** One half of the arrow on that [side] of its axis, or the whole of it. */
+    fun outline(side: Float? = null) = Path().apply {
+        fun go(along: Float, aside: Float) = track.at(along, aside).let { if (isEmpty) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
+        for ((along, aside) in edge) go(along, aside * (side ?: 1f))
+        if (side == null) for ((along, aside) in edge.dropLast(1).asReversed()) go(along, -aside) else go(0f, 0f)
         close()
     }
-    drawPath(path, arrow.color.copy(alpha = 0.88f))
-    drawCircle(arrow.color.copy(alpha = 0.88f), radius = shaftHalf, center = start)
-}
-
-private fun DrawScope.drawBadge(
-    badge: BoardBadge,
-    o: Offset,
-    sq: Float,
-    boardPx: Float,
-    measurer: TextMeasurer,
-) {
-    val radius = sq * 0.272f
-    val cx = min(o.x + sq - sq * 0.096f, boardPx - sq * 0.296f)
-    val cy = max(o.y + sq * 0.096f, sq * 0.296f)
-    val center = Offset(cx, cy)
-    drawCircle(Color.Black.copy(alpha = 0.35f), radius = radius + sq * 0.05f, center = center + Offset(0f, sq * 0.035f))
-    drawCircle(Color.White, radius = radius + sq * 0.04f, center = center)
-    drawCircle(badge.color, radius = radius, center = center)
-    drawBadgeMark(badge.symbol, center, radius, badge.ink, measurer)
+    val alpha = color.alpha
+    val face = color.copy(alpha = 1f)
+    val whole = outline()
+    // The light comes from the top left, whichever way the arrow points.
+    val lit = if (track.uy - track.ux > 0f) 1f else -1f
+    drawPath(whole, lerp(face, Color.Black, 0.55f), alpha = 0.55f * alpha, style = Stroke(width = sq * 0.06f, join = StrokeJoin.Round))
+    drawPath(whole, face, alpha = 0.94f * alpha)
+    drawPath(outline(lit), lerp(face, Color.White, 0.55f), alpha = 0.42f * alpha)
+    drawPath(outline(-lit), lerp(face, Color.Black, 0.6f), alpha = 0.24f * alpha)
 }

@@ -30,8 +30,8 @@ import app.notchess.core.Outcome
 import app.notchess.core.Side
 import app.notchess.data.AppServices
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.ActionIcon
 import app.notchess.ui.board.ChessBoard
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
@@ -40,6 +40,8 @@ import app.notchess.ui.components.BoardOption
 import app.notchess.ui.components.BoardOverlay
 import app.notchess.ui.components.BrowsableMoveList
 import app.notchess.ui.components.BrowseActions
+import app.notchess.ui.components.EndingHeader
+import app.notchess.ui.components.GameEnding
 import app.notchess.ui.components.OptionsAction
 import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.PLAYER_STRIP_HEIGHT
@@ -119,9 +121,9 @@ fun FreeBoardScreen(
                 val reportId = state.reportId
                 if (state.isOver && endClosed) {
                     if (onOpenReport != null && reportId != null) {
-                        BoardAction(tr("Game report", "Bilan de la partie"), AppIcons.Trend, onClick = { onOpenReport(reportId) })
+                        BoardAction(tr("Game report", "Bilan de la partie"), ActionIcon.REPORT, onClick = { onOpenReport(reportId) })
                     }
-                    BoardAction(tr("New game", "Nouvelle partie"), AppIcons.Restart, onClick = {
+                    BoardAction(tr("New game", "Nouvelle partie"), ActionIcon.RESTART, onClick = {
                         browsing.live()
                         viewModel.restart()
                     })
@@ -147,15 +149,15 @@ fun FreeBoardScreen(
             val playing = !state.isOver
             OptionsSheet(
                 listOfNotNull(
-                    BoardOption(tr("Take back", "Reprendre le coup"), {
+                    BoardOption(tr("Take back", "Reprendre le coup"), ActionIcon.UNDO, {
                         browsing.live()
                         viewModel.undo()
                     }, enabled = state.canUndo).takeIf { state.clock == null },
-                    BoardOption(tr("Flip the board", "Tourner l'échiquier"), viewModel::flip),
-                    BoardOption(tr("Draw by agreement", "Nulle d'un commun accord"), viewModel::agreeDraw, enabled = playing && state.moves.isNotEmpty()),
-                    BoardOption(tr("White resigns", "Les Blancs abandonnent"), { viewModel.resign(Side.WHITE) }, enabled = playing, danger = true),
-                    BoardOption(tr("Black resigns", "Les Noirs abandonnent"), { viewModel.resign(Side.BLACK) }, enabled = playing, danger = true),
-                    BoardOption(tr("Restart", "Recommencer"), {
+                    BoardOption(tr("Flip the board", "Tourner l'échiquier"), ActionIcon.FLIP, viewModel::flip),
+                    BoardOption(tr("Draw by agreement", "Nulle d'un commun accord"), ActionIcon.AGREE, viewModel::agreeDraw, enabled = playing && state.moves.isNotEmpty()),
+                    BoardOption(tr("White resigns", "Les Blancs abandonnent"), ActionIcon.RESIGN, { viewModel.resign(Side.WHITE) }, enabled = playing, danger = true),
+                    BoardOption(tr("Black resigns", "Les Noirs abandonnent"), ActionIcon.RESIGN, { viewModel.resign(Side.BLACK) }, enabled = playing, danger = true),
+                    BoardOption(tr("Restart", "Recommencer"), ActionIcon.RESTART, {
                         browsing.live()
                         viewModel.restart()
                     }, enabled = state.moves.isNotEmpty()),
@@ -190,7 +192,7 @@ private fun TopBar(state: FreeBoardState, onBack: (() -> Unit)?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (onBack != null) RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+        if (onBack != null) RoundIconButton(ActionIcon.PREVIOUS, tr("Back", "Retour"), onBack)
         Column(Modifier.weight(1f)) {
             Text(tr("Free board", "Échiquier libre"), style = ArcadeType.Strong, color = Arcade.Text)
             Text(
@@ -206,11 +208,11 @@ private fun TopBar(state: FreeBoardState, onBack: (() -> Unit)?) {
 private fun ResultPanel(result: GameResult, onRestart: () -> Unit, onReport: (() -> Unit)?) {
     val (title, detail) = describe(result, LocalLanguage.current)
     Panel {
-        Text(title, style = ArcadeType.Headline, color = Arcade.Text)
-        Text(detail, style = ArcadeType.BodySmall, color = Arcade.Muted)
-        ArcadeButton(tr("New game", "Nouvelle partie"), onRestart, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth(), height = 46.dp)
+        val ending = if (result.outcome == Outcome.DRAW) GameEnding.DRAW else GameEnding.WIN
+        EndingHeader(ending, title, Arcade.Text, detail)
+        ArcadeButton(tr("New game", "Nouvelle partie"), onRestart, icon = ActionIcon.RESTART, modifier = Modifier.fillMaxWidth(), height = 46.dp)
         if (onReport != null) {
-            QuietButton(tr("Game report", "Bilan de la partie"), onClick = onReport, icon = AppIcons.Trend, modifier = Modifier.fillMaxWidth(), height = 46.dp)
+            QuietButton(tr("Game report", "Bilan de la partie"), onClick = onReport, icon = ActionIcon.REPORT, modifier = Modifier.fillMaxWidth(), height = 46.dp)
         }
     }
 }

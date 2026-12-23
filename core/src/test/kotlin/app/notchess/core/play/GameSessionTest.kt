@@ -12,11 +12,6 @@ import app.notchess.core.engine.MaterialChessEngine
 import app.notchess.core.engine.SearchRequest
 import app.notchess.core.engine.SearchResult
 import app.notchess.core.engine.StopSignal
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,6 +19,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 class GameSessionTest {
     /** White queen on d1; d5 is defended by e6: Qxd5 hangs the queen. */
@@ -118,6 +118,49 @@ class GameSessionTest {
         assertEquals(1, summary.aids)
         assertEquals(EndReason.RESIGNATION, summary.result.reason)
         assertEquals(Phase.OVER, s.state.value.phase)
+    }
+
+    @Test
+    fun aGameLeftBeforeTheFirstMoveIsCalledOff() = runTest {
+        for (side in Side.entries) {
+            val recorder = Recorder()
+            val engine = Counting()
+            val s = session(GameConfig(side, 1500), recorder, engine)
+            s.start()
+            advanceUntilIdle()
+            assertTrue(s.state.value.canAbort, "$side has not moved yet")
+            assertTrue(s.abort())
+            advanceUntilIdle()
+            assertEquals(Phase.OVER, s.state.value.phase)
+            assertEquals(null, s.state.value.summary)
+            assertTrue(recorder.finished.isEmpty(), "no result, nothing to rate")
+        }
+    }
+
+    @Test
+    fun aGameStartedIsResignedNotCalledOff() = runTest {
+        val recorder = Recorder()
+        val s = session(GameConfig(Side.WHITE, 1500), recorder)
+        s.start()
+        advanceUntilIdle()
+        s.play(Move.fromUci("e2e4"))
+        advanceUntilIdle()
+        assertFalse(s.state.value.canAbort)
+        assertFalse(s.abort())
+        s.resign()
+        advanceUntilIdle()
+        assertTrue(recorder.finished.single().rated)
+    }
+
+    @Test
+    fun aLossWithoutAMoveIsNeverRated() = runTest {
+        val recorder = Recorder()
+        val s = session(GameConfig(Side.WHITE, 1500), recorder)
+        s.start()
+        advanceUntilIdle()
+        s.resign()
+        advanceUntilIdle()
+        assertFalse(recorder.finished.single().rated)
     }
 
     @Test

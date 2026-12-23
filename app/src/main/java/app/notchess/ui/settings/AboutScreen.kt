@@ -13,10 +13,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.notchess.ui.art.ActionIcon
 import app.notchess.ui.art.Scene
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.RisingKing
 import app.notchess.ui.components.ScenePage
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -38,6 +40,7 @@ fun AboutScreen(version: String, onBack: () -> Unit, updates: Boolean = false) {
             Text(tr("Version $version", "Version $version"), style = ArcadeType.Caption, color = Arcade.Muted)
         }
         Section(
+            ActionIcon.LOCK,
             tr("Privacy", "Confidentialité"),
             tr(
                 "No account, no ads, no tracking. Your games, ratings and settings stay on this phone. " +
@@ -51,6 +54,7 @@ fun AboutScreen(version: String, onBack: () -> Unit, updates: Boolean = false) {
             ),
         )
         Section(
+            ActionIcon.ABOUT,
             tr("Free software", "Logiciel libre"),
             tr(
                 "Notchess is free software under the GNU GPL v3. Source code: github.com/nambininasafidison/notchess",
@@ -58,6 +62,7 @@ fun AboutScreen(version: String, onBack: () -> Unit, updates: Boolean = false) {
             ),
         )
         Section(
+            ActionIcon.VICTORY,
             tr("Credits", "Crédits"),
             listOf(
                 "Stockfish 19 — The Stockfish developers (GPL v3)",
@@ -70,9 +75,9 @@ fun AboutScreen(version: String, onBack: () -> Unit, updates: Boolean = false) {
 }
 
 @Composable
-private fun Section(title: String, body: String) {
+private fun Section(icon: ActionIcon, title: String, body: String) {
     Panel {
-        Text(title, style = ArcadeType.Label, color = Arcade.CobaltInk)
+        SectionLabel(icon, title)
         Text(body, style = ArcadeType.BodySmall, color = Arcade.TextSoft)
     }
 }

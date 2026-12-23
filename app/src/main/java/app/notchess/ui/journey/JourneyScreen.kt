@@ -39,7 +39,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +88,8 @@ import app.notchess.core.course.StageState
 import app.notchess.core.course.World
 import app.notchess.core.course.boss
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.ArtBuilder
 import app.notchess.ui.art.ArtPiece
 import app.notchess.ui.art.ArtTones
@@ -105,7 +106,6 @@ import app.notchess.ui.art.sparkle
 import app.notchess.ui.art.vignette
 import app.notchess.ui.art.wave
 import app.notchess.ui.components.AnimatedNumber
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ArcadeSurface
 import app.notchess.ui.components.Chip
@@ -308,11 +308,10 @@ private fun Header(profile: PlayerProfile, onOpenHistory: () -> Unit) {
             )
         }
         RoundIconButton(
-            AppIcons.Crown,
+            ActionIcon.CROWN,
             tr("History: the world champions", "Histoire : les champions du monde"),
             onOpenHistory,
             color = day.raised,
-            contentColor = day.inkSoft,
         )
     }
 }
@@ -356,7 +355,7 @@ private fun NextStepCard(stage: Stage, world: World, compact: Boolean, onStart: 
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(AppIcons.Play, contentDescription = null, tint = colors.face, modifier = Modifier.size(24.dp))
+                ActionPicture(ActionIcon.PLAY, Modifier.size(30.dp))
             }
         }
     }
@@ -423,10 +422,10 @@ private fun TodayCard(plan: DailyPlan, onTask: (TaskKind) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
-            if (hasCalendar) Icon(AppIcons.Calendar, contentDescription = null, tint = day.accent, modifier = Modifier.size(18.dp))
+            if (hasCalendar) ActionPicture(ActionIcon.CALENDAR, Modifier.size(22.dp))
             if (plan.isComplete) {
                 Text(tr("Today: all done!", "Aujourd'hui : tout est fait !"), style = ArcadeType.Label, color = day.green, modifier = Modifier.weight(1f))
-                Icon(AppIcons.Check, contentDescription = null, tint = day.green, modifier = Modifier.size(18.dp))
+                ActionPicture(ActionIcon.CHECK, Modifier.size(18.dp))
             } else {
                 if (hasTitle) {
                     Text(title, style = ArcadeType.Label, color = day.ink, maxLines = 1)
@@ -476,7 +475,7 @@ private fun TaskPill(task: DailyTask, modifier: Modifier, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {
         if (task.isDone) {
-            Icon(AppIcons.Check, contentDescription = null, tint = day.green, modifier = Modifier.size(15.dp))
+            ActionPicture(ActionIcon.CHECK, Modifier.size(15.dp))
         } else {
             TabPicture(icon, Modifier.size(TASK_PICTURE))
         }
@@ -593,7 +592,7 @@ private fun WorldHeader(world: World, progress: CourseProgress, dimmed: Boolean,
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(AppIcons.Crown, contentDescription = null, tint = day.deep(colors), modifier = Modifier.size(16.dp))
+                ActionPicture(ActionIcon.CROWN, Modifier.size(20.dp))
                 Text(
                     tr("Skip ahead: challenge the boss", "Prends de l'avance : défie le boss"),
                     style = ArcadeType.Label,
@@ -1181,7 +1180,7 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(AppIcons.Lock, contentDescription = null, tint = day.muted, modifier = Modifier.size(20.dp))
+                        ActionPicture(ActionIcon.LOCK, Modifier.size(20.dp))
                         Text(
                             if (blocker != null) {
                                 val blockerTitle = blocker.title(LocalLanguage.current)
@@ -1197,7 +1196,7 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                         QuietButton(
                             tr("Skip ahead: challenge the boss", "Prends de l'avance : défie le boss"),
                             onClick = { onStart(world.boss) },
-                            icon = AppIcons.Crown,
+                            icon = ActionIcon.CROWN,
                             modifier = Modifier.fillMaxWidth(),
                             color = day.tint(colors),
                             contentColor = day.deep(colors),
@@ -1216,7 +1215,7 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                             else -> tr("Challenge the boss", "Défier le boss")
                         },
                         onClick = { onStart(s) },
-                        icon = if (state == StageState.DONE) AppIcons.Restart else AppIcons.Play,
+                        icon = if (state == StageState.DONE) ActionIcon.RESTART else ActionIcon.PLAY,
                         modifier = Modifier.fillMaxWidth(),
                         color = colors.face,
                         shadow = colors.shadow,

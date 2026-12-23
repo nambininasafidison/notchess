@@ -3,7 +3,6 @@ package app.notchess.ui.game
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,8 +13,9 @@ import app.notchess.core.Side
 import app.notchess.core.course.BossMatch
 import app.notchess.core.course.Curriculum
 import app.notchess.core.course.StageKind
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.WorldMedal
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.appear
 import app.notchess.ui.components.confetti
@@ -59,12 +59,7 @@ internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
             if (outcome.cleared) {
                 WorldMedal(game.world, Modifier.size(84.dp))
             } else {
-                Icon(
-                    if (game.isBoss) AppIcons.Crown else AppIcons.Engine,
-                    contentDescription = null,
-                    tint = Arcade.CobaltInk,
-                    modifier = Modifier.size(24.dp),
-                )
+                ActionPicture(if (game.isBoss) ActionIcon.CROWN else ActionIcon.ENGINE, Modifier.size(56.dp), moves = true)
             }
             Text(
                 when {

@@ -33,13 +33,14 @@ import app.notchess.core.update.AppRelease
 import app.notchess.data.UpdateCheck
 import app.notchess.data.UpdateRepository
 import app.notchess.data.UpdateStage
+import app.notchess.ui.art.ActionIcon
 import app.notchess.ui.art.launch
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.ArtSheet
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.QuietButton
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.components.SheetActions
 import app.notchess.ui.components.SheetPoints
 import app.notchess.ui.components.SheetTitle
@@ -64,7 +65,7 @@ fun UpdateSheet(updates: UpdateRepository, shown: Boolean) {
         Text(downloadNote(updates), style = ArcadeType.Caption, color = Arcade.Muted)
         SheetActions(
             accept = if (updates.stage == UpdateStage.READY) tr("Install", "Installer") else tr("Update", "Mettre à jour"),
-            icon = AppIcons.Download,
+            icon = ActionIcon.DOWNLOAD,
             onAccept = updates::update,
             dismiss = tr("Later", "Plus tard"),
             onDismiss = updates::later,
@@ -136,7 +137,7 @@ fun UpdatesSection(updates: UpdateRepository, version: String) {
     val language = LocalLanguage.current
     val release = updates.release
     Panel {
-        Text(tr("Updates", "Mises à jour"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+        SectionLabel(ActionIcon.DOWNLOAD, tr("Updates", "Mises à jour"))
         Row(
             Modifier.fillMaxWidth().padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -168,7 +169,7 @@ fun UpdatesSection(updates: UpdateRepository, version: String) {
             UpdateStage.NONE -> QuietButton(
                 tr("Check for updates", "Rechercher une mise à jour"),
                 onClick = updates::checkNow,
-                icon = AppIcons.Restart,
+                icon = ActionIcon.RESTART,
                 modifier = Modifier.fillMaxWidth(),
             )
             UpdateStage.DOWNLOADING -> {
@@ -182,7 +183,7 @@ fun UpdatesSection(updates: UpdateRepository, version: String) {
                     else -> tr("Update", "Mettre à jour")
                 },
                 onClick = updates::update,
-                icon = AppIcons.Download,
+                icon = ActionIcon.DOWNLOAD,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -191,6 +192,7 @@ fun UpdatesSection(updates: UpdateRepository, version: String) {
             detail = tr("Once a day, without sending any data about you.", "Une fois par jour, sans envoyer de données sur toi."),
             checked = updates.automatic,
             onChange = updates::changeAutomatic,
+            icon = ActionIcon.RESTART,
         )
     }
 }

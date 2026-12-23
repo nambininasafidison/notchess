@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.notchess.ui.art.ActionIcon
 import app.notchess.ui.art.ArtBuilder
 import app.notchess.ui.art.ArtPicture
 import app.notchess.ui.art.ArtTones
@@ -120,7 +121,7 @@ internal fun ScenePage(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (onBack != null) RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+                    if (onBack != null) RoundIconButton(ActionIcon.PREVIOUS, tr("Back", "Retour"), onBack)
                     Column(Modifier.weight(1f)) {
                         Text(title, style = ArcadeType.Headline, color = Arcade.Text)
                         if (detail != null) detail() else if (subtitle != null) Text(subtitle, style = ArcadeType.Caption, color = Arcade.TextSoft, maxLines = 2)

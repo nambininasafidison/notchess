@@ -23,6 +23,7 @@ import app.notchess.ui.theme.PagePalette
 import app.notchess.ui.theme.WorldColors
 import kotlin.math.PI
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /*
@@ -253,6 +254,27 @@ internal class ArtPath(private val unit: Float) {
     fun poly(vararg xy: Float) {
         move(xy[0], xy[1])
         for (i in 2 until xy.size step 2) line(xy[i], xy[i + 1])
+        close()
+    }
+
+    /** A polygon with rounded corners: x, y and the corner's radius, for each point. */
+    fun rounded(vararg xyr: Float) {
+        val n = xyr.size / 3
+        fun px(i: Int) = xyr[(i % n) * 3]
+        fun py(i: Int) = xyr[(i % n) * 3 + 1]
+        for (i in 0 until n) {
+            val x = px(i)
+            val y = py(i)
+            fun towards(j: Int): Pair<Float, Float> {
+                val length = hypot(px(j) - x, py(j) - y).coerceAtLeast(0.001f)
+                val r = minOf(xyr[i * 3 + 2], length / 2)
+                return x + (px(j) - x) * r / length to y + (py(j) - y) * r / length
+            }
+            val (ax, ay) = towards(i + n - 1)
+            val (bx, by) = towards(i + 1)
+            if (i == 0) move(ax, ay) else line(ax, ay)
+            curve(ax + (x - ax) * 0.6f, ay + (y - ay) * 0.6f, bx + (x - bx) * 0.6f, by + (y - by) * 0.6f, bx, by)
+        }
         close()
     }
 

@@ -43,7 +43,7 @@ internal fun DonePicture(colors: WorldColors, modifier: Modifier = Modifier) {
     MovingPicture(tones, modifier, moves = false) { tick(Color.White, tones.dark) }
 }
 
-private val VeiledGold = Color(0xFFB9BECF).let { grey ->
+internal val VeiledGold = Color(0xFFB9BECF).let { grey ->
     PieceTones(
         gleam = lerp(GoldTones.gleam, grey, 0.45f),
         light = lerp(GoldTones.light, grey, 0.62f),
@@ -53,7 +53,7 @@ private val VeiledGold = Color(0xFFB9BECF).let { grey ->
     )
 }
 
-private fun ArtBuilder.tick(face: Color, edge: Color) {
+internal fun ArtBuilder.tick(face: Color, edge: Color) {
     fun mark(color: Color, dy: Float) = shape(color) {
         move(16f, 52f + dy)
         curve(13f, 47f + dy, 22f, 38f + dy, 28f, 43f + dy)
@@ -101,12 +101,12 @@ private fun ArtBuilder.openBook(gold: PieceTones) {
 }
 
 /** A target with an arrow in its middle. */
-private fun ArtBuilder.target(gold: PieceTones) {
+internal fun ArtBuilder.target(gold: PieceTones, ring: Color = tones.base) {
     oval(tones.dark, 47f, 57f, 42f)
     oval(tones.shade, 46f, 54f, 42f)
-    oval(tones.base, 45f, 53f, 40f)
+    oval(ring, 45f, 53f, 40f)
     oval(Color.White, 45f, 53f, 31f)
-    oval(tones.base, 45f, 53f, 22f)
+    oval(ring, 45f, 53f, 22f)
     oval(Color.White, 45f, 53f, 13f)
     oval(tones.ember, 45f, 53f, 6f)
     group(45f, 53f, motion = { t ->
@@ -147,7 +147,7 @@ private fun ArtBuilder.rosette(gold: PieceTones) {
 }
 
 /** The boss's crown, with its jewels. */
-private fun ArtBuilder.crown(gold: PieceTones) {
+internal fun ArtBuilder.crown(gold: PieceTones) {
     fun outline(color: Color, dy: Float) = shape(color) {
         move(12f, 78f + dy)
         line(5f, 33f + dy)

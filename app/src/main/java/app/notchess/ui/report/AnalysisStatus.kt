@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +30,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.notchess.core.coach.Emphasis
 import app.notchess.core.coach.TextPart
-import app.notchess.ui.components.AppIcons
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
@@ -76,12 +78,11 @@ fun AnalysisBar(fraction: Float, modifier: Modifier = Modifier) {
 @Composable
 fun AnalysisFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            tr("The analysis couldn't be completed.", "L'analyse n'a pas pu aboutir."),
-            style = ArcadeType.BodySmall,
-            color = Arcade.Muted,
-        )
-        QuietButton(tr("Try again", "Réessayer"), onClick = onRetry, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth(), height = 42.dp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionPicture(ActionIcon.WARNING, Modifier.size(26.dp), moves = true)
+            Text(tr("The analysis couldn't be completed.", "L'analyse n'a pas pu aboutir."), style = ArcadeType.BodySmall, color = Arcade.TextSoft)
+        }
+        QuietButton(tr("Try again", "Réessayer"), onClick = onRetry, icon = ActionIcon.RESTART, modifier = Modifier.fillMaxWidth(), height = 42.dp)
     }
 }
 

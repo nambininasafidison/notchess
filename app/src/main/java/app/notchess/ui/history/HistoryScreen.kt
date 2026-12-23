@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,10 +26,11 @@ import androidx.compose.ui.unit.dp
 import app.notchess.core.Language
 import app.notchess.core.course.History
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.Scene
 import app.notchess.ui.art.championEmblem
 import app.notchess.ui.art.championWorld
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeSurface
 import app.notchess.ui.components.Chip
 import app.notchess.ui.components.Emblem
@@ -110,7 +110,7 @@ private fun ChampionCard(champion: History.Champion, done: Boolean, isNext: Bool
                             .background(Arcade.Coral),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(AppIcons.Check, contentDescription = null, tint = Arcade.OnCoral, modifier = Modifier.size(15.dp))
+                        ActionPicture(ActionIcon.CHECK, Modifier.size(15.dp))
                     }
                 }
             }
@@ -128,12 +128,7 @@ private fun ChampionCard(champion: History.Champion, done: Boolean, isNext: Bool
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(
-                        AppIcons.Board,
-                        contentDescription = null,
-                        tint = if (isNext) Arcade.OnCobaltSoft else Arcade.Muted,
-                        modifier = Modifier.size(14.dp),
-                    )
+                    ActionPicture(ActionIcon.BOARD, Modifier.size(20.dp), on = Arcade.Cobalt.takeIf { isNext })
                     Text(champion.game.get(language), style = ArcadeType.Caption, color = if (isNext) Arcade.OnCobaltSoft else Arcade.Muted)
                 }
             }

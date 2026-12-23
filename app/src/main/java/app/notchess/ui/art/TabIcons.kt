@@ -66,7 +66,7 @@ private const val MOVE_MS = 760
 // --- The icons ---------------------------------------------------------------------------
 
 /** A world of the journey: an island in the sky, its path up to a tower to take. */
-private fun ArtBuilder.world() {
+internal fun ArtBuilder.world() {
     group(motion = { t -> dy = u(6f) * sin(2 * PI * t).toFloat() * (1f - t) }) {
         // The rock under the land, lit from the left.
         poly(tones.dark, 9f, 66f, 91f, 66f, 80f, 80f, 68f, 84f, 58f, 99f, 47f, 88f, 33f, 91f, 24f, 78f, 14f, 75f)

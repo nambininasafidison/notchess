@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,11 +26,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,18 +40,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
+import app.notchess.ui.art.interlude
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -126,35 +133,35 @@ fun BoardActionBar(
 }
 
 /**
- * One tool of a [BoardActionBar]: its icon alone, on a soft rounded pill while it is on
- * ([highlight]: a hint shown, a game replaying). [label] is what screen readers say.
+ * One tool of a [BoardActionBar]: its picture alone, which plays its move at each tap, on a
+ * soft rounded pill while it is on ([lit]: a hint shown, a game replaying). [label] is what
+ * screen readers say.
  */
 @Composable
 fun RowScope.BoardAction(
     label: String,
-    icon: ImageVector,
+    icon: ActionIcon,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    highlight: Color? = null,
+    lit: Boolean = false,
 ) {
-    val on = enabled && highlight != null
-    val color = when {
-        !enabled -> Arcade.Faint.copy(alpha = 0.5f)
-        highlight != null -> highlight
-        else -> Arcade.TextSoft
-    }
-    val pill by animateColorAsState(if (on) Arcade.Surface2 else Color.Transparent, label = "action")
+    val pill by animateColorAsState(if (lit) Arcade.Surface2 else Color.Transparent, label = "action")
+    var taps by remember { mutableIntStateOf(0) }
     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(width = 64.dp, height = 44.dp)
+                .size(width = 64.dp, height = 48.dp)
                 .clip(CircleShape)
                 .background(pill)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .clickable(enabled = enabled, role = Role.Button) {
+                    taps++
+                    onClick()
+                }
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+            // What is on keeps its colours, even when it cannot be asked for again.
+            ActionPicture(icon, Modifier.size(31.dp), enabled = enabled || lit, lit = lit, plays = taps)
         }
     }
 }
@@ -188,73 +195,73 @@ fun BoardTextAction(label: String, onClick: () -> Unit, enabled: Boolean = true)
 /** Previous and next through the moves already played, never past the last one. */
 @Composable
 fun RowScope.BrowseActions(browsing: MoveBrowsing) {
-    BoardAction(tr("Previous", "Précédent"), AppIcons.Back, browsing::back, enabled = browsing.canGoBack)
-    BoardAction(tr("Next", "Suivant"), AppIcons.ChevronRight, browsing::forward, enabled = browsing.canGoForward)
+    BoardAction(tr("Previous", "Précédent"), ActionIcon.PREVIOUS, browsing::back, enabled = browsing.canGoBack)
+    BoardAction(tr("Next", "Suivant"), ActionIcon.NEXT, browsing::forward, enabled = browsing.canGoForward)
 }
 
 /** "Options" in a [BoardActionBar]: what is used less often (resign, take back, flip…) waits in an [OptionsSheet]. */
 @Composable
 fun RowScope.OptionsAction(onClick: () -> Unit, enabled: Boolean = true) {
-    BoardAction(tr("Options", "Options"), AppIcons.Menu, onClick, enabled = enabled)
+    BoardAction(tr("Options", "Options"), ActionIcon.OPTIONS, onClick, enabled = enabled)
 }
 
 /** One choice of an [OptionsSheet]; [danger] is for what ends the game. */
 @Immutable
 class BoardOption(
     val label: String,
+    val icon: ActionIcon,
     val onClick: () -> Unit,
     val enabled: Boolean = true,
     val danger: Boolean = false,
 )
 
 /**
- * The options of a board screen, in a card over the middle of the screen. Choosing one closes
- * the card first; a tap outside it or Back closes it too.
+ * The options of a board screen, on a sheet that comes up from the bar they are opened
+ * from: the game waits in a picture at its top, then each option is a tile with its own.
+ * Choosing one closes the sheet first; a tap outside it or Back closes it too.
  */
 @Composable
 fun OptionsSheet(options: List<BoardOption>, onDismiss: () -> Unit) {
     PlatformBackHandler(enabled = true, onBack = onDismiss)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Arcade.Scrim)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .padding(horizontal = 40.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(Arcade.Surface)
-                // Taps inside the card stay inside.
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .padding(vertical = 10.dp)
-                .testTag("options"),
-        ) {
-            for (option in options) OptionRow(option, onDismiss)
+    var open by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { open = true }
+    ArtSheet(open, tag = "options", onDismiss = onDismiss, height = 118.dp, title = tr("Options", "Options"), picture = { interlude() }) {
+        for (pair in options.chunked(2)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (option in pair) OptionTile(option, onDismiss, Modifier.weight(1f).fillMaxHeight())
+            }
         }
     }
 }
 
 @Composable
-private fun OptionRow(option: BoardOption, onDismiss: () -> Unit) {
-    val color = when {
-        !option.enabled -> Arcade.Faint.copy(alpha = 0.6f)
-        option.danger -> Arcade.RedInk
-        else -> Arcade.Text
-    }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
+private fun OptionTile(option: BoardOption, onDismiss: () -> Unit, modifier: Modifier) {
+    val danger = option.danger && option.enabled
+    Column(
+        modifier
+            .heightIn(min = 96.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (danger) lerp(Arcade.Surface2, Arcade.Red, 0.16f) else Arcade.Surface2)
             .clickable(enabled = option.enabled, role = Role.Button) {
                 onDismiss()
                 option.onClick()
-            },
-        contentAlignment = Alignment.Center,
+            }
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        Text(option.label, style = ArcadeType.Strong, color = color, maxLines = 1)
+        ActionPicture(option.icon, Modifier.size(42.dp), enabled = option.enabled, moves = true)
+        Text(
+            option.label,
+            style = ArcadeType.Label,
+            color = when {
+                !option.enabled -> Arcade.Faint
+                danger -> Arcade.RedInk
+                else -> Arcade.Text
+            },
+            maxLines = 2,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -292,7 +299,7 @@ fun BoardOverlay(
         ) {
             if (closable && onDismiss != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    RoundIconButton(AppIcons.Close, tr("Close", "Fermer"), onDismiss)
+                    RoundIconButton(ActionIcon.CLOSE, tr("Close", "Fermer"), onDismiss)
                 }
             }
             content()

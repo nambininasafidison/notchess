@@ -63,6 +63,9 @@ import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
 import app.notchess.ui.PlayerProfile
 import app.notchess.ui.StoredReview
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
+import app.notchess.ui.art.MoveMark
 import app.notchess.ui.art.Scene
 import app.notchess.ui.art.ScoreMedal
 import app.notchess.ui.art.hourglassEmblem
@@ -70,7 +73,6 @@ import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.SquareTint
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
@@ -273,12 +275,17 @@ private const val RETRY_MAX = 20
 private fun RetryPanel(reviews: List<StoredReview>, filter: MistakeFilter, onFilter: (MistakeFilter) -> Unit, onRetry: () -> Unit) {
     val language = LocalLanguage.current
     Panel(Modifier.testTag("retry")) {
-        Text(tr("Retry my mistakes", "Refaire mes erreurs"), style = ArcadeType.TitleSmall, color = Arcade.Text)
-        Text(
-            tr("Replay the critical moments of your games and find a better move.", "Rejoue les moments critiques de tes parties et trouve un meilleur coup."),
-            style = ArcadeType.BodySmall,
-            color = Arcade.Muted,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ActionPicture(ActionIcon.TARGET, Modifier.size(48.dp), moves = true)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(tr("Retry my mistakes", "Refaire mes erreurs"), style = ArcadeType.TitleSmall, color = Arcade.Text)
+                Text(
+                    tr("Replay the critical moments of your games and find a better move.", "Rejoue les moments critiques de tes parties et trouve un meilleur coup."),
+                    style = ArcadeType.BodySmall,
+                    color = Arcade.Muted,
+                )
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (f in MistakeFilter.entries) {
                 val count = reviews.count { f.qualities == null || it.quality in f.qualities }
@@ -312,7 +319,7 @@ private fun RetryPanel(reviews: List<StoredReview>, filter: MistakeFilter, onFil
         ArcadeButton(
             tr("Replay", "Rejouer") + " (${formatNumber(minOf(count, RETRY_MAX))})",
             onRetry,
-            icon = AppIcons.Restart,
+            icon = ActionIcon.RESTART,
             enabled = count > 0,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -337,7 +344,7 @@ private fun DuePanel(due: Int, onStart: () -> Unit) {
                 )
             }
         }
-        ArcadeButton(tr("Review now", "Réviser maintenant"), onStart, icon = AppIcons.Play, modifier = Modifier.fillMaxWidth())
+        ArcadeButton(tr("Review now", "Réviser maintenant"), onStart, icon = ActionIcon.PLAY, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -410,7 +417,7 @@ private fun ReviewCard(review: StoredReview, now: Long, onClick: () -> Unit) {
                     review.played?.let { BoardArrow(it.from, it.to, style.color) },
                     if (showBest) BoardArrow(review.best.from, review.best.to, Arcade.Green) else null,
                 ),
-                badges = listOfNotNull(review.played?.let { BoardBadge(it.to, review.quality.symbol, style.color, style.ink) }),
+                badges = listOfNotNull(review.played?.let { BoardBadge(it.to, MoveMark.of(review.quality)) }),
                 modifier = Modifier.width(104.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -472,7 +479,7 @@ private fun Drill(viewModel: ReviewDrillViewModel) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RoundIconButton(AppIcons.Close, tr("Stop the review", "Arrêter la révision"), viewModel::close)
+            RoundIconButton(ActionIcon.CLOSE, tr("Stop the review", "Arrêter la révision"), viewModel::close)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row {
                     Text(
@@ -533,9 +540,9 @@ private fun Drill(viewModel: ReviewDrillViewModel) {
                         else -> emptyList()
                     },
                     badges = when {
-                        right -> listOf(BoardBadge(answer!!.to, "✓", Arcade.Green))
-                        stage == DrillStage.WRONG && answer != null -> listOf(BoardBadge(answer.to, "✗", Arcade.Red))
-                        stage == DrillStage.ASKING && lastTry != null -> listOf(BoardBadge(lastTry.to, "✗", Arcade.Red))
+                        right -> listOf(BoardBadge(answer!!.to, MoveMark.RIGHT))
+                        stage == DrillStage.WRONG && answer != null -> listOf(BoardBadge(answer.to, MoveMark.WRONG))
+                        stage == DrillStage.ASKING && lastTry != null -> listOf(BoardBadge(lastTry.to, MoveMark.WRONG))
                         else -> emptyList()
                     },
                     tints = if (viewModel.hinted && stage == DrillStage.ASKING) listOf(SquareTint(best.from, Arcade.Green, 0.55f)) else emptyList(),
@@ -557,13 +564,13 @@ private fun Drill(viewModel: ReviewDrillViewModel) {
                     shownLine != null -> ArcadeButton(
                         tr("Back to the position", "Retour à la position"),
                         viewModel::closeLine,
-                        icon = AppIcons.Back,
+                        icon = ActionIcon.PREVIOUS,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     stage == DrillStage.RIGHT || stage == DrillStage.WRONG -> {
                         val last = viewModel.number >= viewModel.total
                         val nextLabel = if (last) tr("See the results", "Voir le bilan") else tr("Next", "Suivant")
-                        ArcadeButton(nextLabel, viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+                        ArcadeButton(nextLabel, viewModel::next, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth())
                     }
                     stage == DrillStage.CONTEXT -> QuietButton(tr("Skip", "Passer"), viewModel::skipContext, modifier = Modifier.fillMaxWidth())
                 }
@@ -572,23 +579,23 @@ private fun Drill(viewModel: ReviewDrillViewModel) {
         BoardActionBar {
             when {
                 shownLine != null -> {
-                    BoardAction(tr("Previous", "Précédent"), AppIcons.Back, { viewModel.stepLine(forward = false) }, enabled = shownLine.shown > 0)
-                    BoardAction(tr("Next", "Suivant"), AppIcons.ChevronRight, { viewModel.stepLine(forward = true) }, enabled = shownLine.shown < shownLine.moves.size)
+                    BoardAction(tr("Previous", "Précédent"), ActionIcon.PREVIOUS, { viewModel.stepLine(forward = false) }, enabled = shownLine.shown > 0)
+                    BoardAction(tr("Next", "Suivant"), ActionIcon.NEXT, { viewModel.stepLine(forward = true) }, enabled = shownLine.shown < shownLine.moves.size)
                 }
                 stage == DrillStage.RIGHT || stage == DrillStage.WRONG -> {
                     BoardAction(
                         tr("Why was it a mistake?", "Pourquoi était-ce une erreur ?"),
-                        AppIcons.Help,
+                        ActionIcon.WHY,
                         viewModel::showWhy,
                         enabled = review.played != null && position.isLegal(review.played),
                     )
-                    BoardAction(tr("Best line", "La bonne suite"), AppIcons.Play, viewModel::showBest)
+                    BoardAction(tr("Best line", "La bonne suite"), ActionIcon.PLAY, viewModel::showBest)
                 }
                 else -> {
                     val asking = stage == DrillStage.ASKING
-                    BoardAction(tr("Hint", "Indice"), AppIcons.Bulb, viewModel::hint, enabled = asking && !viewModel.hinted, highlight = if (viewModel.hinted) Arcade.YellowInk else null)
-                    BoardAction(tr("Why not this move?", "Pourquoi pas ce coup ?"), AppIcons.Help, viewModel::showWhyTry, enabled = asking && viewModel.lastTry != null)
-                    BoardAction(tr("Solution", "Solution"), AppIcons.Eye, viewModel::reveal, enabled = asking)
+                    BoardAction(tr("Hint", "Indice"), ActionIcon.HINT, viewModel::hint, enabled = asking && !viewModel.hinted, lit = viewModel.hinted)
+                    BoardAction(tr("Why not this move?", "Pourquoi pas ce coup ?"), ActionIcon.WHY, viewModel::showWhyTry, enabled = asking && viewModel.lastTry != null)
+                    BoardAction(tr("Solution", "Solution"), ActionIcon.SOLUTION, viewModel::reveal, enabled = asking)
                 }
             }
         }
@@ -735,7 +742,7 @@ private fun DrillEnd(viewModel: ReviewDrillViewModel, profile: PlayerProfile, no
 
 @Composable
 private fun DrillResults(viewModel: ReviewDrillViewModel, stillDue: Int, nextDue: Long?, now: Long) {
-    ScoreMedal("${viewModel.firstTry}/${viewModel.positions}", perfect = viewModel.firstTry == viewModel.positions)
+    ScoreMedal(viewModel.firstTry, viewModel.positions)
     Text(
         tr("found at the first try", "trouvées du premier coup"),
         style = ArcadeType.BodySmall,
@@ -766,10 +773,10 @@ private fun DrillResults(viewModel: ReviewDrillViewModel, stillDue: Int, nextDue
     )
     Spacer(Modifier.height(4.dp))
     if (stillDue > 0) {
-        ArcadeButton(tr("Replay them", "Les rejouer"), viewModel::start, icon = AppIcons.Restart, modifier = Modifier.fillMaxWidth())
+        ArcadeButton(tr("Replay them", "Les rejouer"), viewModel::start, icon = ActionIcon.RESTART, modifier = Modifier.fillMaxWidth())
         QuietButton(tr("Done", "Terminé"), viewModel::close, modifier = Modifier.fillMaxWidth())
     } else {
-        ArcadeButton(tr("Done", "Terminé"), viewModel::close, icon = AppIcons.Check, modifier = Modifier.fillMaxWidth())
+        ArcadeButton(tr("Done", "Terminé"), viewModel::close, icon = ActionIcon.CHECK, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -788,7 +795,7 @@ private fun EmptyReviews(onPlay: () -> Unit) {
             movableSide = null,
             lastMove = Move.fromUci("c6d4"),
             arrows = listOf(BoardArrow(Squares.parse("f3"), Squares.parse("e5"), Arcade.Red)),
-            badges = listOf(BoardBadge(Squares.parse("e5"), "??", Arcade.Red)),
+            badges = listOf(BoardBadge(Squares.parse("e5"), MoveMark.BLUNDER)),
             modifier = Modifier.width(220.dp).padding(top = 8.dp),
         )
         Text(
@@ -803,6 +810,6 @@ private fun EmptyReviews(onPlay: () -> Unit) {
             color = Arcade.Muted,
             textAlign = TextAlign.Center,
         )
-        ArcadeButton(tr("Play a game", "Jouer une partie"), onPlay, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+        ArcadeButton(tr("Play a game", "Jouer une partie"), onPlay, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
     }
 }

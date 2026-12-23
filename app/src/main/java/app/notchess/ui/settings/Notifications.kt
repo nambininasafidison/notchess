@@ -26,11 +26,13 @@ import app.notchess.data.Reminders
 import app.notchess.data.SettingsRepository
 import app.notchess.data.UpdateRepository
 import app.notchess.ui.PlatformResumeEffect
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.chime
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArtSheet
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.QuietButton
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.components.SheetActions
 import app.notchess.ui.components.SheetPoints
 import app.notchess.ui.components.SheetTitle
@@ -55,13 +57,14 @@ fun NotificationsSection(settings: SettingsRepository, reminders: Reminders, acc
     }
 
     Panel {
-        Text(tr("Notifications", "Notifications"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+        SectionLabel(ActionIcon.BELL, tr("Notifications", "Notifications"))
         val reminding = settings.reminderEnabled && allowed
         ToggleRow(
             title = tr("Daily reminder", "Rappel quotidien"),
             detail = tr("One notification a day, never more.", "Une notification par jour, jamais plus."),
             checked = reminding,
             onChange = { enabled -> if (enabled) withAccess { settings.remind(true, reminders) } else settings.remind(false, reminders) },
+            icon = ActionIcon.CALENDAR,
         )
         if (reminding) {
             HourPicker(
@@ -78,6 +81,7 @@ fun NotificationsSection(settings: SettingsRepository, reminders: Reminders, acc
                 detail = tr("One notification per version.", "Une notification par version."),
                 checked = updates.notifies && updates.automatic && allowed,
                 onChange = { enabled -> if (enabled) withAccess { updates.changeNotifies(true) } else updates.changeNotifies(false) },
+                icon = ActionIcon.ROCKET,
             )
         }
         if (refused) {
@@ -89,7 +93,7 @@ fun NotificationsSection(settings: SettingsRepository, reminders: Reminders, acc
             QuietButton(
                 tr("Open the phone's settings", "Ouvrir les réglages du téléphone"),
                 onClick = access::openSettings,
-                icon = AppIcons.Bell,
+                icon = ActionIcon.BELL,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -118,7 +122,7 @@ fun NotificationsSheet(
         Text(tr("You can change this in the settings.", "Tu peux changer cela dans les réglages."), style = ArcadeType.Caption, color = Arcade.Muted)
         SheetActions(
             accept = tr("Turn on", "Activer"),
-            icon = AppIcons.Bell,
+            icon = ActionIcon.BELL,
             onAccept = {
                 settings.markNotificationsProposed()
                 access.request { granted ->
@@ -147,14 +151,14 @@ private fun HourPicker(hour: Int, onChange: (Int) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(tr("Every day at", "Chaque jour à"), style = ArcadeType.Body, color = Arcade.TextSoft, modifier = Modifier.weight(1f))
-        StepButton("−", tr("Earlier", "Plus tôt")) { onChange((hour + 23) % 24) }
+        StepButton(ActionIcon.LESS, tr("Earlier", "Plus tôt")) { onChange((hour + 23) % 24) }
         Text("${hour.toString().padStart(2, '0')}:00", style = ArcadeType.Title, color = Arcade.Text)
-        StepButton("+", tr("Later", "Plus tard")) { onChange((hour + 1) % 24) }
+        StepButton(ActionIcon.MORE, tr("Later", "Plus tard")) { onChange((hour + 1) % 24) }
     }
 }
 
 @Composable
-private fun StepButton(symbol: String, description: String, onClick: () -> Unit) {
+private fun StepButton(icon: ActionIcon, description: String, onClick: () -> Unit) {
     Box(
         Modifier
             .size(40.dp)
@@ -164,6 +168,6 @@ private fun StepButton(symbol: String, description: String, onClick: () -> Unit)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(symbol, style = ArcadeType.Title, color = Arcade.Text)
+        ActionPicture(icon, Modifier.size(20.dp))
     }
 }

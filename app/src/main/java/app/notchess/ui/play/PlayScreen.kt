@@ -22,9 +22,9 @@ import app.notchess.core.online.TimeControl
 import app.notchess.core.play.GameSetup
 import app.notchess.core.play.SessionSnapshot
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.art.ActionIcon
 import app.notchess.ui.art.Scene
 import app.notchess.ui.board.ChessBoard
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Appear
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Panel
@@ -87,7 +87,7 @@ fun PlayScreen(
             CompositionLocalProvider(LocalSetupColors provides SetupColors.OnPanel) {
                 ClockPicker(freeBoardClock, onFreeBoardClock, Modifier.testTag("free-board-clock"))
             }
-            ArcadeButton(tr("Open the board", "Ouvrir l'échiquier"), onOpenFreeBoard, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(tr("Open the board", "Ouvrir l'échiquier"), onOpenFreeBoard, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth())
         }
 
         Appear(3) { OnlineCard(onPlayOnline) }

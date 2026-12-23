@@ -12,8 +12,8 @@ import app.notchess.core.coach.EngineLadder
 import app.notchess.core.course.Curriculum
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.play.GameConfig
-import app.notchess.core.play.GameSetup
 import app.notchess.core.play.GameSession
+import app.notchess.core.play.GameSetup
 import app.notchess.core.play.GameSummary
 import app.notchess.core.play.Phase
 import app.notchess.core.play.PremoveMode
@@ -197,6 +197,14 @@ class GameViewModel(
     fun resign() {
         confirmingResign = false
         session?.resign()
+    }
+
+    /** Calls off a game the player has not started: it is neither rated nor kept. True if it did. */
+    fun abort(): Boolean {
+        if (session?.abort() != true) return false
+        premoves = emptyList()
+        if (stageGame == null) profiles.saveGame(null)
+        return true
     }
 
     fun retryEngine() = session?.retryEngine()

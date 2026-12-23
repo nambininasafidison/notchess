@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,15 +42,19 @@ import app.notchess.core.review.GameRecord
 import app.notchess.data.AppServices
 import app.notchess.data.LichessLogin
 import app.notchess.ui.PlatformResumeEffect
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.Scene
 import app.notchess.ui.art.globeEmblem
-import app.notchess.ui.components.AppIcons
+import app.notchess.ui.art.rendezvous
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.Panel
+import app.notchess.ui.components.PanelPicture
 import app.notchess.ui.components.QuietButton
 import app.notchess.ui.components.ScenePage
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.i18n.localized
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.report.GameRow
@@ -176,15 +181,15 @@ fun LinkControls(login: LichessLogin, extraMessage: String? = null) {
     when (login.step) {
         LichessLogin.Step.LINKING -> LoadingEmblem(tr("Linking…", "Liaison…"), Modifier.fillMaxWidth(), size = 56.dp)
         LichessLogin.Step.BROWSER -> {
-            NoticeLine(tr("Finish in your browser…", "Termine dans ton navigateur…"), Arcade.CobaltInk)
+            NoticeLine(tr("Finish in your browser…", "Termine dans ton navigateur…"), Arcade.CobaltInk, icon = ActionIcon.GLOBE)
             ButtonPair(
                 { QuietButton(tr("Cancel", "Annuler"), login::cancel, modifier = Modifier.fillMaxWidth()) },
                 { QuietButton(tr("Open again", "Rouvrir"), login::start, modifier = Modifier.fillMaxWidth()) },
             )
         }
         LichessLogin.Step.IDLE -> {
-            (login.error?.localized() ?: extraMessage)?.let { NoticeLine(it, Arcade.RedInk) }
-            ArcadeButton(tr("Link Lichess", "Relier Lichess"), login::start, icon = OnlineIcons.Globe, modifier = Modifier.fillMaxWidth())
+            (login.error?.localized() ?: extraMessage)?.let { NoticeLine(it, Arcade.RedInk, icon = ActionIcon.WARNING) }
+            ArcadeButton(tr("Link Lichess", "Relier Lichess"), login::start, icon = ActionIcon.GLOBE, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -209,12 +214,13 @@ private fun LobbyPage(
                     if (n == 1) "1 partie de Lichess ajoutée à tes parties." else "$n parties de Lichess ajoutées à tes parties.",
                 ),
                 Arcade.GreenInk,
+                icon = ActionIcon.IMPORT,
             )
         }
         Panel(Modifier.testTag("time-controls")) {
-            Text(tr("Time control", "Cadence"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+            SectionLabel(ActionIcon.RAPID, tr("Time control", "Cadence"))
             for ((speed, choices) in TimeControl.PRESETS) {
-                Text(speedLabel(speed), style = ArcadeType.Caption, color = Arcade.Muted)
+                SpeedLabel(speed)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (choice in choices) {
                         ChoiceTile(
@@ -230,7 +236,7 @@ private fun LobbyPage(
             }
         }
         Panel {
-            Text(tr("Opponent", "Adversaire"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+            SectionLabel(ActionIcon.SWORDS, tr("Opponent", "Adversaire"))
             // One full-width row each: the names never get cut, even on a small phone.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (option in OnlineOpponent.entries) {
@@ -244,6 +250,11 @@ private fun LobbyPage(
                             OnlineOpponent.ANYONE -> tr("A player found by Lichess", "Un joueur trouvé par Lichess")
                             OnlineOpponent.FRIEND -> tr("A challenge by their Lichess username", "Un défi par son nom Lichess")
                             OnlineOpponent.AI -> tr("Stockfish on Lichess, levels 1 to 8", "Stockfish sur Lichess, niveaux 1 à 8")
+                        },
+                        icon = when (option) {
+                            OnlineOpponent.ANYONE -> ActionIcon.GLOBE
+                            OnlineOpponent.FRIEND -> ActionIcon.FRIEND
+                            OnlineOpponent.AI -> ActionIcon.ENGINE
                         },
                         selected = option == viewModel.opponent,
                         onClick = { viewModel.selectOpponent(option) },
@@ -278,7 +289,7 @@ private fun LobbyPage(
                     modifier = Modifier.testTag("on-lichess-note"),
                 )
             }
-            viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
+            viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk, icon = ActionIcon.WARNING) }
             ArcadeButton(
                 when (way) {
                     PlayWay.SEEK -> tr("Find an opponent", "Trouver un adversaire")
@@ -287,14 +298,14 @@ private fun LobbyPage(
                     PlayWay.ON_LICHESS -> tr("Play on Lichess", "Jouer sur Lichess")
                 },
                 viewModel::start,
-                icon = if (way == PlayWay.ON_LICHESS) OnlineIcons.Globe else AppIcons.Play,
+                icon = if (way == PlayWay.ON_LICHESS) ActionIcon.GLOBE else ActionIcon.PLAY,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         if (recent.isNotEmpty()) {
             val now = remember(recent) { System.currentTimeMillis() }
             Panel {
-                Text(tr("Your last online games", "Tes dernières parties en ligne"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+                SectionLabel(ActionIcon.REPORT, tr("Your last online games", "Tes dernières parties en ligne"))
                 for (game in recent) GameRow(game, now, onOpenReport)
             }
         }
@@ -312,7 +323,7 @@ private fun AiLevel(level: Int, onSelect: (Int) -> Unit) {
             .background(Arcade.Surface2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LevelButton("−", tr("Weaker", "Moins fort"), enabled = level > LichessPlay.AI_LEVELS.first) { onSelect(level - 1) }
+        LevelButton(ActionIcon.LESS, tr("Weaker", "Moins fort"), enabled = level > LichessPlay.AI_LEVELS.first) { onSelect(level - 1) }
         Text(
             tr("Level $level", "Niveau $level"),
             style = ArcadeType.Strong,
@@ -320,12 +331,12 @@ private fun AiLevel(level: Int, onSelect: (Int) -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f).testTag("ai-level"),
         )
-        LevelButton("+", tr("Stronger", "Plus fort"), enabled = level < LichessPlay.AI_LEVELS.last) { onSelect(level + 1) }
+        LevelButton(ActionIcon.MORE, tr("Stronger", "Plus fort"), enabled = level < LichessPlay.AI_LEVELS.last) { onSelect(level + 1) }
     }
 }
 
 @Composable
-private fun LevelButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+private fun LevelButton(icon: ActionIcon, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .size(48.dp)
@@ -334,7 +345,7 @@ private fun LevelButton(symbol: String, description: String, enabled: Boolean, o
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(symbol, style = ArcadeType.Title, color = if (enabled) Arcade.Text else Arcade.Faint)
+        ActionPicture(icon, Modifier.size(22.dp), enabled = enabled)
     }
 }
 
@@ -342,9 +353,10 @@ private fun LevelButton(symbol: String, description: String, enabled: Boolean, o
 private fun WaitingPage(caption: String, detail: String?, onCancel: (() -> Unit)?, username: String?, onBack: () -> Unit) {
     OnlinePage(lichessLine(username), onBack) {
         Panel {
-            LoadingEmblem(caption, Modifier.fillMaxWidth().padding(vertical = 16.dp), size = 96.dp)
+            PanelPicture(Scene.ONLINE.world, 168.dp, { rendezvous() })
+            Text(caption, style = ArcadeType.Title, color = Arcade.Text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             if (detail != null) {
-                Text(detail, style = ArcadeType.TitleSmall, color = Arcade.Text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(detail, style = ArcadeType.Body, color = Arcade.TextSoft, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             if (onCancel != null) QuietButton(tr("Cancel", "Annuler"), onCancel, modifier = Modifier.fillMaxWidth())
         }
@@ -355,6 +367,24 @@ private fun lichessLine(username: String?): String = username?.let { "Lichess ·
 
 @Composable
 fun ratedLabel(rated: Boolean): String = if (rated) tr("Rated", "Classée") else tr("Casual", "Amicale")
+
+/** The picture of a speed; without a clock, the endless band. */
+fun speedIcon(speed: Speed?): ActionIcon = when (speed) {
+    Speed.BULLET -> ActionIcon.BULLET
+    Speed.BLITZ -> ActionIcon.BLITZ
+    Speed.RAPID -> ActionIcon.RAPID
+    Speed.CLASSICAL -> ActionIcon.CLASSICAL
+    null -> ActionIcon.NO_CLOCK
+}
+
+/** A speed, over its time controls. */
+@Composable
+fun SpeedLabel(speed: Speed, color: Color = Arcade.Muted) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        ActionPicture(speedIcon(speed), Modifier.size(20.dp))
+        Text(speedLabel(speed), style = ArcadeType.Caption, color = color)
+    }
+}
 
 @Composable
 fun speedLabel(speed: Speed): String = when (speed) {

@@ -30,9 +30,9 @@ internal enum class Scene(val world: Int, private val lay: ArtBuilder.(Cast) -> 
     IMPORT(8, { arrivals() }),
     SETTINGS(4, { workshop() }),
     ABOUT(1, { place(1) }),
-    WON(4, { triumph(ArtPiece.KING, cx + 40f) }),
-    LOST(1, { setback(ArtPiece.KING, cx + 40f) }),
-    DRAWN(3, { truce(cx + 40f) }),
+    WON(4, { triumph(ArtPiece.KING) }),
+    LOST(1, { setback(ArtPiece.KING) }),
+    DRAWN(3, { truce() }),
     ;
 
     val colors: WorldColors get() = WorldColors.of(world)
@@ -282,7 +282,7 @@ private fun ArtBuilder.hourglassGarden() {
 }
 
 /** A small board on a card, [s] half its side. */
-private fun ArtBuilder.positionCard(x: Float, y: Float, s: Float) {
+internal fun ArtBuilder.positionCard(x: Float, y: Float, s: Float) {
     box(tones.shade, x + 0.7f, y + s + 1.3f, s * 2.3f, s * 2.3f, 2.4f)
     box(tones.gleam, x, y + s * 1.15f, s * 2.3f, s * 2.3f, 2.4f)
     val c = s * 2 / 4
@@ -663,7 +663,7 @@ internal fun ArtBuilder.triumph(piece: ArtPiece, x: Float = cx) {
 /** A setback: the player's [piece] under a passing shower, the sun already behind it; 100 units tall. */
 internal fun ArtBuilder.setback(piece: ArtPiece, x: Float = cx) {
     stars(34, 511)
-    sun(x + 46f, 34f, 15f)
+    sun(x + 34f, 32f, 14f)
     hills(tones.far, 80f, 6f, 2.2f, 0.7f)
     hills(tones.mid, 87f, 4f, 1.7f, 2f)
     // Rain, only under its cloud.

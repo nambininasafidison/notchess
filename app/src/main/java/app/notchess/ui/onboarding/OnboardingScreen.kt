@@ -45,13 +45,14 @@ import app.notchess.core.course.Curriculum
 import app.notchess.data.PuzzleRepository
 import app.notchess.data.SettingsRepository
 import app.notchess.data.SoundPlayer
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.ArtPiece
 import app.notchess.ui.art.ArtTones
 import app.notchess.ui.art.Scene
 import app.notchess.ui.art.pieceEmblem
 import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.ChessBoard
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardArea
 import app.notchess.ui.components.BoardTextAction
@@ -60,6 +61,7 @@ import app.notchess.ui.components.LoadingEmblem
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.RisingKing
 import app.notchess.ui.components.ScenePage
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.components.confetti
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
@@ -155,7 +157,7 @@ private fun Welcome(settings: SettingsRepository, onNext: () -> Unit) {
             ArcadeButton(
                 tr("Let's go", "C'est parti"),
                 onClick = onNext,
-                icon = AppIcons.ArrowRight,
+                icon = ActionIcon.CONTINUE,
                 modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             )
         }
@@ -184,7 +186,7 @@ private fun LevelChoice(onLevel: (SelfAssessedLevel) -> Unit, onTest: () -> Unit
             ArcadeButton(
                 tr("Take the placement test · 2 min", "Passer le test de niveau · 2 min"),
                 onClick = onTest,
-                icon = AppIcons.Target,
+                icon = ActionIcon.TARGET,
                 modifier = Modifier.fillMaxWidth(),
             )
             LevelCard(ArtPiece.PAWN, tr("I'm new to chess", "Je découvre les échecs"), tr("Start from the rules", "On part des règles")) {
@@ -221,7 +223,7 @@ private fun LevelCard(piece: ArtPiece, title: String, detail: String, onClick: (
             Text(title, style = ArcadeType.Strong, color = Arcade.Text)
             Text(detail, style = ArcadeType.Caption, color = Arcade.Muted)
         }
-        androidx.compose.material3.Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+        ActionPicture(ActionIcon.NEXT, Modifier.size(20.dp))
     }
 }
 
@@ -313,7 +315,7 @@ private fun PlacementResult(placement: Placement, onDone: (Placement) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             WorldScene(world.number, scene)
-            Text(tr("Your starting level", "Ton niveau de départ"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+            SectionLabel(ActionIcon.VICTORY, tr("Your starting level", "Ton niveau de départ"))
             Text(formatNumber(placement.gameElo), style = ArcadeType.Display, color = Arcade.Text)
             val worldTitle = world.title(LocalLanguage.current)
             Text(
@@ -330,7 +332,7 @@ private fun PlacementResult(placement: Placement, onDone: (Placement) -> Unit) {
             ArcadeButton(
                 tr("Start training", "Commencer"),
                 onClick = { onDone(placement) },
-                icon = AppIcons.ArrowRight,
+                icon = ActionIcon.CONTINUE,
                 modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             )
         }

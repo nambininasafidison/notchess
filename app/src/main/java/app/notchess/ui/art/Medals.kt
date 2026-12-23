@@ -24,15 +24,16 @@ internal fun WorldMedal(number: Int, modifier: Modifier = Modifier, piece: ArtPi
     ArtPicture(WorldColors.of(number), Arcade.palette, modifier.popIn()) { medal(number, piece) }
 }
 
-/** An exercise's [score]; between golden laurels when it is [perfect]. */
+/** An exercise's score, [found] out of [asked], in a laurel whose leaves turn to gold with it. */
 @Composable
-internal fun ScoreMedal(score: String, perfect: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.size(if (perfect) 170.dp else 112.dp), contentAlignment = Alignment.Center) {
-        if (perfect) {
-            ArtPicture(WorldColors.of(SCORE_WORLD), Arcade.palette, Modifier.fillMaxSize()) {
-                laurel(cx, 50f, 40f, GoldTones)
-                glints(cx, 46f, 44f, 38f, 8, 23, tones.warm, 3.6f)
-            }
+internal fun ScoreMedal(found: Int, asked: Int, modifier: Modifier = Modifier) {
+    val perfect = found == asked
+    val share = if (asked == 0) 0f else found.toFloat() / asked
+    val night = !Arcade.isLight
+    Box(modifier.size(170.dp), contentAlignment = Alignment.Center) {
+        ArtPicture(WorldColors.of(SCORE_WORLD), Arcade.palette, Modifier.fillMaxSize()) {
+            laurel(cx, 50f, 40f, GoldTones, share, if (night) NightLeaves else DayLeaves)
+            if (perfect) glints(cx, 46f, 44f, 38f, 8, 23, tones.warm, 3.6f)
         }
         Box(
             Modifier
@@ -42,10 +43,14 @@ internal fun ScoreMedal(score: String, perfect: Boolean, modifier: Modifier = Mo
                 .background(if (perfect) Arcade.Green else Arcade.Surface2),
             contentAlignment = Alignment.Center,
         ) {
-            Text(score, style = ArcadeType.Display, color = if (perfect) Color.White else Arcade.Text)
+            Text("$found/$asked", style = ArcadeType.Display, color = if (perfect) Color.White else Arcade.Text)
         }
     }
 }
+
+/** Leaves still to earn, by day and by night. */
+private val DayLeaves = PieceTones(Color(0xFFEFF1FA), Color(0xFFDDE1F1), Color(0xFFCCD2E8), Color(0xFFB9C0DC), Color(0xFF8E97BB))
+private val NightLeaves = PieceTones(Color(0xFF515B85), Color(0xFF434C74), Color(0xFF384064), Color(0xFF2D3454), Color(0xFF1C2138))
 
 /** The world whose colours light a perfect score: a green one, as its disc. */
 private const val SCORE_WORLD = 8

@@ -18,6 +18,7 @@ import app.notchess.core.engine.SearchLimits
 import app.notchess.core.engine.SearchRequest
 import app.notchess.core.engine.StopSignal
 import app.notchess.core.online.TimeControl
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.random.Random
 
 /** Settings of a game against the engine. */
 data class GameConfig(
@@ -69,7 +69,7 @@ data class GameSummary(
     val result: GameResult,
     /** 1 win, 0.5 draw, 0 loss. */
     val playerScore: Double,
-    /** Rated game: no help taken (undo, hint). */
+    /** Rated game: the player made a move, and took no help (undo, hint). */
     val rated: Boolean,
     val aids: Int,
     val opponentElo: Int,
@@ -156,6 +156,10 @@ data class SessionState(
                 moves[moves.size - 2].side == config.playerSide
             else -> false
         }
+
+    /** The player has not made a move yet: leaving now calls the game off instead of losing it. */
+    val canAbort: Boolean
+        get() = (phase == Phase.PLAYER_TURN || phase == Phase.OPPONENT_TURN) && moves.none { it.side == config.playerSide }
 }
 
 /** What the app does with game events (saving, Elo). */
@@ -309,6 +313,15 @@ class GameSession(
         finish()
     }
 
+    /** Calls off a game the player has not started: no result, nothing to rate. True if it did. */
+    fun abort(): Boolean {
+        if (!_state.value.canAbort) return false
+        close()
+        phase = Phase.OVER
+        publish()
+        return true
+    }
+
     /** Restarts the engine after a failure. */
     fun retryEngine() {
         if (phase != Phase.ENGINE_ERROR) return
@@ -431,7 +444,7 @@ class GameSession(
             summary = GameSummary(
                 result = result,
                 playerScore = result.scoreFor(config.playerSide),
-                rated = aids == 0,
+                rated = aids == 0 && game.moves.any { it.side == config.playerSide },
                 aids = aids,
                 opponentElo = config.opponentElo,
             )

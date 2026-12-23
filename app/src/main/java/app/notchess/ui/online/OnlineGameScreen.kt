@@ -41,11 +41,11 @@ import app.notchess.core.online.GameStatus
 import app.notchess.core.online.LichessPlayer
 import app.notchess.core.online.OnlineGame
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.ActionIcon
 import app.notchess.ui.art.Scene
 import app.notchess.ui.art.globeEmblem
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.PieceVectors
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
 import app.notchess.ui.components.BoardActionBar
@@ -58,6 +58,7 @@ import app.notchess.ui.components.Emblem
 import app.notchess.ui.components.EndingHeader
 import app.notchess.ui.components.GameEnding
 import app.notchess.ui.components.MaterialLine
+import app.notchess.ui.components.MomentHeader
 import app.notchess.ui.components.OptionsAction
 import app.notchess.ui.components.OptionsSheet
 import app.notchess.ui.components.Panel
@@ -132,9 +133,9 @@ fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenRepor
                 OptionsAction(onClick = { optionsOpen = true })
                 if (game.isOver && endClosed) {
                     viewModel.reportId?.let { id ->
-                        BoardAction(tr("Game report", "Bilan de la partie"), AppIcons.Trend, onClick = { onOpenReport(id) })
+                        BoardAction(tr("Game report", "Bilan de la partie"), ActionIcon.REPORT, onClick = { onOpenReport(id) })
                     }
-                    BoardAction(tr("New game", "Nouvelle partie"), AppIcons.Restart, onClick = viewModel::newGame)
+                    BoardAction(tr("New game", "Nouvelle partie"), ActionIcon.RESTART, onClick = viewModel::newGame)
                 }
                 BrowseActions(browsing)
             }
@@ -156,19 +157,19 @@ fun OnlineGameScreen(viewModel: OnlineViewModel, onBack: () -> Unit, onOpenRepor
             OptionsSheet(
                 listOfNotNull(
                     if (game.canAbort) {
-                        BoardOption(tr("Abort the game", "Annuler la partie"), viewModel::abort, enabled = playing)
+                        BoardOption(tr("Abort the game", "Annuler la partie"), ActionIcon.ABORT, viewModel::abort, enabled = playing)
                     } else {
-                        BoardOption(tr("Offer a draw", "Proposer la nulle"), viewModel::offerDraw, enabled = viewModel.canOfferDraw)
+                        BoardOption(tr("Offer a draw", "Proposer la nulle"), ActionIcon.AGREE, viewModel::offerDraw, enabled = viewModel.canOfferDraw)
                     },
                     when {
                         game.canAbort -> null
-                        game.takebackAskedByMe -> BoardOption(tr("Cancel the takeback request", "Annuler la demande de reprise"), viewModel::cancelTakeback)
-                        else -> BoardOption(tr("Ask for a takeback", "Demander une reprise"), viewModel::askTakeback, enabled = game.canAskTakeback)
+                        game.takebackAskedByMe -> BoardOption(tr("Cancel the takeback request", "Annuler la demande de reprise"), ActionIcon.CLOSE, viewModel::cancelTakeback)
+                        else -> BoardOption(tr("Ask for a takeback", "Demander une reprise"), ActionIcon.UNDO, viewModel::askTakeback, enabled = game.canAskTakeback)
                     },
-                    if (viewModel.canClaim) BoardOption(tr("Claim victory", "Réclamer la victoire"), { viewModel.claim(victory = true) }) else null,
-                    if (viewModel.canClaim) BoardOption(tr("Claim a draw", "Réclamer la nulle"), { viewModel.claim(victory = false) }) else null,
-                    BoardOption(tr("Flip the board", "Tourner l'échiquier"), viewModel::flip),
-                    BoardOption(tr("Resign", "Abandonner"), viewModel::askResign, enabled = playing && !game.canAbort, danger = true),
+                    if (viewModel.canClaim) BoardOption(tr("Claim victory", "Réclamer la victoire"), ActionIcon.VICTORY, { viewModel.claim(victory = true) }) else null,
+                    if (viewModel.canClaim) BoardOption(tr("Claim a draw", "Réclamer la nulle"), ActionIcon.AGREE, { viewModel.claim(victory = false) }) else null,
+                    BoardOption(tr("Flip the board", "Tourner l'échiquier"), ActionIcon.FLIP, viewModel::flip),
+                    BoardOption(tr("Resign", "Abandonner"), ActionIcon.RESIGN, viewModel::askResign, enabled = playing && !game.canAbort, danger = true),
                 ),
                 onDismiss = { optionsOpen = false },
             )
@@ -186,7 +187,7 @@ private fun GameTopBar(game: OnlineGame, onBack: (() -> Unit)?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (onBack != null) RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+        if (onBack != null) RoundIconButton(ActionIcon.PREVIOUS, tr("Back", "Retour"), onBack)
         Emblem(Scene.ONLINE.world, size = 44.dp) { globeEmblem() }
         Column(Modifier.weight(1f)) {
             Text(
@@ -320,10 +321,10 @@ fun formatClock(ms: Long, language: Language): String {
 private fun StatusLine(game: OnlineGame, viewModel: OnlineViewModel) {
     val message = viewModel.message
     when {
-        message != null -> NoticeLine(message.localized(), Arcade.RedInk, maxLines = 1)
-        viewModel.opponentGone -> NoticeLine(tr("Your opponent left the game.", "Ton adversaire a quitté la partie."), Arcade.OrangeInk, maxLines = 1)
-        viewModel.drawOffers.byMe -> NoticeLine(tr("Draw offered.", "Nulle proposée."), Arcade.YellowInk, maxLines = 1)
-        game.takebackAskedByMe -> NoticeLine(tr("Takeback requested.", "Reprise demandée."), Arcade.YellowInk, maxLines = 1)
+        message != null -> NoticeLine(message.localized(), Arcade.RedInk, maxLines = 1, icon = ActionIcon.WARNING)
+        viewModel.opponentGone -> NoticeLine(tr("Your opponent left the game.", "Ton adversaire a quitté la partie."), Arcade.OrangeInk, maxLines = 1, icon = ActionIcon.WARNING)
+        viewModel.drawOffers.byMe -> NoticeLine(tr("Draw offered.", "Nulle proposée."), Arcade.YellowInk, maxLines = 1, icon = ActionIcon.AGREE)
+        game.takebackAskedByMe -> NoticeLine(tr("Takeback requested.", "Reprise demandée."), Arcade.YellowInk, maxLines = 1, icon = ActionIcon.UNDO)
         viewModel.pendingMove != null -> NoticeLine(tr("Move sent…", "Coup envoyé…"), Arcade.Muted, maxLines = 1)
         game.isMyTurn -> NoticeLine(tr("Your move", "À toi de jouer"), Arcade.GreenInk, maxLines = 1)
         else -> NoticeLine(tr("Your opponent is thinking…", "Ton adversaire réfléchit…"), Arcade.Muted, maxLines = 1)
@@ -333,7 +334,7 @@ private fun StatusLine(game: OnlineGame, viewModel: OnlineViewModel) {
 @Composable
 private fun ResignPanel(viewModel: OnlineViewModel) {
     Panel {
-        Text(tr("Resign this game?", "Abandonner la partie ?"), style = ArcadeType.TitleSmall, color = Arcade.Text)
+        MomentHeader(ActionIcon.RESIGN, tr("Resign this game?", "Abandonner la partie ?"), tr("It will count as a loss.", "Elle comptera comme une défaite."))
         ButtonPair(
             {
                 ArcadeButton(
@@ -354,7 +355,7 @@ private fun ResignPanel(viewModel: OnlineViewModel) {
 @Composable
 private fun DrawOfferPanel(viewModel: OnlineViewModel) {
     Panel {
-        Text(tr("Your opponent offers a draw", "Ton adversaire propose la nulle"), style = ArcadeType.TitleSmall, color = Arcade.Text)
+        MomentHeader(ActionIcon.AGREE, tr("Your opponent offers a draw", "Ton adversaire propose la nulle"))
         ButtonPair(
             {
                 ArcadeButton(
@@ -369,14 +370,14 @@ private fun DrawOfferPanel(viewModel: OnlineViewModel) {
             },
             { QuietButton(tr("Decline", "Refuser"), viewModel::declineDraw, modifier = Modifier.fillMaxWidth()) },
         )
-        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
+        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk, icon = ActionIcon.WARNING) }
     }
 }
 
 @Composable
 private fun TakebackPanel(viewModel: OnlineViewModel) {
     Panel {
-        Text(tr("Your opponent asks for a takeback", "Ton adversaire demande une reprise"), style = ArcadeType.TitleSmall, color = Arcade.Text)
+        MomentHeader(ActionIcon.UNDO, tr("Your opponent asks for a takeback", "Ton adversaire demande une reprise"))
         ButtonPair(
             {
                 ArcadeButton(
@@ -391,7 +392,7 @@ private fun TakebackPanel(viewModel: OnlineViewModel) {
             },
             { QuietButton(tr("Decline", "Refuser"), { viewModel.answerTakeback(accept = false) }, modifier = Modifier.fillMaxWidth()) },
         )
-        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
+        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk, icon = ActionIcon.WARNING) }
     }
 }
 
@@ -399,7 +400,7 @@ private fun TakebackPanel(viewModel: OnlineViewModel) {
 @Composable
 private fun ClaimPanel(viewModel: OnlineViewModel) {
     Panel {
-        Text(tr("Your opponent left the game", "Ton adversaire a quitté la partie"), style = ArcadeType.TitleSmall, color = Arcade.Text)
+        MomentHeader(ActionIcon.VICTORY, tr("Your opponent left the game", "Ton adversaire a quitté la partie"))
         ArcadeButton(
             tr("Claim victory", "Réclamer la victoire"),
             { viewModel.claim(victory = true) },
@@ -410,7 +411,7 @@ private fun ClaimPanel(viewModel: OnlineViewModel) {
             { QuietButton(tr("Claim a draw", "Réclamer la nulle"), { viewModel.claim(victory = false) }, modifier = Modifier.fillMaxWidth()) },
             { QuietButton(tr("Wait", "Attendre"), viewModel::postponeClaim, modifier = Modifier.fillMaxWidth()) },
         )
-        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
+        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk, icon = ActionIcon.WARNING) }
     }
 }
 
@@ -427,14 +428,13 @@ private fun EndPanel(game: OnlineGame, viewModel: OnlineViewModel, onBack: () ->
         if (score != null) {
             EndingHeader(GameEnding.of(score), title, color, endReason(game))
         } else {
-            Text(title, style = ArcadeType.Title, color = color)
-            endReason(game)?.let { Text(it, style = ArcadeType.BodySmall, color = Arcade.Muted) }
+            MomentHeader(ActionIcon.ABORT, title, endReason(game))
         }
         // The report analyses the game with the engine: both sides' moves, the mistakes to review.
         viewModel.reportId?.let { id ->
-            ArcadeButton(tr("Game report", "Bilan de la partie"), { onOpenReport(id) }, icon = AppIcons.Trend, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(tr("Game report", "Bilan de la partie"), { onOpenReport(id) }, icon = ActionIcon.REPORT, modifier = Modifier.fillMaxWidth())
         }
-        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk) }
+        viewModel.message?.let { NoticeLine(it.localized(), Arcade.RedInk, icon = ActionIcon.WARNING) }
         ButtonPair(
             { QuietButton(tr("New game", "Nouvelle partie"), viewModel::newGame, modifier = Modifier.fillMaxWidth()) },
             { QuietButton(tr("Back", "Retour"), onBack, modifier = Modifier.fillMaxWidth()) },

@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.ArtBuilder
 import app.notchess.ui.art.ArtPicture
 import app.notchess.ui.art.ArtPiece
@@ -23,6 +27,8 @@ import app.notchess.ui.art.ArtTones
 import app.notchess.ui.art.setback
 import app.notchess.ui.art.triumph
 import app.notchess.ui.art.truce
+import app.notchess.ui.art.vista
+import app.notchess.ui.art.world
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
 import app.notchess.ui.theme.WorldColors
@@ -58,6 +64,20 @@ internal fun EndingHeader(ending: GameEnding, title: String, color: Color, detai
         Column(Modifier.fillMaxWidth(0.62f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = ArcadeType.Headline, color = color)
             if (detail != null) Text(detail, style = ArcadeType.BodySmall, color = Arcade.TextSoft)
+        }
+    }
+}
+
+/** At the top of a [Panel]: what is asked or what happened, [title] and [detail], beside its [icon] in the open country of its world. */
+@Composable
+internal fun MomentHeader(icon: ActionIcon, title: String, detail: String? = null, height: Dp = 120.dp) {
+    PanelPicture(icon.world, height, { vista(w - 54f) }) {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxWidth(0.64f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = ArcadeType.TitleSmall, color = Arcade.Text)
+                if (detail != null) Text(detail, style = ArcadeType.BodySmall, color = Arcade.TextSoft)
+            }
+            ActionPicture(icon, Modifier.align(Alignment.CenterEnd).offset(x = -(height * 0.54f - 36.dp - PANEL_SIDE)).size(72.dp), moves = true)
         }
     }
 }

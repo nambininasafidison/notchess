@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -37,10 +35,12 @@ import app.notchess.core.Language
 import app.notchess.core.play.PremoveMode
 import app.notchess.data.Appearance
 import app.notchess.data.SettingsRepository
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.Scene
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ScenePage
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -67,7 +67,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Panel {
-            Text(tr("Language", "Langue"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+            SectionLabel(ActionIcon.LANGUAGE, tr("Language", "Langue"))
             for (language in Language.entries) {
                 LanguageOption(
                     language = language,
@@ -86,24 +86,26 @@ fun SettingsScreen(
         }
 
         Panel {
-            Text(tr("Board", "Échiquier"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+            SectionLabel(ActionIcon.BOARD, tr("Board", "Échiquier"))
             ToggleRow(
                 title = tr("Sounds", "Sons"),
                 detail = tr("Moves, captures and the coach's answers.", "Coups, prises et réponses du coach."),
                 checked = settings.soundsEnabled,
                 onChange = settings::setSounds,
+                icon = ActionIcon.SOUND,
             )
             ToggleRow(
                 title = tr("Coordinates", "Coordonnées"),
                 detail = tr("Files and ranks along the board.", "Colonnes et rangées au bord de l'échiquier."),
                 checked = settings.showCoordinates,
                 onChange = settings::setCoordinates,
+                icon = ActionIcon.COORDINATES,
             )
             PremoveSetting(settings.premoveMode, settings::selectPremoveMode)
         }
 
         Panel {
-            Text(tr("Appearance", "Apparence"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+            SectionLabel(ActionIcon.LIGHT, tr("Appearance", "Apparence"))
             ChoiceSetting(
                 title = tr("Theme", "Thème"),
                 detail = tr("Light or dark, in the whole app.", "Clair ou sombre, dans toute l'application."),
@@ -118,6 +120,13 @@ fun SettingsScreen(
                     }
                 },
                 onSelect = settings::selectAppearance,
+                picture = { option ->
+                    when (option) {
+                        Appearance.SYSTEM -> ActionIcon.SYSTEM
+                        Appearance.LIGHT -> ActionIcon.LIGHT
+                        Appearance.DARK -> ActionIcon.DARK
+                    }
+                },
             )
         }
 
@@ -132,7 +141,9 @@ fun SettingsScreen(
                     .clickable(role = Role.Button, onClick = onOpenAbout)
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                ActionPicture(ActionIcon.ABOUT, Modifier.size(34.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("About Notchess", "À propos de Notchess"), style = ArcadeType.Strong, color = Arcade.Text)
                     Text(
@@ -141,7 +152,7 @@ fun SettingsScreen(
                         color = Arcade.Muted,
                     )
                 }
-                Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+                ActionPicture(ActionIcon.NEXT, Modifier.size(20.dp))
             }
         }
     } }
@@ -164,6 +175,7 @@ private fun PremoveSetting(mode: PremoveMode, onSelect: (PremoveMode) -> Unit) {
             }
         },
         onSelect = onSelect,
+        icon = ActionIcon.PREMOVE,
     )
 }
 
@@ -177,11 +189,17 @@ private fun <T> ChoiceSetting(
     tag: String,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
+    /** The picture over each choice. */
+    picture: ((T) -> ActionIcon)? = null,
+    icon: ActionIcon? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-        Column {
-            Text(title, style = ArcadeType.Strong, color = Arcade.Text)
-            Text(detail, style = ArcadeType.Caption, color = Arcade.Muted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (icon != null) ActionPicture(icon, Modifier.size(32.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = ArcadeType.Strong, color = Arcade.Text)
+                Text(detail, style = ArcadeType.Caption, color = Arcade.Muted)
+            }
         }
         Row(
             Modifier
@@ -197,14 +215,17 @@ private fun <T> ChoiceSetting(
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .height(if (picture != null) 76.dp else 40.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(if (isSelected) Arcade.CobaltSoft else Color.Transparent)
                         .semantics { this.selected = isSelected }
                         .clickable(role = Role.RadioButton) { onSelect(option) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label(option), style = ArcadeType.Label, color = if (isSelected) Arcade.Text else Arcade.TextSoft, maxLines = 1)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (picture != null) ActionPicture(picture(option), Modifier.size(34.dp), moves = isSelected)
+                        Text(label(option), style = ArcadeType.Label, color = if (isSelected) Arcade.Text else Arcade.TextSoft, maxLines = 1)
+                    }
                 }
             }
         }
@@ -233,13 +254,13 @@ private fun LanguageOption(language: Language, selected: Boolean, onSelect: () -
             color = if (selected) Arcade.TextSoft else Arcade.Muted,
         )
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            if (selected) Icon(AppIcons.Check, contentDescription = null, tint = Arcade.GreenInk, modifier = Modifier.size(20.dp))
+            if (selected) ActionPicture(ActionIcon.CHECK, Modifier.size(20.dp))
         }
     }
 }
 
 @Composable
-internal fun ToggleRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit, icon: ActionIcon? = null) {
     val on = tr("On", "Activé")
     val off = tr("Off", "Désactivé")
     Row(
@@ -251,6 +272,7 @@ internal fun ToggleRow(title: String, detail: String, checked: Boolean, onChange
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (icon != null) ActionPicture(icon, Modifier.size(32.dp), moves = checked)
         Column(Modifier.weight(1f)) {
             Text(title, style = ArcadeType.Strong, color = Arcade.Text)
             Text(detail, style = ArcadeType.Caption, color = Arcade.Muted)

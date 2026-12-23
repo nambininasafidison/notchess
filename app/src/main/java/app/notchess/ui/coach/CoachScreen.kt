@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -17,15 +18,17 @@ import androidx.compose.ui.unit.dp
 import app.notchess.core.course.Curriculum
 import app.notchess.core.review.GameRecord
 import app.notchess.ui.PlayerProfile
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.Scene
 import app.notchess.ui.components.AnimatedNumber
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Appear
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.Panel
 import app.notchess.ui.components.ProgressBar
 import app.notchess.ui.components.RoundIconButton
 import app.notchess.ui.components.ScenePage
+import app.notchess.ui.components.SectionLabel
 import app.notchess.ui.components.appear
 import app.notchess.ui.components.formatNumber
 import app.notchess.ui.i18n.LocalLanguage
@@ -56,7 +59,7 @@ fun CoachScreen(
         Scene.COACH,
         title = tr("Your coach", "Ton coach"),
         cast = profile.cast,
-        action = { RoundIconButton(AppIcons.Settings, tr("Settings", "Réglages"), onOpenSettings) },
+        action = { RoundIconButton(ActionIcon.SETTINGS, tr("Settings", "Réglages"), onOpenSettings) },
     ) { Column(
         Modifier
             .fillMaxSize()
@@ -65,7 +68,7 @@ fun CoachScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Panel(Modifier.appear(1)) {
-            Text(tr("Rating", "Classement"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+            SectionLabel(ActionIcon.VICTORY, tr("Rating", "Classement"))
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AnimatedNumber(profile.elo, style = ArcadeType.Display, color = Arcade.Text)
                 Text(
@@ -78,18 +81,18 @@ fun CoachScreen(
         }
 
         Row(Modifier.appear(2), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Stat(tr("Games", "Parties"), formatNumber(profile.gamesPlayed), Arcade.Text, Modifier.weight(1f))
+            Stat(ActionIcon.SWORDS, tr("Games", "Parties"), formatNumber(profile.gamesPlayed), Arcade.Text, Modifier.weight(1f))
             val percent = tr("%", "\u00A0%")
             val accuracy = profile.averageAccuracy?.let { "${kotlin.math.round(it).toInt()}$percent" } ?: "—"
-            Stat(tr("Accuracy", "Précision"), accuracy, Arcade.GreenInk, Modifier.weight(1f))
-            Stat(tr("To review", "À réviser"), formatNumber(profile.reviewsDue), Arcade.CoralInk, Modifier.weight(1f))
+            Stat(ActionIcon.TARGET, tr("Accuracy", "Précision"), accuracy, Arcade.GreenInk, Modifier.weight(1f))
+            Stat(ActionIcon.REVIEW, tr("To review", "À réviser"), formatNumber(profile.reviewsDue), Arcade.CoralInk, Modifier.weight(1f))
         }
 
         Appear(3) { RecentGames(recentGames, onOpenGame, onShowAllGames) }
 
         Panel(Modifier.appear(4)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(tr("Journey", "Parcours"), style = ArcadeType.Label, color = Arcade.CobaltInk)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel(ActionIcon.JOURNEY, tr("Journey", "Parcours"))
                 Text(tr("$done / $total stages", "$done / $total étapes"), style = ArcadeType.Caption, color = Arcade.Muted)
             }
             ProgressBar(done.toFloat() / total)
@@ -97,7 +100,7 @@ fun CoachScreen(
                 Text(tr("Next stage", "Prochaine étape"), style = ArcadeType.Caption, color = Arcade.Muted)
                 Text(next.title(LocalLanguage.current), style = ArcadeType.TitleSmall, color = Arcade.Text)
             }
-            ArcadeButton(tr("See the journey", "Voir le parcours"), onOpenJourney, icon = AppIcons.Map, modifier = Modifier.fillMaxWidth())
+            ArcadeButton(tr("See the journey", "Voir le parcours"), onOpenJourney, icon = ActionIcon.JOURNEY, modifier = Modifier.fillMaxWidth())
         }
 
         if (onImportGames != null) Appear(5) { ImportGamesCard(onImportGames) }
@@ -105,8 +108,9 @@ fun CoachScreen(
 }
 
 @Composable
-private fun Stat(label: String, value: String, color: Color, modifier: Modifier) {
+private fun Stat(icon: ActionIcon, label: String, value: String, color: Color, modifier: Modifier) {
     Panel(modifier) {
+        ActionPicture(icon, Modifier.size(34.dp), moves = true)
         Text(value, style = ArcadeType.Title, color = color)
         Text(label, style = ArcadeType.Caption, color = Arcade.Muted)
     }

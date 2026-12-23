@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,7 +51,10 @@ import app.notchess.data.PuzzleRepository
 import app.notchess.data.PuzzleRun
 import app.notchess.data.SoundPlayer
 import app.notchess.ui.PlatformBackHandler
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.art.ArtBuilder
+import app.notchess.ui.art.MoveMark
 import app.notchess.ui.art.Scene
 import app.notchess.ui.art.ThemeDiagram
 import app.notchess.ui.art.heartEmblem
@@ -62,7 +64,6 @@ import app.notchess.ui.board.BoardArrow
 import app.notchess.ui.board.BoardBadge
 import app.notchess.ui.board.ChessBoard
 import app.notchess.ui.board.SquareTint
-import app.notchess.ui.components.AppIcons
 import app.notchess.ui.components.Appear
 import app.notchess.ui.components.ArcadeButton
 import app.notchess.ui.components.BoardAction
@@ -236,12 +237,7 @@ private fun FamilyHeader(name: String, expanded: Boolean, onToggle: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, style = ArcadeType.TitleSmall, color = Arcade.Text, modifier = Modifier.weight(1f))
-        Icon(
-            AppIcons.ChevronRight,
-            contentDescription = null,
-            tint = if (expanded) Arcade.CobaltInk else Arcade.Muted,
-            modifier = Modifier.size(20.dp).rotate(if (expanded) -90f else 90f),
-        )
+        ActionPicture(ActionIcon.NEXT, Modifier.size(22.dp).rotate(if (expanded) -90f else 90f))
     }
 }
 
@@ -296,18 +292,21 @@ private fun SearchField(value: String, onChange: (String) -> Unit, placeholder: 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(AppIcons.Search, contentDescription = null, tint = Arcade.Muted, modifier = Modifier.size(20.dp))
+                ActionPicture(ActionIcon.ANALYSIS, Modifier.size(26.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Text(placeholder, style = ArcadeType.Body, color = Arcade.Faint, maxLines = 1)
                     inner()
                 }
                 if (value.isNotEmpty()) {
-                    Icon(
-                        AppIcons.Close,
-                        contentDescription = tr("Clear", "Effacer"),
-                        tint = Arcade.Muted,
-                        modifier = Modifier.size(20.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") },
-                    )
+                    val clear = tr("Clear", "Effacer")
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) { onChange("") }
+                            .semantics { contentDescription = clear },
+                        contentAlignment = Alignment.Center,
+                    ) { ActionPicture(ActionIcon.CLOSE, Modifier.size(20.dp)) }
                 }
             }
         },
@@ -398,7 +397,7 @@ private fun ModeRow(
                 Text(tr("Best", "Record"), style = ArcadeType.Caption, color = Arcade.Faint)
             }
         }
-        Icon(AppIcons.ChevronRight, contentDescription = null, tint = Arcade.Faint, modifier = Modifier.size(18.dp))
+        ActionPicture(ActionIcon.NEXT, Modifier.size(18.dp))
     }
 }
 
@@ -487,17 +486,17 @@ private fun ColumnScope.RatedBoard(viewModel: PuzzleViewModel) {
     BoardActionBar {
         BoardAction(
             tr("Hint", "Indice"),
-            AppIcons.Bulb,
+            ActionIcon.HINT,
             onClick = {
                 browsing.live()
                 viewModel.hint()
             },
             enabled = stage == PuzzleStage.SOLVING,
-            highlight = if (viewModel.hintSquare != null) Arcade.YellowInk else null,
+            lit = viewModel.hintSquare != null,
         )
         BoardAction(
             tr("Solution", "Solution"),
-            AppIcons.Eye,
+            ActionIcon.SOLUTION,
             onClick = {
                 browsing.live()
                 viewModel.showSolution()
@@ -540,7 +539,7 @@ private fun ColumnScope.RunBoard(viewModel: PuzzleViewModel, puzzles: PuzzleRepo
                 ArcadeButton(
                     tr("Play again", "Rejouer"),
                     onClick = { viewModel.start(run) },
-                    icon = AppIcons.Restart,
+                    icon = ActionIcon.RESTART,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -587,7 +586,7 @@ private fun SolvingHeader(viewModel: PuzzleViewModel, puzzles: PuzzleRepository,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RoundIconButton(AppIcons.Back, tr("Back", "Retour"), onBack)
+        RoundIconButton(ActionIcon.PREVIOUS, tr("Back", "Retour"), onBack)
         if (run != null) {
             Text(
                 when (run) {
@@ -714,9 +713,9 @@ private fun badges(viewModel: PuzzleViewModel): List<BoardBadge> {
     val wrong = viewModel.wrongMove
     return when {
         viewModel.stage == PuzzleStage.SOLVED && last != null && !viewModel.failed ->
-            listOf(BoardBadge(last.to, "✓", Arcade.Green))
+            listOf(BoardBadge(last.to, MoveMark.RIGHT))
         (viewModel.stage == PuzzleStage.WRONG || viewModel.stage == PuzzleStage.OVER) && wrong != null ->
-            listOf(BoardBadge(wrong.to, "✗", Arcade.Red))
+            listOf(BoardBadge(wrong.to, MoveMark.WRONG))
         else -> emptyList()
     }
 }
@@ -736,7 +735,7 @@ private fun MainButton(viewModel: PuzzleViewModel, onLive: () -> Unit) {
     ) {
         when (viewModel.stage) {
             PuzzleStage.SOLVED ->
-                ArcadeButton(tr("Next puzzle", "Puzzle suivant"), onClick = viewModel::next, icon = AppIcons.ArrowRight, modifier = Modifier.fillMaxWidth())
+                ArcadeButton(tr("Next puzzle", "Puzzle suivant"), onClick = viewModel::next, icon = ActionIcon.CONTINUE, modifier = Modifier.fillMaxWidth())
             PuzzleStage.WRONG ->
                 ArcadeButton(
                     tr("Try again", "Réessayer"),
@@ -744,7 +743,7 @@ private fun MainButton(viewModel: PuzzleViewModel, onLive: () -> Unit) {
                         onLive()
                         viewModel.retry()
                     },
-                    icon = AppIcons.Undo,
+                    icon = ActionIcon.UNDO,
                     modifier = Modifier.fillMaxWidth(),
                 )
             else -> Unit

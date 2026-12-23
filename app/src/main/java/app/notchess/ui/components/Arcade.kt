@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -30,11 +29,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.notchess.ui.art.ActionIcon
+import app.notchess.ui.art.ActionPicture
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.theme.Arcade
 import app.notchess.ui.theme.ArcadeType
@@ -85,7 +85,7 @@ fun ArcadeButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: ActionIcon? = null,
     color: Color = Arcade.Coral,
     shadow: Color = Arcade.CoralShadow,
     contentColor: Color = Arcade.OnCoral,
@@ -111,8 +111,8 @@ fun ArcadeButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
+                ActionPicture(icon, Modifier.size(24.dp), enabled = enabled, on = face.takeIf { enabled })
+                Spacer(Modifier.width(9.dp))
             }
             Text(text, style = ArcadeType.Strong, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -125,7 +125,7 @@ fun QuietButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: ActionIcon? = null,
     height: Dp = 48.dp,
     color: Color = Arcade.Surface2,
     contentColor: Color = Arcade.Text,
@@ -141,8 +141,8 @@ fun QuietButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            ActionPicture(icon, Modifier.size(24.dp), on = color.takeIf { contentColor == Color.White && color != Arcade.Surface2 })
+            Spacer(Modifier.width(9.dp))
         }
         Text(text, style = ArcadeType.Strong, color = contentColor, maxLines = 1)
     }
@@ -151,12 +151,11 @@ fun QuietButton(
 /** Round navigation button (back, close). */
 @Composable
 fun RoundIconButton(
-    icon: ImageVector,
+    icon: ActionIcon,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color = Arcade.Surface,
-    contentColor: Color = Arcade.TextSoft,
 ) {
     Box(
         modifier
@@ -167,7 +166,7 @@ fun RoundIconButton(
             .semanticsLabel(contentDescription),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
+        ActionPicture(icon, Modifier.size(24.dp))
     }
 }
 
@@ -233,3 +232,29 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, color: Color = A
 @Composable
 @ReadOnlyComposable
 fun formatNumber(value: Int): String = LocalLanguage.current.formatNumber(value)
+
+/** The name of a part of a page, beside its picture. */
+@Composable
+fun SectionLabel(icon: ActionIcon, text: String, modifier: Modifier = Modifier, color: Color = Arcade.CobaltInk) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        ActionPicture(icon, Modifier.size(24.dp))
+        Text(text, style = ArcadeType.Label, color = color)
+    }
+}
+
+/** What a list or a page has to say when it has nothing to show, beside a picture. */
+@Composable
+fun PictureNote(icon: ActionIcon, text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Arcade.Surface)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        ActionPicture(icon, Modifier.size(42.dp), moves = true)
+        Text(text, style = ArcadeType.BodySmall, color = Arcade.TextSoft, modifier = Modifier.weight(1f))
+    }
+}
