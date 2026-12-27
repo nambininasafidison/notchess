@@ -58,7 +58,7 @@ data class World(
  * The full journey, from the rules to the strongest engine. Each world teaches its themes,
  * drills them (only first-try answers count), tests them, sends the player against
  * Stockfish a little below the boss, reviews their mistakes, then ends with a boss match:
- * four of the last five games won against a measured engine level. The bosses climb from
+ * four wins out of five games against a measured engine level. The bosses climb from
  * beginner level to Stockfish at its strongest: clearing the last world means beating it.
  *
  * Stage ids never change (saved progress refers to them): stages added to a world after
@@ -94,7 +94,7 @@ object Curriculum {
     /** A world's game stage: this much below its boss. */
     private const val GAME_BELOW_BOSS = 150
 
-    /** Wins that beat a boss, among the last [BOSS_GAMES] games against it. */
+    /** Wins a boss match asks for, out of [BOSS_GAMES]. */
     const val BOSS_WINS = 4
     const val BOSS_GAMES = 5
 

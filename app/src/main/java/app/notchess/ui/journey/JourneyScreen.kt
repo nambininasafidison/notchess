@@ -119,6 +119,10 @@ import app.notchess.ui.components.popIn
 import app.notchess.ui.components.popOn
 import app.notchess.ui.components.semanticsLabel
 import app.notchess.ui.game.BossGames
+import app.notchess.ui.game.bossNext
+import app.notchess.ui.game.bossRule
+import app.notchess.ui.game.bossStakes
+import app.notchess.ui.game.bossTally
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
@@ -378,10 +382,7 @@ private fun coachReason(stage: Stage, world: World, match: BossMatch?): String =
                 "Gagne ${Curriculum.BOSS_WINS} parties sur ${Curriculum.BOSS_GAMES} contre Stockfish $elo pour ouvrir le monde suivant.",
             )
         } else {
-            tr(
-                "Wins against Stockfish $elo: ${match.wins} of ${Curriculum.BOSS_WINS}. Your last ${Curriculum.BOSS_GAMES} games count.",
-                "Victoires contre Stockfish $elo : ${match.wins} sur ${Curriculum.BOSS_WINS}. Tes ${Curriculum.BOSS_GAMES} dernières parties comptent.",
-            )
+            bossProgress(match)
         }
     }
     stage.kind == StageKind.GAME -> tr(
@@ -402,6 +403,20 @@ private fun coachReason(stage: Stage, world: World, match: BossMatch?): String =
         val worldTitle = world.title(LocalLanguage.current)
         tr("World ${world.number} · $worldTitle", "Monde ${world.number} · $worldTitle")
     }
+}
+
+/** Where a boss match stands: the next game and the wins, then what is at stake; for a lost one, why it is back to zero. */
+@Composable
+private fun bossProgress(match: BossMatch): String {
+    if (match.isLost) {
+        val missed = match.played - match.wins
+        return tr(
+            "Last match lost: $missed games lost or drawn. You start again from zero.",
+            "Dernier match perdu : $missed parties perdues ou nulles. Tu repars de zéro.",
+        )
+    }
+    val game = tr("Game ${match.nextGame} of ${Curriculum.BOSS_GAMES}", "Partie ${match.nextGame} sur ${Curriculum.BOSS_GAMES}")
+    return "$game · ${bossTally(match)}. ${bossStakes(match)}"
 }
 
 /** Today's plan: a few tasks, each one tap away. */
@@ -1162,17 +1177,14 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, canResume: (Stage)
                             val games = Curriculum.BOSS_GAMES
                             val match = profile.bossMatches[s.id]
                             when {
-                                match != null -> tr(
-                                    "Wins against Stockfish $elo: ${match.wins} of $wins. Your last $games games count, even days apart.",
-                                    "Victoires contre Stockfish $elo : ${match.wins} sur $wins. Tes $games dernières parties comptent, même espacées.",
-                                )
+                                match != null -> bossProgress(match)
                                 early -> tr(
-                                    "Skip ahead: win $wins games out of $games against Stockfish $elo to open world ${world.number} now.",
-                                    "Prends de l'avance : gagne $wins parties sur $games contre Stockfish $elo pour ouvrir le monde ${world.number} tout de suite.",
+                                    "Skip ahead: win $wins games out of $games against Stockfish $elo to open world ${world.number} now. ${bossRule()}",
+                                    "Prends de l'avance : gagne $wins parties sur $games contre Stockfish $elo pour ouvrir le monde ${world.number} tout de suite. ${bossRule()}",
                                 )
                                 else -> tr(
-                                    "A match against Stockfish $elo: win $wins games out of $games, colours alternating, to open the next world. They can be days apart.",
-                                    "Un match contre Stockfish $elo : gagne $wins parties sur $games, en alternant les couleurs, pour ouvrir le monde suivant. Elles peuvent être espacées.",
+                                    "A match against Stockfish $elo: win $wins games out of $games, colours alternating, to open the next world. ${bossRule()}",
+                                    "Un match contre Stockfish $elo : gagne $wins parties sur $games, en alternant les couleurs, pour ouvrir le monde suivant. ${bossRule()}",
                                 )
                             }
                         }
@@ -1225,8 +1237,7 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, canResume: (Stage)
                             s.kind == StageKind.REVIEW -> tr("Review", "Réviser")
                             s.kind == StageKind.MASTERY -> tr("Take the test", "Passer le contrôle")
                             s.kind == StageKind.GAME -> tr("Play", "Jouer")
-                            profile.bossMatches[s.id] != null -> tr("Next game", "Partie suivante")
-                            else -> tr("Challenge the boss", "Défier le boss")
+                            else -> profile.bossMatches[s.id]?.let { bossNext(it) } ?: tr("Challenge the boss", "Défier le boss")
                         },
                         onClick = { onStart(s) },
                         icon = if (state == StageState.DONE) ActionIcon.RESTART else ActionIcon.PLAY,

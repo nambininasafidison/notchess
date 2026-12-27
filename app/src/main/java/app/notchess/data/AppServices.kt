@@ -41,8 +41,4 @@ class AppServices(
     val masters: MastersDatabase = MastersDatabase(http, accounts),
     /** New versions of the app; none are looked for by default. */
     val updates: UpdateRepository = UpdateRepository(InMemoryStore(), HttpClient.OFFLINE, UpdateInstaller.NONE, version, MainScope()),
-) {
-    init {
-        profiles.countPastBossGames(history.games)
-    }
-}
+)

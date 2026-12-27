@@ -71,6 +71,7 @@ internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
                 when {
                     !game.isBoss -> if (outcome.won) tr("Stage cleared!", "Étape validée !") else tr("Not yet", "Pas encore")
                     match == null || match.isWon -> tr("Boss beaten!", "Boss battu !")
+                    match.isLost -> tr("Match lost", "Match perdu")
                     else -> bossTally(match)
                 },
                 style = ArcadeType.Title,
@@ -86,12 +87,14 @@ internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
                 !game.isBoss && outcome.won -> tr("You beat Stockfish $elo. The boss is next.", "Tu as battu Stockfish $elo. Place au boss.")
                 !game.isBoss -> tr("Beat Stockfish $elo once to clear this stage.", "Bats Stockfish $elo une fois pour valider l'étape.")
                 match == null -> ""
+                match.isLost -> bossStakes(match)
                 !match.isWon -> {
                     val white = match.nextSide == Side.WHITE
-                    tr(
-                        "Win ${Curriculum.BOSS_WINS} of your last ${Curriculum.BOSS_GAMES} games to beat Stockfish $elo. Next game with ${if (white) "White" else "Black"}.",
-                        "Gagne ${Curriculum.BOSS_WINS} de tes ${Curriculum.BOSS_GAMES} dernières parties pour battre Stockfish $elo. La prochaine se joue avec les ${if (white) "Blancs" else "Noirs"}.",
+                    val coming = tr(
+                        "Game ${match.nextGame} of ${Curriculum.BOSS_GAMES} is next, with ${if (white) "White" else "Black"}.",
+                        "Partie ${match.nextGame} sur ${Curriculum.BOSS_GAMES} ensuite, avec les ${if (white) "Blancs" else "Noirs"}.",
                     )
+                    "$coming ${bossStakes(match)}"
                 }
                 game.early -> tr("World ${game.world} is open: jump in.", "Le monde ${game.world} est ouvert : fonce.")
                 next > Curriculum.worlds.size -> tr(
@@ -106,12 +109,44 @@ internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
     }
 }
 
-/** The wins that count against a boss, out of those that beat it. */
+/** What a boss match asks for, and what sends it back to zero. */
+@Composable
+internal fun bossRule(): String {
+    val limit = Curriculum.BOSS_GAMES - Curriculum.BOSS_WINS + 1
+    return tr(
+        "After $limit games lost or drawn, the match starts again from zero.",
+        "À $limit parties perdues ou nulles, le match repart de zéro.",
+    )
+}
+
+/** How many games of [match] can still be missed, or why it goes back to zero. */
+@Composable
+internal fun bossStakes(match: BossMatch): String = when {
+    match.isLost -> {
+        val missed = match.played - match.wins
+        tr(
+            "$missed games lost or drawn: ${Curriculum.BOSS_WINS} wins out of ${Curriculum.BOSS_GAMES} are out of reach. The match starts again from zero.",
+            "$missed parties perdues ou nulles : ${Curriculum.BOSS_WINS} victoires sur ${Curriculum.BOSS_GAMES} ne sont plus possibles. Le match repart de zéro.",
+        )
+    }
+    match.missesLeft == 0 -> tr(
+        "No game left to miss: a defeat or a draw, and you start again from zero.",
+        "Tu n'as plus droit à l'erreur : défaite ou nulle, tu repars de zéro.",
+    )
+    else -> bossRule()
+}
+
+/** The button that goes on with [match]. */
+@Composable
+internal fun bossNext(match: BossMatch): String =
+    if (match.isLost) tr("New match", "Nouveau match") else tr("Next game", "Partie suivante")
+
+/** The wins of a boss match, out of those it asks for. */
 @Composable
 internal fun bossTally(match: BossMatch): String =
     tr("Wins: ${match.wins} of ${Curriculum.BOSS_WINS}", "Victoires : ${match.wins} sur ${Curriculum.BOSS_WINS}")
 
-/** The last games against a boss, oldest first: a tick for a win, a cross otherwise, then the places still free. */
+/** The games of a boss match, in order: a tick for a win, the scales for a draw, a cross for a defeat, then those left to play. */
 @Composable
 internal fun BossGames(match: BossMatch, modifier: Modifier = Modifier) {
     val tally = bossTally(match)
@@ -120,16 +155,15 @@ internal fun BossGames(match: BossMatch, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (i in 0 until Curriculum.BOSS_GAMES) {
-            val won = match.recent.getOrNull(i)
-            val color = when (won) {
-                true -> Arcade.Green.copy(alpha = 0.2f)
-                false -> Arcade.Red.copy(alpha = 0.16f)
-                null -> Arcade.Surface2
+            val score = match.games.getOrNull(i)
+            val (color, icon) = when (score) {
+                null -> Arcade.Surface2 to null
+                1.0 -> Arcade.Green.copy(alpha = 0.2f) to ActionIcon.CHECK
+                0.0 -> Arcade.Red.copy(alpha = 0.16f) to ActionIcon.ABORT
+                else -> Arcade.Yellow.copy(alpha = 0.24f) to ActionIcon.AGREE
             }
             Box(Modifier.size(34.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-                if (won != null) {
-                    ActionPicture(if (won) ActionIcon.CHECK else ActionIcon.ABORT, Modifier.size(18.dp), moves = i == match.recent.lastIndex)
-                }
+                if (icon != null) ActionPicture(icon, Modifier.size(20.dp), moves = i == match.games.lastIndex)
             }
         }
     }
