@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.notchess.core.Material
 import app.notchess.core.coach.EngineSettings
-import app.notchess.core.course.Curriculum
+import app.notchess.core.course.BossMatch
 import app.notchess.core.play.Phase
 import app.notchess.core.play.PremoveMode
 import app.notchess.core.play.Premoves
@@ -113,7 +113,7 @@ fun GameScreen(
                 .testTag("game")
                 .semantics { stateDescription = "${state.phase.name}:${state.moves.size}" + hintState(state) + premoveState(viewModel.premoves) },
         ) {
-            TopBar(state, viewModel.stageGame, viewModel.matchGame, onBack.takeIf { !playing })
+            TopBar(state, viewModel.stageGame, viewModel.outcome?.match ?: viewModel.match, onBack.takeIf { !playing })
             BoardArea(reserve = PLAYER_STRIP_HEIGHT * 2 + 44.dp) { slot ->
                 val opponent = state.config.opponentElo
                 // Looking back at an earlier position: nothing to play there, no hint drawn.
@@ -215,7 +215,7 @@ fun GameScreen(
                         analysisFailed = viewModel.analysisFailed,
                         onRetryAnalysis = viewModel::retryAnalysis,
                         onNewGame = viewModel::newGame,
-                        newGameLabel = if (outcome?.match?.isOver == false) tr("Next game", "Partie suivante") else null,
+                        newGameLabel = if (outcome?.match?.isWon == false) tr("Next game", "Partie suivante") else null,
                         onBack = onBack,
                         onReport = if (onOpenReport != null && reportId != null) ({ onOpenReport(reportId) }) else null,
                     )
@@ -243,14 +243,14 @@ fun GameScreen(
 }
 
 @Composable
-private fun TopBar(state: SessionState, stageGame: StageGame?, matchGame: Int, onBack: (() -> Unit)?) {
+private fun TopBar(state: SessionState, stageGame: StageGame?, match: BossMatch?, onBack: (() -> Unit)?) {
     val title = when {
         stageGame?.isBoss == true -> tr("Boss of world ${stageGame.world}", "Boss du monde ${stageGame.world}")
         stageGame != null -> tr("World ${stageGame.world} game", "Partie du monde ${stageGame.world}")
         else -> tr("Against Stockfish", "Contre Stockfish")
     }
     val kind = when {
-        stageGame?.isBoss == true -> tr("Game $matchGame of ${Curriculum.BOSS_GAMES}", "Partie $matchGame sur ${Curriculum.BOSS_GAMES}")
+        match != null -> bossTally(match)
         stageGame != null -> null
         state.aids > 0 -> tr("Unrated game", "Partie non classée")
         else -> tr("Rated game", "Partie classée")

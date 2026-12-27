@@ -65,7 +65,7 @@ class NoticeTest {
         val player = AndroidServices.get(context).profiles.profile
         for (picture in NoticePicture.entries) {
             val title = frenchSpacing("Le boss du monde 2 t'attend (${picture.ordinal})")
-            val text = frenchSpacing("Stockfish 769 : 2 victoires sur 3 ouvrent le monde 3, et la suite du Parcours.")
+            val text = frenchSpacing("Stockfish 769 : 4 victoires sur 5 ouvrent le monde 3, et la suite du Parcours.")
             phone.show(
                 Notice(NoticeKind.GOALS, LocalizedText("", title), LocalizedText("", text), LocalizedText("", "Jouer"), NoticeTarget.PLAY, picture),
                 player,

@@ -9,6 +9,7 @@ import app.notchess.core.Move
 import app.notchess.core.Side
 import app.notchess.core.audio.Sound
 import app.notchess.core.coach.EngineLadder
+import app.notchess.core.course.BossMatch
 import app.notchess.core.course.Curriculum
 import app.notchess.core.engine.EngineFactory
 import app.notchess.core.play.GameConfig
@@ -64,8 +65,8 @@ class GameViewModel(
     var outcome by mutableStateOf<StageGameOutcome?>(null)
         private set
 
-    /** Number of this game in its boss match, from 1. */
-    var matchGame by mutableStateOf(1)
+    /** The boss match this game belongs to, as it was before the game; null for another game. */
+    var match by mutableStateOf<BossMatch?>(null)
         private set
 
     private var session: GameSession? = null
@@ -113,7 +114,7 @@ class GameViewModel(
 
     private val listener = object : SessionListener {
         override fun onProgress(snapshot: SessionSnapshot) {
-            if (stageGame == null) profiles.saveGame(snapshot)
+            save(snapshot)
         }
 
         override fun onFinished(summary: GameSummary) {
@@ -121,9 +122,9 @@ class GameViewModel(
             val challenge = stageGame
             val stage = challenge?.let { Curriculum.stage(it.stageId) }
             val won = summary.playerScore == 1.0
+            save(null)
             when {
-                challenge == null -> profiles.saveGame(null)
-                stage == null -> Unit
+                challenge == null || stage == null -> Unit
                 challenge.isBoss -> outcome = StageGameOutcome(won, profiles.recordBossGame(stage, summary.playerScore))
                 else -> {
                     if (won) profiles.completeStage(stage)
@@ -203,8 +204,14 @@ class GameViewModel(
     fun abort(): Boolean {
         if (session?.abort() != true) return false
         premoves = emptyList()
-        if (stageGame == null) profiles.saveGame(null)
+        save(null)
         return true
+    }
+
+    /** Keeps the game in progress, to resume it if the app is closed; null once it is over. */
+    private fun save(snapshot: SessionSnapshot?) {
+        val challenge = stageGame
+        if (challenge == null) profiles.saveGame(snapshot) else profiles.saveStageGame(challenge.stageId, snapshot)
     }
 
     fun retryEngine() = session?.retryEngine()
@@ -216,13 +223,12 @@ class GameViewModel(
 
     private fun open() {
         val challenge = stageGame
-        // A journey game is never resumed nor saved: the game in progress, if any, waits.
-        val saved = if (challenge == null) profiles.savedGame else null
-        val match = challenge?.takeIf { it.isBoss }?.let { profiles.bossMatch(it.stageId) }
-        matchGame = match?.nextGame ?: 1
+        // A journey game is kept apart: the other game in progress, if any, waits.
+        val saved = if (challenge == null) profiles.savedGame else profiles.savedStageGame(challenge.stageId)
+        match = challenge?.takeIf { it.isBoss }?.let { profiles.bossMatch(it.stageId) }
         val setup = settings?.gameSetup ?: GameSetup()
-        val config = challenge?.let { GameConfig(playerSide = match?.nextSide ?: profiles.takeSide(), opponentElo = it.elo) }
-            ?: saved?.config
+        val config = saved?.config
+            ?: challenge?.let { GameConfig(playerSide = match?.nextSide ?: profiles.takeSide(), opponentElo = it.elo) }
             ?: GameConfig(
                 playerSide = setup.side.pick(profiles.nextSide()),
                 opponentElo = EngineLadder.playable(setup.level ?: profiles.profile.rating.nextOpponent),

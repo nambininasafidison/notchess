@@ -122,10 +122,12 @@ internal object NoticeWords {
             LocalizedText("The boss of world ${world.number} is waiting", "Le boss du monde ${world.number} t'attend"),
             words {
                 val strength = number(elo, it)
+                val wins = Curriculum.BOSS_WINS
+                val games = Curriculum.BOSS_GAMES
                 if (world.number < Curriculum.WORLDS) {
-                    it.pick("Stockfish $strength: win 2 games out of 3 to open world ${world.number + 1}.", "Stockfish $strength : 2 victoires sur 3 ouvrent le monde ${world.number + 1}.")
+                    it.pick("Stockfish $strength: win $wins games out of $games to open world ${world.number + 1}.", "Stockfish $strength : $wins victoires sur $games ouvrent le monde ${world.number + 1}.")
                 } else {
-                    it.pick("Stockfish $strength: 2 wins out of 3 complete the journey.", "Stockfish $strength : 2 victoires sur 3 terminent le Parcours.")
+                    it.pick("Stockfish $strength: $wins wins out of $games complete the journey.", "Stockfish $strength : $wins victoires sur $games terminent le Parcours.")
                 }
             },
             PLAY,

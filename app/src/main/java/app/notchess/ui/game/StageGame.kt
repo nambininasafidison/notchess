@@ -1,13 +1,19 @@
 package app.notchess.ui.game
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.notchess.core.Side
 import app.notchess.core.course.BossMatch
@@ -65,17 +71,14 @@ internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
                 when {
                     !game.isBoss -> if (outcome.won) tr("Stage cleared!", "Étape validée !") else tr("Not yet", "Pas encore")
                     match == null || match.isWon -> tr("Boss beaten!", "Boss battu !")
-                    match.isLost -> tr("The boss holds", "Le boss résiste")
-                    else -> tr(
-                        "Match: ${match.wins} of ${Curriculum.BOSS_WINS} wins",
-                        "Match : ${match.wins} victoire${if (match.wins > 1) "s" else ""} sur ${Curriculum.BOSS_WINS}",
-                    )
+                    else -> bossTally(match)
                 },
                 style = ArcadeType.Title,
                 color = Arcade.Text,
                 modifier = Modifier.testTag("stage-result-title"),
             )
         }
+        if (match != null) BossGames(match)
         val elo = formatNumber(game.elo)
         val next = game.world + 1
         Text(
@@ -83,15 +86,11 @@ internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
                 !game.isBoss && outcome.won -> tr("You beat Stockfish $elo. The boss is next.", "Tu as battu Stockfish $elo. Place au boss.")
                 !game.isBoss -> tr("Beat Stockfish $elo once to clear this stage.", "Bats Stockfish $elo une fois pour valider l'étape.")
                 match == null -> ""
-                match.isLost -> tr(
-                    "Stockfish $elo takes the match. A new match starts whenever you like.",
-                    "Stockfish $elo remporte le match. Un nouveau match t'attend quand tu veux.",
-                )
                 !match.isWon -> {
                     val white = match.nextSide == Side.WHITE
                     tr(
-                        "Game ${match.nextGame} of ${Curriculum.BOSS_GAMES} is next, with ${if (white) "White" else "Black"}.",
-                        "Partie ${match.nextGame} sur ${Curriculum.BOSS_GAMES} ensuite, avec les ${if (white) "Blancs" else "Noirs"}.",
+                        "Win ${Curriculum.BOSS_WINS} of your last ${Curriculum.BOSS_GAMES} games to beat Stockfish $elo. Next game with ${if (white) "White" else "Black"}.",
+                        "Gagne ${Curriculum.BOSS_WINS} de tes ${Curriculum.BOSS_GAMES} dernières parties pour battre Stockfish $elo. La prochaine se joue avec les ${if (white) "Blancs" else "Noirs"}.",
                     )
                 }
                 game.early -> tr("World ${game.world} is open: jump in.", "Le monde ${game.world} est ouvert : fonce.")
@@ -104,5 +103,34 @@ internal fun StageGameResult(game: StageGame, outcome: StageGameOutcome) {
             style = ArcadeType.Body,
             color = Arcade.TextSoft,
         )
+    }
+}
+
+/** The wins that count against a boss, out of those that beat it. */
+@Composable
+internal fun bossTally(match: BossMatch): String =
+    tr("Wins: ${match.wins} of ${Curriculum.BOSS_WINS}", "Victoires : ${match.wins} sur ${Curriculum.BOSS_WINS}")
+
+/** The last games against a boss, oldest first: a tick for a win, a cross otherwise, then the places still free. */
+@Composable
+internal fun BossGames(match: BossMatch, modifier: Modifier = Modifier) {
+    val tally = bossTally(match)
+    Row(
+        modifier.testTag("boss-games").clearAndSetSemantics { contentDescription = tally },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (i in 0 until Curriculum.BOSS_GAMES) {
+            val won = match.recent.getOrNull(i)
+            val color = when (won) {
+                true -> Arcade.Green.copy(alpha = 0.2f)
+                false -> Arcade.Red.copy(alpha = 0.16f)
+                null -> Arcade.Surface2
+            }
+            Box(Modifier.size(34.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+                if (won != null) {
+                    ActionPicture(if (won) ActionIcon.CHECK else ActionIcon.ABORT, Modifier.size(18.dp), moves = i == match.recent.lastIndex)
+                }
+            }
+        }
     }
 }

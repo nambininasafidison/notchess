@@ -22,7 +22,7 @@ enum class StageKind {
     /** A game against Stockfish, a little below the boss: one win clears it. */
     GAME,
 
-    /** The world's boss: a match against Stockfish, two wins out of three games. */
+    /** The world's boss: a match against Stockfish, see [BossMatch]. */
     BOSS,
 }
 
@@ -58,7 +58,7 @@ data class World(
  * The full journey, from the rules to the strongest engine. Each world teaches its themes,
  * drills them (only first-try answers count), tests them, sends the player against
  * Stockfish a little below the boss, reviews their mistakes, then ends with a boss match:
- * two wins out of three games against a measured engine level. The bosses climb from
+ * four of the last five games won against a measured engine level. The bosses climb from
  * beginner level to Stockfish at its strongest: clearing the last world means beating it.
  *
  * Stage ids never change (saved progress refers to them): stages added to a world after
@@ -94,9 +94,9 @@ object Curriculum {
     /** A world's game stage: this much below its boss. */
     private const val GAME_BELOW_BOSS = 150
 
-    /** Wins a boss match asks for, out of [BOSS_GAMES]. */
-    const val BOSS_WINS = 2
-    const val BOSS_GAMES = 3
+    /** Wins that beat a boss, among the last [BOSS_GAMES] games against it. */
+    const val BOSS_WINS = 4
+    const val BOSS_GAMES = 5
 
     val worlds: List<World> = listOf(
         world(

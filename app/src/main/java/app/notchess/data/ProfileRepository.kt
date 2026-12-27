@@ -12,10 +12,12 @@ import app.notchess.core.course.BossMatch
 import app.notchess.core.course.CourseProgress
 import app.notchess.core.course.Curriculum
 import app.notchess.core.course.Stage
+import app.notchess.core.course.boss
 import app.notchess.core.play.GameSummary
 import app.notchess.core.play.MistakeContext
 import app.notchess.core.play.ReviewItem
 import app.notchess.core.play.SessionSnapshot
+import app.notchess.core.review.GameRecord
 import app.notchess.core.review.ReviewDrill
 import app.notchess.core.review.ReviewResult
 import app.notchess.core.review.ReviewSchedule
@@ -64,6 +66,17 @@ class ProfileRepository(
         if (snapshot != null && savedGame == null) noteSide(snapshot.config.playerSide)
         savedGame = snapshot
         store.put(KEY_GAME, snapshot?.encode())
+    }
+
+    /** The journey game left in progress on [stageId], to resume; null if there is none. */
+    fun savedStageGame(stageId: String): SessionSnapshot? {
+        val (stage, game) = store.get(KEY_STAGE_GAME)?.split('\n', limit = 2)?.takeIf { it.size == 2 } ?: return null
+        return SessionSnapshot.decode(game).takeIf { stage == stageId }
+    }
+
+    /** Keeps the journey game in progress on [stageId] (one at a time); null once it is over. */
+    fun saveStageGame(stageId: String, snapshot: SessionSnapshot?) {
+        store.put(KEY_STAGE_GAME, snapshot?.let { "$stageId\n${it.encode()}" })
     }
 
     /** Current time, by the repository's clock (the one that schedules the reviews). */
@@ -164,23 +177,36 @@ class ProfileRepository(
         update(profile.copy(historyDone = profile.historyDone + id))
     }
 
-    /** The boss match of [stageId] in progress, or a new one. */
+    /** The games played so far against the boss of [stageId]. */
     fun bossMatch(stageId: String): BossMatch = profile.bossMatches[stageId] ?: BossMatch()
 
-    /**
-     * A game of a boss match is over: the match goes on, or it is won (the stage is
-     * completed) or lost (the next challenge starts a new match).
-     */
+    /** A game against a boss is over: the match goes on, or it is won and the stage is completed. */
     fun recordBossGame(stage: Stage, score: Double): BossMatch {
         val match = bossMatch(stage.id).after(score)
-        val p = profile
-        update(
-            p.copy(
-                bossMatches = if (match.isOver) p.bossMatches - stage.id else p.bossMatches + (stage.id to match),
-                progress = if (match.isWon) p.progress.complete(stage) else p.progress,
-            ),
-        )
+        update(profile.withBossMatch(stage, match))
         return match
+    }
+
+    private fun PlayerProfile.withBossMatch(stage: Stage, match: BossMatch): PlayerProfile = copy(
+        bossMatches = if (match.isWon) bossMatches - stage.id else bossMatches + (stage.id to match),
+        progress = if (match.isWon) progress.complete(stage) else progress,
+    )
+
+    /**
+     * Once, after the update that made every boss game count: the games already played
+     * against the bosses still standing are taken from [history], those of the matches that
+     * the earlier rule had dropped included.
+     */
+    fun countPastBossGames(history: List<GameRecord>) {
+        if (store.get(KEY_BEST_OF_THREE) == null) return
+        val played = history.sortedBy { it.finishedAt }.groupBy { it.stageId }
+        var p = profile
+        for (boss in Curriculum.worlds.map { it.boss }) {
+            val games = played[boss.id] ?: continue
+            if (boss.id !in p.progress.completed) p = p.withBossMatch(boss, BossMatch.of(games.map { it.playerScore }))
+        }
+        update(p)
+        store.put(KEY_BEST_OF_THREE, null)
     }
 
     private fun update(newProfile: PlayerProfile) {
@@ -209,7 +235,7 @@ class ProfileRepository(
             losses = int(KEY_LOSSES, 0),
             recentAccuracy = store.get(KEY_ACCURACY).orEmpty().split(',').mapNotNull { it.toDoubleOrNull() },
             progress = progress,
-            bossMatches = store.get(KEY_BOSS_MATCHES).orEmpty().split(',').mapNotNull { entry ->
+            bossMatches = (store.get(KEY_BOSS_GAMES) ?: store.get(KEY_BEST_OF_THREE)).orEmpty().split(',').mapNotNull { entry ->
                 val (id, match) = entry.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
                 BossMatch.decode(match)?.let { id to it }
             }.toMap(),
@@ -232,7 +258,7 @@ class ProfileRepository(
         store.put(KEY_JOURNEY, JOURNEY_VERSION)
         store.put(KEY_PLACED_WORLD, p.progress.placedWorld.toString())
         store.put(KEY_PLACEMENT_SETTLING, if (p.progress.placementSettling) "1" else "0")
-        store.put(KEY_BOSS_MATCHES, p.bossMatches.entries.joinToString(",") { "${it.key}=${it.value.encode()}" })
+        store.put(KEY_BOSS_GAMES, p.bossMatches.entries.joinToString(",") { "${it.key}=${it.value.encode()}" })
         store.put(KEY_HISTORY, p.historyDone.sorted().joinToString(","))
         store.put(KEY_REVIEWS, p.reviews.joinToString("\n", transform = ::encodeReview))
         store.put(KEY_REVIEW_ANSWERS, p.reviewAnswers.joinToString("") { if (it) "1" else "0" })
@@ -319,13 +345,17 @@ class ProfileRepository(
         /** Version of the journey the saved stages belong to; absent for the first release. */
         private const val KEY_JOURNEY = "journey"
         private const val JOURNEY_VERSION = "2"
-        private const val KEY_BOSS_MATCHES = "boss_matches"
+        private const val KEY_BOSS_GAMES = "boss_games"
+
+        /** The boss matches saved when two wins out of three beat a boss (see [countPastBossGames]). */
+        private const val KEY_BEST_OF_THREE = "boss_matches"
         private const val KEY_PLACED_WORLD = "placed_world"
         private const val KEY_PLACEMENT_SETTLING = "placement_settling"
         private const val KEY_HISTORY = "history_chapters"
         private const val KEY_REVIEWS = "reviews"
         private const val KEY_REVIEW_ANSWERS = "review_answers"
         private const val KEY_GAME = "game"
+        private const val KEY_STAGE_GAME = "stage_game"
         private const val KEY_LAST_SIDE = "last_side"
     }
 }

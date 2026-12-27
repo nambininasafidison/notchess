@@ -129,22 +129,55 @@ class CurriculumTest {
     }
 
     @Test
-    fun bossMatchTwoWinsOutOfThree() {
-        var match = BossMatch()
-        assertEquals(Side.WHITE, match.nextSide)
+    fun aBossFallsToFourWinsInTheLastFiveGames() {
+        assertTrue(BossMatch.of(listOf(1.0, 1.0, 1.0, 1.0)).isWon, "four wins in a row")
+        for (missed in 0..4) {
+            for (score in listOf(0.0, 0.5)) {
+                val scores = List(5) { if (it == missed) score else 1.0 }
+                assertTrue(BossMatch.of(scores).isWon, "one game not won, wherever it comes: $scores")
+            }
+        }
+        assertFalse(BossMatch.of(listOf(1.0, 1.0, 1.0)).isWon)
+        assertFalse(BossMatch.of(listOf(1.0, 0.0, 1.0, 1.0, 0.5)).isWon, "a draw is a game without a win")
+    }
+
+    @Test
+    fun aBossMatchNeverStartsOver() {
+        // Two games lost, once the end of the match: the wins around them still count.
+        var match = BossMatch.of(listOf(1.0, 0.0, 0.0))
+        assertEquals(1, match.wins)
+        assertEquals(3, match.played)
+        match = match.after(1.0).after(1.0)
+        assertEquals(3, match.wins)
+        // The oldest games leave the count one by one.
         match = match.after(1.0)
-        assertEquals(Side.BLACK, match.nextSide)
-        assertFalse(match.isOver)
-        match = match.after(0.5)
-        assertFalse(match.isOver, "a draw is a game without a win: the third game decides")
-        assertEquals(3, match.nextGame)
+        assertEquals(listOf(false, false, true, true, true), match.recent)
+        assertFalse(match.isWon)
         assertTrue(match.after(1.0).isWon)
-        assertTrue(match.after(0.0).isLost)
-        assertTrue(BossMatch().after(1.0).after(1.0).isWon, "two wins end it early")
-        assertTrue(BossMatch().after(0.0).after(0.5).isLost, "two games without a win end it early")
-        assertEquals(BossMatch(1, 1), BossMatch.decode(BossMatch(1, 1).encode()))
-        assertNull(BossMatch.decode("2/2"), "a finished match is not saved")
-        assertNull(BossMatch.decode("x"))
+        // However badly it starts, four wins are always enough.
+        assertTrue(BossMatch.of(List(30) { 0.0 } + List(4) { 1.0 }).isWon)
+    }
+
+    @Test
+    fun bossMatchColoursAlternateAllAlong() {
+        var match = BossMatch()
+        for (i in 0 until 12) {
+            assertEquals(if (i % 2 == 0) Side.WHITE else Side.BLACK, match.nextSide, "game ${i + 1}")
+            match = match.after(0.0)
+        }
+    }
+
+    @Test
+    fun bossMatchIsSavedAndReadBack() {
+        for (scores in listOf(emptyList(), listOf(1.0), listOf(0.0, 1.0, 0.5), List(9) { (it % 2).toDouble() })) {
+            val match = BossMatch.of(scores)
+            assertEquals(match, BossMatch.decode(match.encode()), "$scores")
+        }
+        for (text in listOf("", "x", "3", "3:11", "2:1x", "4:1111", ":", "5/9", "x/1", "1/1/1")) assertNull(BossMatch.decode(text), text)
+        // Matches in progress under the earlier rule, "played/wins", go on.
+        assertEquals(BossMatch(1, listOf(true)), BossMatch.decode("1/1"))
+        assertEquals(BossMatch(1, listOf(false)), BossMatch.decode("1/0"))
+        assertEquals(BossMatch(2, listOf(false, true)), BossMatch.decode("2/1"))
     }
 
     @Test
