@@ -128,23 +128,58 @@ class CurriculumTest {
         assertEquals(now, now.fromFirstRelease())
     }
 
+    private fun match(vararg scores: Double) = scores.fold(BossMatch(), BossMatch::after)
+
     @Test
-    fun bossMatchTwoWinsOutOfThree() {
+    fun aBossMatchIsFourWinsOutOfFive() {
+        assertTrue(match(1.0, 1.0, 1.0, 1.0).isWon, "four wins end it early")
+        for (missed in 0..3) {
+            for (score in listOf(0.0, 0.5)) {
+                val scores = DoubleArray(5) { if (it == missed) score else 1.0 }
+                assertTrue(match(*scores).isWon, "one game missed, wherever it comes: ${scores.toList()}")
+            }
+        }
+        val three = match(1.0, 1.0, 0.5, 1.0)
+        assertFalse(three.isWon || three.isLost, "the fifth game decides")
+        assertEquals(5, three.nextGame)
+        assertTrue(three.after(1.0).isWon)
+        assertTrue(three.after(0.0).isLost)
+    }
+
+    @Test
+    fun aBossMatchIsLostAtTheSecondGameWithoutAWin() {
+        assertEquals(1, BossMatch().missesLeft)
+        assertEquals(1, match(1.0, 1.0).missesLeft)
+        val one = match(1.0, 0.0)
+        assertEquals(0, one.missesLeft)
+        assertFalse(one.isLost)
+        assertTrue(one.after(0.0).isLost)
+        assertTrue(one.after(0.5).isLost, "a draw is a game without a win")
+        assertTrue(match(0.0, 0.0).isLost)
+        assertTrue(match(0.5, 0.5).isLost)
+        assertTrue(match(1.0, 1.0, 1.0, 0.5, 0.0).isLost, "three wins, a draw and a defeat: four wins are the condition")
+        assertFalse(match(0.0, 1.0, 1.0, 1.0).isLost)
+    }
+
+    @Test
+    fun bossMatchColoursAlternate() {
         var match = BossMatch()
-        assertEquals(Side.WHITE, match.nextSide)
-        match = match.after(1.0)
-        assertEquals(Side.BLACK, match.nextSide)
-        assertFalse(match.isOver)
-        match = match.after(0.5)
-        assertFalse(match.isOver, "a draw is a game without a win: the third game decides")
-        assertEquals(3, match.nextGame)
-        assertTrue(match.after(1.0).isWon)
-        assertTrue(match.after(0.0).isLost)
-        assertTrue(BossMatch().after(1.0).after(1.0).isWon, "two wins end it early")
-        assertTrue(BossMatch().after(0.0).after(0.5).isLost, "two games without a win end it early")
-        assertEquals(BossMatch(1, 1), BossMatch.decode(BossMatch(1, 1).encode()))
-        assertNull(BossMatch.decode("2/2"), "a finished match is not saved")
-        assertNull(BossMatch.decode("x"))
+        for (side in listOf(Side.WHITE, Side.BLACK, Side.WHITE, Side.BLACK, Side.WHITE)) {
+            assertEquals(side, match.nextSide, "game ${match.nextGame}")
+            match = match.after(1.0)
+        }
+    }
+
+    @Test
+    fun bossMatchIsSavedAndReadBack() {
+        for (match in listOf(match(1.0), match(0.0, 1.0, 1.0), match(1.0, 0.0, 0.5))) {
+            assertEquals(match, BossMatch.decode(match.encode()), "${match.games}")
+        }
+        for (text in listOf("", "x", "1x", "dx", "1111", "101010", "5/3", "x/1", "1/1/1", "0/0")) assertNull(BossMatch.decode(text), text)
+        // A match in progress when two wins out of three were enough goes on under the new rule.
+        assertEquals(match(1.0), BossMatch.decode("1/1"))
+        assertEquals(match(0.0), BossMatch.decode("1/0"))
+        assertEquals(match(1.0, 0.0), BossMatch.decode("2/1"))
     }
 
     @Test

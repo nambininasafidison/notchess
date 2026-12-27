@@ -80,6 +80,7 @@ import app.notchess.core.coach.DailyPlan
 import app.notchess.core.coach.DailyTask
 import app.notchess.core.coach.EngineSettings
 import app.notchess.core.coach.TaskKind
+import app.notchess.core.course.BossMatch
 import app.notchess.core.course.CourseProgress
 import app.notchess.core.course.Curriculum
 import app.notchess.core.course.Stage
@@ -117,6 +118,11 @@ import app.notchess.ui.components.formatNumber
 import app.notchess.ui.components.popIn
 import app.notchess.ui.components.popOn
 import app.notchess.ui.components.semanticsLabel
+import app.notchess.ui.game.BossGames
+import app.notchess.ui.game.bossNext
+import app.notchess.ui.game.bossRule
+import app.notchess.ui.game.bossStakes
+import app.notchess.ui.game.bossTally
 import app.notchess.ui.i18n.LocalLanguage
 import app.notchess.ui.i18n.tr
 import app.notchess.ui.theme.Arcade
@@ -142,6 +148,8 @@ fun JourneyScreen(
     onStartStage: (Stage) -> Unit = {},
     onTask: (TaskKind) -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    /** The stage's game was left in progress: it goes on from there. */
+    canResume: (Stage) -> Boolean = { false },
     walk: JourneyWalk = remember { JourneyWalk() },
 ) {
     val day = Arcade.palette
@@ -204,7 +212,7 @@ fun JourneyScreen(
             Header(profile, onOpenHistory)
             if (plan != null && plan.tasks.isNotEmpty()) TodayCard(plan, onTask)
             if (current != null) {
-                NextStepCard(current, Curriculum.worldOf(current), compact, onStart = { onStartStage(current) })
+                NextStepCard(current, Curriculum.worldOf(current), profile.bossMatches[current.id], compact, onStart = { onStartStage(current) })
             }
             LazyColumn(
                 state = listState,
@@ -238,6 +246,7 @@ fun JourneyScreen(
         StageSheet(
             stage = openStage,
             profile = profile,
+            canResume = canResume,
             onClose = { openStage = null },
             onStart = { stage ->
                 openStage = null
@@ -317,7 +326,7 @@ private fun Header(profile: PlayerProfile, onOpenHistory: () -> Unit) {
 }
 
 @Composable
-private fun NextStepCard(stage: Stage, world: World, compact: Boolean, onStart: () -> Unit) {
+private fun NextStepCard(stage: Stage, world: World, match: BossMatch?, compact: Boolean, onStart: () -> Unit) {
     val title = stage.title(LocalLanguage.current)
     val colors = WorldColors.of(world.number)
     ArcadeSurface(
@@ -340,7 +349,7 @@ private fun NextStepCard(stage: Stage, world: World, compact: Boolean, onStart: 
                 Text(title, style = ArcadeType.Title, color = Color.White)
                 if (!compact) {
                     Text(
-                        coachReason(stage, world),
+                        coachReason(stage, world, match),
                         style = ArcadeType.BodySmall,
                         color = Color.White.copy(alpha = 0.92f),
                     )
@@ -362,15 +371,19 @@ private fun NextStepCard(stage: Stage, world: World, compact: Boolean, onStart: 
 }
 
 @Composable
-private fun coachReason(stage: Stage, world: World): String = when {
+private fun coachReason(stage: Stage, world: World, match: BossMatch?): String = when {
     world.number == 1 && stage == world.stages.first() ->
         tr("We start with the basics, right on the board.", "On commence par les bases, directement sur l'échiquier.")
     stage.kind == StageKind.BOSS -> {
         val elo = formatNumber(world.bossElo)
-        tr(
-            "Win ${Curriculum.BOSS_WINS} games out of ${Curriculum.BOSS_GAMES} against Stockfish $elo to open the next world.",
-            "Gagne ${Curriculum.BOSS_WINS} parties sur ${Curriculum.BOSS_GAMES} contre Stockfish $elo pour ouvrir le monde suivant.",
-        )
+        if (match == null) {
+            tr(
+                "Win ${Curriculum.BOSS_WINS} games out of ${Curriculum.BOSS_GAMES} against Stockfish $elo to open the next world.",
+                "Gagne ${Curriculum.BOSS_WINS} parties sur ${Curriculum.BOSS_GAMES} contre Stockfish $elo pour ouvrir le monde suivant.",
+            )
+        } else {
+            bossProgress(match)
+        }
     }
     stage.kind == StageKind.GAME -> tr(
         "Beat Stockfish once: the world's boss comes next.",
@@ -390,6 +403,20 @@ private fun coachReason(stage: Stage, world: World): String = when {
         val worldTitle = world.title(LocalLanguage.current)
         tr("World ${world.number} · $worldTitle", "Monde ${world.number} · $worldTitle")
     }
+}
+
+/** Where a boss match stands: the next game and the wins, then what is at stake; for a lost one, why it is back to zero. */
+@Composable
+private fun bossProgress(match: BossMatch): String {
+    if (match.isLost) {
+        val missed = match.played - match.wins
+        return tr(
+            "Last match lost: $missed games lost or drawn. You start again from zero.",
+            "Dernier match perdu : $missed parties perdues ou nulles. Tu repars de zéro.",
+        )
+    }
+    val game = tr("Game ${match.nextGame} of ${Curriculum.BOSS_GAMES}", "Partie ${match.nextGame} sur ${Curriculum.BOSS_GAMES}")
+    return "$game · ${bossTally(match)}. ${bossStakes(match)}"
 }
 
 /** Today's plan: a few tasks, each one tap away. */
@@ -1053,7 +1080,7 @@ private fun SideLabel(title: String, subtitle: String, color: Color, alignEnd: B
 
 /** Details of a stage, at the bottom of the screen. */
 @Composable
-private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Unit, onStart: (Stage) -> Unit) {
+private fun StageSheet(stage: Stage?, profile: PlayerProfile, canResume: (Stage) -> Boolean, onClose: () -> Unit, onStart: (Stage) -> Unit) {
     val day = Arcade.palette
     val progress = profile.progress
     var shown by remember { mutableStateOf<Stage?>(null) }
@@ -1150,17 +1177,14 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                             val games = Curriculum.BOSS_GAMES
                             val match = profile.bossMatches[s.id]
                             when {
-                                match != null -> tr(
-                                    "Match in progress against Stockfish $elo: ${match.wins} of $wins wins, game ${match.nextGame} of $games next.",
-                                    "Match en cours contre Stockfish $elo : ${match.wins} victoire${if (match.wins > 1) "s" else ""} sur $wins, partie ${match.nextGame} sur $games ensuite.",
-                                )
+                                match != null -> bossProgress(match)
                                 early -> tr(
-                                    "Skip ahead: win $wins games out of $games against Stockfish $elo to open world ${world.number} now.",
-                                    "Prends de l'avance : gagne $wins parties sur $games contre Stockfish $elo pour ouvrir le monde ${world.number} tout de suite.",
+                                    "Skip ahead: win $wins games out of $games against Stockfish $elo to open world ${world.number} now. ${bossRule()}",
+                                    "Prends de l'avance : gagne $wins parties sur $games contre Stockfish $elo pour ouvrir le monde ${world.number} tout de suite. ${bossRule()}",
                                 )
                                 else -> tr(
-                                    "A match against Stockfish $elo: win $wins games out of $games, colours alternating, to open the next world.",
-                                    "Un match contre Stockfish $elo : gagne $wins parties sur $games, en alternant les couleurs, pour ouvrir le monde suivant.",
+                                    "A match against Stockfish $elo: win $wins games out of $games, colours alternating, to open the next world. ${bossRule()}",
+                                    "Un match contre Stockfish $elo : gagne $wins parties sur $games, en alternant les couleurs, pour ouvrir le monde suivant. ${bossRule()}",
                                 )
                             }
                         }
@@ -1168,6 +1192,7 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                     style = ArcadeType.Body,
                     color = day.inkSoft,
                 )
+                profile.bossMatches[s.id]?.let { BossGames(it) }
                 if (state == StageState.LOCKED && !early) {
                     val all = Curriculum.allStages
                     val blocker = all.subList(0, all.indexOf(s)).lastOrNull { it.id !in progress.completed }
@@ -1205,14 +1230,14 @@ private fun StageSheet(stage: Stage?, profile: PlayerProfile, onClose: () -> Uni
                 } else {
                     ArcadeButton(
                         text = when {
+                            canResume(s) -> tr("Resume game", "Reprendre la partie")
                             state == StageState.DONE -> tr("Replay", "Rejouer")
                             s.kind == StageKind.LESSON -> tr("Start the lesson", "Commencer la leçon")
                             s.kind == StageKind.PRACTICE -> tr("Start", "Commencer")
                             s.kind == StageKind.REVIEW -> tr("Review", "Réviser")
                             s.kind == StageKind.MASTERY -> tr("Take the test", "Passer le contrôle")
                             s.kind == StageKind.GAME -> tr("Play", "Jouer")
-                            profile.bossMatches[s.id] != null -> tr("Next game", "Partie suivante")
-                            else -> tr("Challenge the boss", "Défier le boss")
+                            else -> profile.bossMatches[s.id]?.let { bossNext(it) } ?: tr("Challenge the boss", "Défier le boss")
                         },
                         onClick = { onStart(s) },
                         icon = if (state == StageState.DONE) ActionIcon.RESTART else ActionIcon.PLAY,

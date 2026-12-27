@@ -26,9 +26,10 @@ Kotlin · Jetpack Compose · Material 3 · Android 8.0 (API 26) et plus.
   - **partie** contre Stockfish un peu sous le boss (à ton niveau si tu es plus
     fort), une victoire suffit ;
   - **révisions** : tes propres erreurs, rejouées ;
-  - **boss** à la fin de chaque monde : un match contre Stockfish, **2 victoires
-    sur 3** en alternant les couleurs. Le boss suivant peut être défié en
-    avance : sa victoire ouvre le monde aussitôt.
+  - **boss** à la fin de chaque monde : un match contre Stockfish, **4 victoires
+    sur 5** en alternant les couleurs. Les parties peuvent être espacées ; à la
+    deuxième partie perdue ou nulle, le match repart de zéro. Le boss suivant
+    peut être défié en avance : sa victoire ouvre le monde aussitôt.
   - Les 20 mondes suivent une seule courbe : des marches d'environ 200 points
     au début, où l'on progresse vite, puis de plus en plus petites (environ 100
     vers le sommet). Les boss, des niveaux mesurés, vont du débutant (640 au

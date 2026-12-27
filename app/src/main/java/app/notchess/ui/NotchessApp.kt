@@ -473,6 +473,7 @@ private fun AppContent(services: AppServices) {
                                     }
                                 },
                                 onOpenHistory = { overlay = Overlay.HISTORY },
+                                canResume = { profiles.savedStageGame(it.id) != null },
                                 walk = journeyWalk,
                             )
                             Tab.PLAY -> PlayScreen(

@@ -66,6 +66,17 @@ class ProfileRepository(
         store.put(KEY_GAME, snapshot?.encode())
     }
 
+    /** The journey game left in progress on [stageId], to resume; null if there is none. */
+    fun savedStageGame(stageId: String): SessionSnapshot? {
+        val (stage, game) = store.get(KEY_STAGE_GAME)?.split('\n', limit = 2)?.takeIf { it.size == 2 } ?: return null
+        return SessionSnapshot.decode(game).takeIf { stage == stageId }
+    }
+
+    /** Keeps the journey game in progress on [stageId] (one at a time); null once it is over. */
+    fun saveStageGame(stageId: String, snapshot: SessionSnapshot?) {
+        store.put(KEY_STAGE_GAME, snapshot?.let { "$stageId\n${it.encode()}" })
+    }
+
     /** Current time, by the repository's clock (the one that schedules the reviews). */
     fun now(): Long = clock()
 
@@ -164,19 +175,20 @@ class ProfileRepository(
         update(profile.copy(historyDone = profile.historyDone + id))
     }
 
-    /** The boss match of [stageId] in progress, or a new one. */
-    fun bossMatch(stageId: String): BossMatch = profile.bossMatches[stageId] ?: BossMatch()
+    /** The boss match of [stageId] in progress, or a new one: none was begun, or the last one is lost. */
+    fun bossMatch(stageId: String): BossMatch = profile.bossMatches[stageId]?.takeUnless { it.isLost } ?: BossMatch()
 
     /**
-     * A game of a boss match is over: the match goes on, or it is won (the stage is
-     * completed) or lost (the next challenge starts a new match).
+     * A game of a boss match is over: the match goes on, or it is won and the stage is
+     * completed. A lost match is kept until the next game, to tell the player why the count
+     * is back to zero.
      */
     fun recordBossGame(stage: Stage, score: Double): BossMatch {
         val match = bossMatch(stage.id).after(score)
         val p = profile
         update(
             p.copy(
-                bossMatches = if (match.isOver) p.bossMatches - stage.id else p.bossMatches + (stage.id to match),
+                bossMatches = if (match.isWon) p.bossMatches - stage.id else p.bossMatches + (stage.id to match),
                 progress = if (match.isWon) p.progress.complete(stage) else p.progress,
             ),
         )
@@ -326,6 +338,7 @@ class ProfileRepository(
         private const val KEY_REVIEWS = "reviews"
         private const val KEY_REVIEW_ANSWERS = "review_answers"
         private const val KEY_GAME = "game"
+        private const val KEY_STAGE_GAME = "stage_game"
         private const val KEY_LAST_SIDE = "last_side"
     }
 }
